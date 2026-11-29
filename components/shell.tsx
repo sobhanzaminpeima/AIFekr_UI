@@ -11,6 +11,7 @@ import { FeatureAnnouncement } from "./feature-announcement";
 import { AdminNavigation } from "./admin-navigation";
 import {ModuleDirectory} from './module-directory';
 import { useShell } from "./live-shell-context";
+import { GaBridge } from "./ga-bridge";
 import { LiveFrame, NotificationBell, useLiveCredits, useLiveProjects } from "./live-shell-widgets";
 import { uniqueSidebarTools } from "@/lib/sidebar-navigation";
 const nav: [string, TranslationKey, string][] = [
@@ -165,6 +166,7 @@ export function Shell({
       className={`app-shell ${referenceWorkspace ? "reference-workspace" : ""} ${admin ? "admin-shell" : ""} ${live && (path === "/chat" || path.startsWith("/chat/")) ? "chat-route" : ""} ${collapsed || (!referenceWorkspace && ["/crm", "/accounting", "/sales", "/business/crm", "/business/accounting", "/business/real-estate"].some((root) => path === root || path.startsWith(root + "/"))) ? "collapsed" : ""}`}
       data-workspace={referenceWorkspace ? path.split("/")[1] : undefined}
     >
+      {live && !admin && <GaBridge />}
       <aside id="workspace-sidebar" className={`sidebar ${mobile ? "mobile-open" : ""}`} onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setMobile(false); }}>
         <div className="sidebar-top">
           {referenceWorkspace ? <Link className="brand reference-wordmark" href="/home" aria-label="AIFekr"><span aria-hidden="true">✦</span>{!collapsed && <b>AIFekr</b>}</Link> : <Brand compact={collapsed} />}
