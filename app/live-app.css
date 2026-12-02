@@ -775,3 +775,8 @@ a.re-kpi:hover,a.re-kpi:focus-visible{border-color:#ff6b00}
 .re-msg{max-width:85%;padding:10px 12px;border-radius:12px;border:1px solid var(--border);display:grid;gap:4px}.re-msg p{margin:0;white-space:pre-wrap}
 .re-msg.out{justify-self:end;background:var(--surface-1)}.re-msg.draft{border-style:dashed;border-color:#ff6b00}
 .re-reply{display:grid;gap:8px}.re-reply textarea{width:100%;box-sizing:border-box}
+.re-brief-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.re-brief-item{display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:12px;border-inline-start-width:4px}
+.re-brief-item.high{border-inline-start-color:#d64545}.re-brief-item.medium{border-inline-start-color:#ff6b00}.re-brief-item.low{border-inline-start-color:var(--text-muted)}.re-brief-item.setup{border-style:dashed}
+.re-brief-item strong{font-size:20px;text-align:center}.re-brief-item span{display:grid;gap:2px}
+@media(max-width:520px){.re-brief-item{grid-template-columns:44px 1fr}.re-brief-item .btn{grid-column:1/-1}}

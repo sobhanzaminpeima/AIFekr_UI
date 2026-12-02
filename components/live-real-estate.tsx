@@ -123,8 +123,60 @@ export function EstateHomeView() {
         </section>
       )}
 
+      <DailyBriefing />
       <LeadMatches contacts={contacts} />
     </div>
+  );
+}
+
+type Insight = { code: string; priority: "high" | "medium" | "low"; count: number; range: { from: string | null; to: string }; source: string; href: string; action: string };
+const INSIGHT: Record<string, [string, string, string, string]> = {
+  unanswered_messages: ["گفتگوی بی‌پاسخ", "Unanswered conversations", "پاسخ بدهید", "Reply"],
+  overdue_followups: ["پیگیری عقب‌افتاده", "Overdue follow-ups", "بررسی کارها", "Review tasks"],
+  new_public_leads: ["لید تازه از صفحهٔ عمومی (۷ روز)", "New leads from your public page (7 days)", "دیدن لیدها", "Open leads"],
+  unassigned_leads: ["لید بدون مسئول", "Leads without an assignee", "تعیین مسئول", "Assign"],
+  strong_matches: ["لید تازه با ملک خیلی مناسب (۸۰٪+)", "New leads with a strong (80%+) match", "دیدن تطبیق", "See matches"],
+  upcoming_visits: ["بازدید در ۴۸ ساعت آینده", "Viewings in the next 48 hours", "آماده‌سازی", "Prepare"],
+  stale_inventory: ["ملک منتشرشده‌ای که ۳۰ روز به‌روز نشده", "Published listings not updated in 30 days", "به‌روزرسانی", "Refresh"],
+};
+const SETUP: Record<string, [string, string, string]> = {
+  add_property: ["اولین ملک را ثبت کنید", "Add your first property", "/crm?tab=properties"],
+  import_leads: ["لیدهایتان را وارد کنید", "Import your leads", "/crm?tab=lead-import"],
+  publish_site: ["صفحهٔ عمومی مشاور را منتشر کنید", "Publish your agent page", "/crm?tab=agent-site"],
+};
+
+/** Business Doctor: today's prioritized, sourced insights from the business's own data (no AI cost, no automatic action). */
+function DailyBriefing() {
+  const { fa, t, n } = useT();
+  const [b, setB] = useState<{ insights: Insight[]; setup: string[]; generatedAt: string } | null>(null);
+  useEffect(() => { fetch("/api/real-estate/briefing", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(setB).catch(() => setB(null)); }, []);
+  if (!b) return null;
+  const time = new Intl.DateTimeFormat(fa ? "fa-IR" : "en", { timeStyle: "short" }).format(new Date(b.generatedAt));
+  return (
+    <section className="panel re-brief" aria-labelledby="re-brief-h">
+      <div className="re-welcome">
+        <h2 id="re-brief-h">{t("دکتر کسب‌وکار — امروز", "Business Doctor — today")}</h2>
+        <small className="muted">{t(`از داده‌های خودتان، ساعت ${time}`, `From your own data, at ${time}`)}</small>
+      </div>
+      {!b.insights.length && !b.setup.length && <p className="muted">{t("امروز مورد فوری‌ای نیست.", "Nothing urgent today.")}</p>}
+      <ul className="re-brief-list">
+        {b.insights.map((i) => {
+          const c = INSIGHT[i.code];
+          return (
+            <li key={i.code} className={`re-brief-item ${i.priority}`}>
+              <strong>{n(i.count)}</strong>
+              <span>{c ? c[fa ? 0 : 1] : i.code}<small className="muted" title={i.source}>{t(" · منبع: ", " · source: ")}{i.source.split("(")[0]}</small></span>
+              <Link className="btn" href={i.href}>{c ? c[fa ? 2 : 3] : t("باز کردن", "Open")}</Link>
+            </li>
+          );
+        })}
+        {b.setup.map((s) => SETUP[s] && (
+          <li key={s} className="re-brief-item setup">
+            <strong>＋</strong><span>{SETUP[s][fa ? 0 : 1]}</span><Link className="btn" href={SETUP[s][2]}>{t("شروع", "Start")}</Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
