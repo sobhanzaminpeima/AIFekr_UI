@@ -124,7 +124,7 @@ export type CrmCopy = { dict: CrmDict; strings: Record<string, string>; labels: 
 
 export const REAL_ESTATE_MODULE_KEYS = ["crm.property", "crm.owner", "crm.viewingScheduler", "crm.contractCommission", "crm.shortTermCalendar", "crm.matchView", "crm.propertyDocuments", "crm.performanceReport", "agent.leadMatcher", "agent.listingCopywriter", "agent.viewingCoordinator", "agent.pricingAdvisor", "agent.agencyManager"];
 /** CRM tabs that only exist for an enabled real-estate module (hidden, never greyed out). */
-export const GATED_TABS: Record<string, string> = { properties: "crm.property", owners: "crm.owner", viewings: "crm.viewingScheduler", matches: "crm.matchView", performance: "crm.performanceReport" };
+export const GATED_TABS: Record<string, string> = { estate: "crm.property", "lead-import": "crm.property", properties: "crm.property", owners: "crm.owner", viewings: "crm.viewingScheduler", matches: "crm.matchView", performance: "crm.performanceReport" };
 export const LEAD_SOURCES = ["manual", "instagram_dm", "referral", "walk_in", "website_form", "other"];
 export const INDUSTRIES = ["real-estate", "construction", "clinic", "restaurant", "university", "ecommerce", "law-firm", "hotel", ""];
 

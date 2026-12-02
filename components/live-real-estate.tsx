@@ -1,0 +1,270 @@
+"use client";
+// Real Estate OS portal inside the CRM workspace: Home (Today, shortcuts, matches) and the
+// lead import wizard (upload → review → commit → report with undo). All data comes from the
+// main site's /api/real-estate/* routes, scoped server-side to the caller's own business.
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Button, Icon } from "./ui";
+import { EmptyText, FormError, Loading, useCrm } from "./live-crm-context";
+
+type Status = {
+  business: { name: string; realEstateType: string | null };
+  role: string;
+  flags: Record<string, boolean>;
+  today: { leads: number; newLeads7d: number; properties: number; available: number; tasksDue: number | null; viewings7d: number | null };
+  lastImport: { id: string; status: string; createdCount: number; createdAt: string } | null;
+};
+type Match = { propertyId: string; title?: string; score: number; reasons: string[]; mismatches: string[]; uncertain: string[]; updatedAt: string };
+type PreviewRow = { rowNumber: number; action: "create" | "update" | "skip" | "error"; reason?: string; lead?: { name: string; phone: string | null; email: string | null } };
+type Preview = { mapping: Record<string, string>; unmapped: string[]; counts: Record<PreviewRow["action"], number>; totalRows: number; rows: PreviewRow[] };
+
+function useT() {
+  const { lang } = useCrm();
+  const fa = lang === "fa";
+  return { fa, t: (faText: string, en: string) => (fa ? faText : en), n: (v: number) => new Intl.NumberFormat(fa ? "fa-IR" : lang).format(v) };
+}
+
+/** Loads the portal status; 404 means the feature is not enabled for this organization. */
+function useStatus() {
+  const [state, setState] = useState<{ status?: Status; off?: boolean; error?: string }>({});
+  const load = useCallback(() => {
+    fetch("/api/real-estate/status", { cache: "no-store" })
+      .then(async (r) => (r.status === 404 ? setState({ off: true }) : r.ok ? setState({ status: await r.json() }) : setState({ error: (await r.json().catch(() => ({}))).error || String(r.status) })))
+      .catch((e: Error) => setState({ error: e.message }));
+  }, []);
+  useEffect(load, [load]);
+  return { ...state, reload: load };
+}
+
+function NotEnabled() {
+  const { t } = useT();
+  return (
+    <section className="panel re-off">
+      <Icon name="Building2" size={22} />
+      <div>
+        <strong>{t("پرتال املاک هنوز برای این کسب‌وکار فعال نشده است", "The Real Estate Portal is not enabled for this business yet")}</strong>
+        <p className="muted">{t("بخش‌های فعلی ملک‌ها، بازدیدها و تطبیق مثل قبل کار می‌کنند.", "Your existing properties, viewings and matching keep working as before.")}</p>
+      </div>
+      <Link className="btn" href="/crm?tab=properties">{t("رفتن به ملک‌ها", "Go to properties")}</Link>
+    </section>
+  );
+}
+
+const KPI = ({ label, value, hint, href }: { label: string; value: string; hint: string; href: string }) => (
+  <Link className="re-kpi" href={href} title={hint}>
+    <small>{label}</small>
+    <strong>{value}</strong>
+  </Link>
+);
+
+export function EstateHomeView() {
+  const { t, n } = useT();
+  const { contacts } = useCrm();
+  const { status, off, error } = useStatus();
+  if (off) return <NotEnabled />;
+  if (error) return <FormError text={error} />;
+  if (!status) return <Loading />;
+  const d = status.today;
+  const dash = "—";
+  return (
+    <div className="re-home">
+      <header className="panel re-welcome">
+        <div>
+          <small className="muted">{t("پرتال املاک", "Real Estate Portal")}</small>
+          <h2>{status.business.name || t("فضای کاری املاک", "Real estate workspace")}</h2>
+        </div>
+        <div className="re-actions">
+          <Link className="btn primary" href="/crm?tab=contacts"><Icon name="Users" size={16} />{t("افزودن لید", "Add lead")}</Link>
+          <Link className="btn primary" href="/crm?tab=properties"><Icon name="Building2" size={16} />{t("افزودن ملک", "Add property")}</Link>
+          {status.flags["realestate.import"] && <Link className="btn" href="/crm?tab=lead-import"><Icon name="Upload" size={16} />{t("ورود لید از فایل", "Import leads")}</Link>}
+        </div>
+      </header>
+
+      <section className="re-kpis" aria-label={t("امروز", "Today")}>
+        <KPI label={t("لیدها", "Leads")} value={n(d.leads)} hint={t("همه مخاطبان این کسب‌وکار که به شما دسترسی دارند", "All contacts in this business you can access")} href="/crm?tab=contacts" />
+        <KPI label={t("لید جدید ۷ روز", "New leads (7 days)")} value={n(d.newLeads7d)} hint={t("مخاطبانی که در ۷ روز گذشته ساخته شده‌اند", "Contacts created in the last 7 days")} href="/crm?tab=contacts" />
+        <KPI label={t("ملک‌های قابل عرضه", "Available listings")} value={`${n(d.available)} / ${n(d.properties)}`} hint={t("موجود و منتشرشده از کل ملک‌ها", "Available and published out of all listings")} href="/crm?tab=properties" />
+        <KPI label={t("کارهای سررسید", "Tasks due")} value={d.tasksDue === null ? dash : n(d.tasksDue)} hint={t("کارهای انجام‌نشده تا ۲۴ ساعت آینده", "Open tasks due within 24 hours")} href="/crm?tab=calendar" />
+        <KPI label={t("بازدیدهای ۷ روز آینده", "Viewings next 7 days")} value={d.viewings7d === null ? dash : n(d.viewings7d)} hint={t("بازدیدهای زمان‌بندی‌شده", "Scheduled viewings")} href="/crm?tab=viewings" />
+      </section>
+
+      {d.leads === 0 && d.properties === 0 && (
+        <section className="panel re-start">
+          <strong>{t("از کجا شروع کنیم؟", "Where to start?")}</strong>
+          <ol>
+            <li>{t("لیدهای فعلی را از فایل CSV وارد کنید یا یکی دستی اضافه کنید.", "Import your current leads from CSV or add one by hand.")}</li>
+            <li>{t("اولین ملک را ثبت کنید.", "Add your first property.")}</li>
+            <li>{t("برای هر لید، ملک‌های مناسب را با دلیل ببینید.", "See matching properties for each lead, with reasons.")}</li>
+          </ol>
+        </section>
+      )}
+
+      <LeadMatches contacts={contacts} />
+    </div>
+  );
+}
+
+function LeadMatches({ contacts }: { contacts: { id: string; name: string }[] }) {
+  const { t, n } = useT();
+  const [id, setId] = useState("");
+  const [state, setState] = useState<{ loading?: boolean; matches?: Match[]; error?: string }>({});
+  useEffect(() => {
+    if (!id) return setState({});
+    setState({ loading: true });
+    fetch(`/api/real-estate/match?contactId=${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then(async (r) => { const b = await r.json().catch(() => ({})); return r.ok ? setState({ matches: b.matches || [] }) : setState({ error: b.error || String(r.status) }); })
+      .catch((e: Error) => setState({ error: e.message }));
+  }, [id]);
+  return (
+    <section className="panel re-matches">
+      <div className="row-between">
+        <strong>{t("ملک‌های مناسب برای یک لید", "Matching properties for a lead")}</strong>
+        <select aria-label={t("انتخاب لید", "Choose a lead")} value={id} onChange={(e) => setId(e.target.value)}>
+          <option value="">{t("انتخاب لید…", "Choose a lead…")}</option>
+          {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </div>
+      {state.loading && <Loading />}
+      <FormError text={state.error ?? ""} />
+      {state.matches && !state.matches.length && <EmptyText text={t("ملک موجود و منتشرشده‌ای با ترجیحات ثبت‌شده این لید پیدا نشد. اگر بودجه، شهر یا نوع ملک ثبت نشده، اول آن را کامل کنید.", "No available, published listing fits this lead's stated preferences. If budget, city or type is missing, add it first.")} />}
+      {state.matches?.map((m) => (
+        <article className="domain-card re-match" key={m.propertyId}>
+          <div className="row-between"><strong>{m.title}</strong><span className="badge green">{n(m.score)}%</span></div>
+          {!!m.reasons.length && <p>✓ {m.reasons.join(" · ")}</p>}
+          {!!m.mismatches.length && <p className="muted">≠ {m.mismatches.join(" · ")}</p>}
+          {!!m.uncertain.length && <p className="muted">? {m.uncertain.join(" · ")}</p>}
+          <small className="muted">{t("آخرین تغییر ملک:", "Listing last changed:")} {new Date(m.updatedAt).toLocaleDateString()}</small>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+const REASONS: Record<string, [string, string]> = {
+  missing_name: ["نام ندارد", "Missing name"],
+  missing_contact: ["تلفن یا ایمیل ندارد", "No phone or email"],
+  invalid_contact: ["تلفن/ایمیل نامعتبر", "Invalid phone/email"],
+  unknown_currency: ["ارز ناشناخته", "Unknown currency"],
+  budget_without_currency: ["بودجه بدون ارز", "Budget without currency"],
+  existing_contact: ["در CRM وجود دارد", "Already in CRM"],
+};
+
+export function LeadImportView() {
+  const { t, n, fa } = useT();
+  const { loadContacts } = useCrm();
+  const { status, off } = useStatus();
+  const [file, setFile] = useState<File | null>(null);
+  const [country, setCountry] = useState("IR");
+  const [onDuplicate, setOnDuplicate] = useState<"skip" | "update">("skip");
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [result, setResult] = useState<{ batchId: string; counts?: Record<string, number>; replayed?: boolean } | null>(null);
+  const [undo, setUndo] = useState<{ removed: number; restored: number; kept: { rowNumber: number; reason: string }[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  // One key per reviewed preview: a double click or retry replays, a fresh review after an undo imports again.
+  const [reviewedAt, setReviewedAt] = useState(0);
+  const key = useMemo(() => (file ? `${file.name}:${file.size}:${file.lastModified}:${country}:${onDuplicate}:${reviewedAt}` : ""), [file, country, onDuplicate, reviewedAt]);
+
+  const send = async (mode: "preview" | "commit") => {
+    if (!file) return;
+    setBusy(true); setError("");
+    const fd = new FormData();
+    fd.set("file", file); fd.set("country", country); fd.set("onDuplicate", onDuplicate); fd.set("mode", mode);
+    if (mode === "commit") fd.set("idempotencyKey", key);
+    try {
+      const r = await fetch("/api/real-estate/leads/import", { method: "POST", body: fd });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(b.error || String(r.status));
+      if (mode === "preview") { setPreview(b); setReviewedAt(Date.now()); } else { setResult(b); await loadContacts(); }
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  const rollback = async () => {
+    if (!result || !confirm(t("لیدهایی که این فایل ساخته حذف شوند؟ لیدهایی که از آن موقع رویشان کار شده نگه داشته می‌شوند.", "Remove the leads this file created? Leads worked on since then are kept."))) return;
+    setBusy(true); setError("");
+    try {
+      const r = await fetch(`/api/real-estate/imports/${result.batchId}/rollback`, { method: "POST" });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(b.error || String(r.status));
+      setUndo(b); await loadContacts();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+
+  if (off || (status && !status.flags["realestate.import"])) return <NotEnabled />;
+  const step = result ? 3 : preview ? 2 : 1;
+  return (
+    <div className="re-import">
+      <ol className="re-steps" aria-label={t("مراحل", "Steps")}>
+        {[t("فایل", "File"), t("بررسی", "Review"), t("گزارش", "Report")].map((s, i) => <li key={s} className={step === i + 1 ? "selected" : step > i + 1 ? "done" : ""} aria-current={step === i + 1 ? "step" : undefined}>{s}</li>)}
+      </ol>
+      <FormError text={error} />
+
+      {step === 1 && (
+        <section className="panel re-form">
+          <label>{t("فایل CSV لیدها", "Leads CSV file")}
+            <input type="file" accept=".csv,text/csv" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setPreview(null); }} />
+          </label>
+          <p className="muted">{t("ستون‌هایی مثل نام، موبایل، ایمیل، شهر، بودجه، ارز و تعداد خواب خودکار شناخته می‌شوند. حداکثر ۲٬۰۰۰ ردیف و ۲ مگابایت.", "Columns like name, mobile, email, city, budget, currency and bedrooms are recognized automatically. Up to 2,000 rows and 2 MB.")}</p>
+          <label>{t("کشور پیش‌فرض برای شماره‌های بدون کد", "Default country for numbers without a code")}
+            <select value={country} onChange={(e) => setCountry(e.target.value)}>
+              {[["IR", "ایران", "Iran"], ["TR", "ترکیه", "Türkiye"], ["CY", "قبرس", "Cyprus"], ["AE", "امارات", "UAE"], ["DE", "آلمان", "Germany"], ["GB", "بریتانیا", "UK"], ["US", "آمریکا", "USA"]].map(([c, f, e]) => <option key={c} value={c}>{fa ? f : e}</option>)}
+            </select>
+          </label>
+          <fieldset>
+            <legend>{t("اگر لید از قبل در CRM بود", "If a lead already exists in the CRM")}</legend>
+            <label><input type="radio" checked={onDuplicate === "skip"} onChange={() => setOnDuplicate("skip")} /> {t("رد شود", "Skip it")}</label>
+            <label><input type="radio" checked={onDuplicate === "update"} onChange={() => setOnDuplicate("update")} /> {t("ترجیحات و فیلدهای خالی به‌روز شوند", "Update preferences and empty fields")}</label>
+          </fieldset>
+          <p className="muted">{t("وارد کردن لید به معنای رضایت برای پیام تبلیغاتی نیست و هیچ پیامی ارسال نمی‌شود.", "Importing does not mean consent to marketing, and no message is sent.")}</p>
+          <Button variant="primary" disabled={!file || busy} onClick={() => send("preview")}>{busy ? "…" : t("بررسی فایل", "Review file")}</Button>
+        </section>
+      )}
+
+      {step === 2 && preview && (
+        <section className="panel">
+          <div className="re-kpis">
+            {(["create", "update", "skip", "error"] as const).map((a) => (
+              <div className="re-kpi" key={a}><small>{{ create: t("جدید", "New"), update: t("به‌روزرسانی", "Update"), skip: t("رد", "Skip"), error: t("خطا", "Error") }[a]}</small><strong>{n(preview.counts[a])}</strong></div>
+            ))}
+          </div>
+          <p className="muted">{t("ستون‌های شناخته‌شده:", "Recognized columns:")} {Object.keys(preview.mapping).join("، ") || "—"}{preview.unmapped.length ? ` · ${t("نادیده:", "Ignored:")} ${preview.unmapped.join("، ")}` : ""}</p>
+          <div className="re-table" role="region" aria-label={t("ردیف‌ها", "Rows")} tabIndex={0}>
+            <table>
+              <thead><tr><th>#</th><th>{t("نام", "Name")}</th><th>{t("تلفن", "Phone")}</th><th>{t("نتیجه", "Result")}</th></tr></thead>
+              <tbody>
+                {preview.rows.map((r) => (
+                  <tr key={r.rowNumber} className={r.action}>
+                    <td>{r.rowNumber}</td><td>{r.lead?.name ?? "—"}</td><td dir="ltr">{r.lead?.phone ?? r.lead?.email ?? "—"}</td>
+                    <td>{r.action}{r.reason ? ` · ${REASONS[r.reason]?.[fa ? 0 : 1] ?? (r.reason.startsWith("duplicate_in_file") ? t(`تکراری ردیف ${r.reason.split(":")[1]}`, `duplicate of row ${r.reason.split(":")[1]}`) : r.reason)}` : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {preview.totalRows > preview.rows.length && <p className="muted">{t(`${n(preview.rows.length)} ردیف اول نمایش داده شده است.`, `Showing the first ${n(preview.rows.length)} rows.`)}</p>}
+          <div className="domain-actions">
+            <Button onClick={() => setPreview(null)}>{t("فایل دیگر", "Choose another file")}</Button>
+            <Button variant="primary" disabled={busy || preview.counts.create + preview.counts.update === 0} onClick={() => send("commit")}>
+              {busy ? "…" : t(`ثبت ${n(preview.counts.create + preview.counts.update)} لید`, `Import ${n(preview.counts.create + preview.counts.update)} leads`)}
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {step === 3 && result && (
+        <section className="panel">
+          {result.replayed ? <p>{t("این فایل قبلاً با همین تنظیمات وارد شده بود؛ چیزی تکرار نشد.", "This file was already imported with these settings; nothing was duplicated.")}</p> : (
+            <p>{t("انجام شد:", "Done:")} {n(result.counts?.create ?? 0)} {t("جدید", "new")} · {n(result.counts?.update ?? 0)} {t("به‌روز", "updated")} · {n(result.counts?.skip ?? 0)} {t("رد", "skipped")} · {n(result.counts?.error ?? 0)} {t("خطا", "errors")}</p>
+          )}
+          {undo ? (
+            <p>{t("برگردانده شد:", "Undone:")} {n(undo.removed)} {t("حذف", "removed")} · {n(undo.restored)} {t("بازگردانی", "restored")} · {n(undo.kept.length)} {t("نگه داشته شد (کار شده بعد از ورود)", "kept (worked on after import)")}</p>
+          ) : (
+            <div className="domain-actions">
+              <Link className="btn primary" href="/crm?tab=contacts">{t("دیدن لیدها", "View leads")}</Link>
+              {!result.replayed && <Button disabled={busy} onClick={rollback}>{t("برگرداندن این ورود", "Undo this import")}</Button>}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
