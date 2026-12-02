@@ -80,6 +80,7 @@ import { GamingShorts } from "./live-gaming-shorts";
 import { LiveGrowthCenter, LiveGrowthCustomer } from "./live-admin-growth-center";
 import { LiveAdminSms } from "./live-admin-sms";
 import { LiveAdminCrm } from "./live-admin-crm";
+import { LiveAdminReCatalog } from "./live-admin-re-catalog";
 import { LiveSeoIntelligenceAdmin } from "./live-admin-seo-intel";
 import { LiveAdminPlay } from "./live-admin-play";
 import { LiveExplore } from "./live-explore";
@@ -176,6 +177,7 @@ function LivePlatform({ path }: { path: string }) {
         : path === "/admin/sms" ? <div className="admin-live-page"><LiveAdminSms /></div>
         : path === "/admin/observability" ? <div className="admin-live-page"><LiveAdminObservability /></div>
         : path === "/admin/crm" ? <div className="admin-live-page"><LiveAdminCrm /></div>
+        : path === "/admin/real-estate-catalog" ? <div className="admin-live-page"><LiveAdminReCatalog /></div>
         : path === "/admin/seo-intelligence" ? <div className="admin-live-page"><LiveSeoIntelligenceAdmin /></div>
         : path === "/admin/play" ? <div className="admin-live-page"><LiveAdminPlay /></div>
         : /^\/admin\/customer-growth\/[^/]+$/.test(path) ? <div className="admin-live-page"><LiveGrowthCustomer key={path} id={decodeURIComponent(path.split("/")[3])} /></div>
@@ -309,6 +311,7 @@ function PlatformContent({ path }: { path: string }) {
         "/admin/settings",
         "/admin/logs",
         "/admin/crm",
+        "/admin/real-estate-catalog",
       ].includes(path)) ||
       search.has("tab") ||
       search.has("view"))
