@@ -23,6 +23,7 @@ import { MatchesView, OwnersView, PerformanceView, PropertiesView, ViewingsView 
 import { CatalogView, EstateHomeView, LeadImportView } from "./live-real-estate";
 import { AgentSiteView } from "./live-agent-site-settings";
 import { InboxView } from "./live-re-inbox";
+import { CommissionView, ReAutomationView } from "./live-re-ops";
 import { AutomationOverview } from "./automation-overview";
 
 // ── Shared state ───────────────────────────────────────────────────────────
@@ -110,6 +111,8 @@ function CrmView({ view }: { view: string }) {
     : view === "catalog" ? <CatalogView />
     : view === "agent-site" ? <AgentSiteView />
     : view === "inbox" ? <InboxView />
+    : view === "re-automation" ? <ReAutomationView />
+    : view === "commission" ? <CommissionView />
     : view === "properties" ? <PropertiesView />
     : view === "owners" ? <OwnersView />
     : view === "viewings" ? <ViewingsView />

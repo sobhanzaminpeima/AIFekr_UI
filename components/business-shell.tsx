@@ -23,7 +23,7 @@ const crmGroups = [
   [
     "املاک و دارایی‌ها",
     "Properties & assets",
-    ["estate", "inbox", "lead-import", "catalog", "agent-site", "properties", "owners", "viewings", "matches"],
+    ["estate", "inbox", "re-automation", "commission", "lead-import", "catalog", "agent-site", "properties", "owners", "viewings", "matches"],
   ],
   ["هوشمندی و اتوماسیون", "Intelligence & automation", ["agent", "automation"]],
 ] as const;
@@ -60,6 +60,8 @@ const icons: Record<string, string> = {
   catalog: "Building2",
   "agent-site": "Globe",
   inbox: "MessageSquare",
+  "re-automation": "Workflow",
+  commission: "Receipt",
   properties: "Building2",
   owners: "UserRound",
   viewings: "CalendarDays",
