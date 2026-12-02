@@ -362,7 +362,9 @@ type CatalogUnitView = {
 type CatalogProject = {
   id: string; name: string; developer: string; city: string | null; district: string | null; country: string | null;
   constructionStatus: string | null; deliveryDate: string | null; lastSyncedAt: string | null; units: CatalogUnitView[];
+  marketCategory: string | null; description: string | null; images: string[];
 };
+const MARKET: Record<string, [string, string]> = { off_plan: ["پیش‌فروش / در حال ساخت", "Off-plan"], new_build: ["نوساز / آماده", "New-build"], resale: ["دست دوم (ری‌سل)", "Resale"], rental: ["اجاره", "Rental"] };
 
 const UNIT_STATUS: Record<CatalogUnitView["status"], [string, string]> = {
   available: ["موجود", "Available"], reserved: ["رزرو", "Reserved"], sold: ["فروخته‌شده", "Sold"], unavailable: ["ناموجود", "Unavailable"],
@@ -374,14 +376,24 @@ const CONSTRUCTION: Record<string, [string, string]> = { planned: ["برنامه
 /** Developer catalog: approved projects the platform granted to this business. Availability is shown only when freshly confirmed. */
 export function CatalogView() {
   const { fa, t, n } = useT();
-  const [state, setState] = useState<{ projects?: CatalogProject[]; off?: boolean; error?: string }>({});
+  const [state, setState] = useState<{ projects?: CatalogProject[]; developers?: string[]; off?: boolean; error?: string }>({});
   const [open, setOpen] = useState<string | null>(null);
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [company, setCompany] = useState("");
+  const [category, setCategory] = useState("");
   useEffect(() => {
-    fetch("/api/real-estate/catalog", { cache: "no-store" })
-      .then(async (r) => (r.status === 404 ? setState({ off: true }) : r.ok ? setState({ projects: (await r.json()).projects }) : setState({ error: (await r.json().catch(() => ({}))).error || String(r.status) })))
+    const q = new URLSearchParams();
+    if (company) q.set("developer", company);
+    if (category) q.set("category", category);
+    fetch(`/api/real-estate/catalog?${q}`, { cache: "no-store" })
+      .then(async (r) => {
+        if (r.status === 404) return setState({ off: true });
+        if (!r.ok) return setState({ error: (await r.json().catch(() => ({}))).error || String(r.status) });
+        const j = await r.json();
+        setState({ projects: j.projects, developers: j.developers ?? [] });
+      })
       .catch((e: Error) => setState({ error: e.message }));
-  }, []);
+  }, [company, category]);
   const date = (iso: string | null) => (iso ? new Intl.DateTimeFormat(fa ? "fa-IR" : "en", { dateStyle: "medium" }).format(new Date(iso)) : t("نامشخص", "Unknown"));
 
   if (state.off) return <NotEnabled />;
@@ -395,7 +407,21 @@ export function CatalogView() {
           <h2>{t(`${n(state.projects.length)} پروژه در دسترس شما`, `${n(state.projects.length)} projects available to you`)}</h2>
           <p className="muted">{t("وضعیت «موجود» فقط وقتی نمایش داده می‌شود که سازنده اخیراً تأیید کرده باشد.", "\"Available\" is shown only when recently confirmed by the developer.")}</p>
         </div>
-        <label className="re-check"><input type="checkbox" checked={onlyAvailable} onChange={(e) => setOnlyAvailable(e.target.checked)} /> {t("فقط واحدهای موجود", "Available units only")}</label>
+        <div className="re-cat-filters">
+          <label>{t("شرکت سازنده", "Company")}
+            <select value={company} onChange={(e) => setCompany(e.target.value)}>
+              <option value="">{t("همه", "All")}</option>
+              {(state.developers ?? []).map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </label>
+          <label>{t("دسته‌بندی", "Category")}
+            <select value={category} onChange={(e) => setCategory(e.target.value)}>
+              <option value="">{t("همه", "All")}</option>
+              {Object.entries(MARKET).map(([v, [a, b]]) => <option key={v} value={v}>{fa ? a : b}</option>)}
+            </select>
+          </label>
+          <label className="re-check"><input type="checkbox" checked={onlyAvailable} onChange={(e) => setOnlyAvailable(e.target.checked)} /> {t("فقط واحدهای موجود", "Available units only")}</label>
+        </div>
       </section>
       {!state.projects.length && <EmptyText text={t("هنوز پروژه‌ای برای کسب‌وکار شما فعال نشده است.", "No projects have been shared with your business yet.")} />}
       {state.projects.map((p) => {
@@ -411,12 +437,19 @@ export function CatalogView() {
               </div>
               <div className="re-project-meta">
                 <span>{t(`${n(avail)} از ${n(p.units.length)} موجود`, `${n(avail)} of ${n(p.units.length)} available`)}</span>
+                {p.marketCategory && <span className="re-ops-pill">{MARKET[p.marketCategory]?.[fa ? 0 : 1] ?? p.marketCategory}</span>}
                 {p.constructionStatus && <span>{CONSTRUCTION[p.constructionStatus]?.[fa ? 0 : 1] ?? p.constructionStatus}</span>}
                 <span>{t("تحویل: ", "Delivery: ")}{date(p.deliveryDate)}</span>
               </div>
             </button>
             {isOpen && (
               <>
+                {p.images.length > 0 && (
+                  <div className="re-cat-gallery">
+                    {p.images.map((src, i) => <a key={src} href={src} target="_blank" rel="noreferrer"><img src={src} alt={`${p.name} ${i + 1}`} loading="lazy" /></a>)}
+                  </div>
+                )}
+                {p.description && <p className="re-cat-desc">{p.description}</p>}
                 <p className="muted re-sync">{t("آخرین به‌روزرسانی: ", "Last updated: ")}{date(p.lastSyncedAt)}</p>
                 {!units.length ? <EmptyText text={t("واحدی برای نمایش نیست.", "No units to show.")} /> : (
                   <div className="re-table">

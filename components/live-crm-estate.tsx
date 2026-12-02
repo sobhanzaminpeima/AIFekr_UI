@@ -96,7 +96,8 @@ const priceOf = (p: PropertyRow, s: (en: string) => string, unit = "/night") =>
   p.listingType === "short_term_rent" ? (p.nightlyPrice ? `${fmtPrice(p.nightlyPrice, p.currency)} ${s(unit)}` : "—") : fmtPrice(p.price, p.currency);
 
 // ── Properties ─────────────────────────────────────────────────────────────
-const NEW_PROPERTY = { title: "", listingType: "sell", propertyType: "apartment", price: "", nightlyPrice: "", currency: "", bookingLink: "", address: "", city: "", bedrooms: "", bathrooms: "", areaSqm: "", description: "", ownerContactId: "", rentalOwnerContactId: "" };
+const MARKET_CATEGORY: Record<string, [string, string]> = { off_plan: ["پیش‌فروش / در حال ساخت", "Off-plan / under construction"], new_build: ["نوساز / آماده", "New-build / ready"], resale: ["دست دوم (ری‌سل)", "Resale"], rental: ["اجاره", "Rental"] };
+const NEW_PROPERTY = { marketCategory: "", title: "", listingType: "sell", propertyType: "apartment", price: "", nightlyPrice: "", currency: "", bookingLink: "", address: "", city: "", bedrooms: "", bathrooms: "", areaSqm: "", description: "", ownerContactId: "", rentalOwnerContactId: "" };
 const MAX_COMPARE = 3;
 
 export function PropertiesView() {
@@ -154,7 +155,7 @@ export function PropertiesView() {
     setSaving(true); setError("");
     try {
       const d = await api<{ bookingLinkWarning?: string }>("/api/crm/properties", {
-        title: f.title.trim(), listingType: f.listingType, propertyType: f.propertyType, address: f.address.trim(), city: f.city.trim() || undefined,
+        title: f.title.trim(), listingType: f.listingType, marketCategory: f.marketCategory || undefined, propertyType: f.propertyType, address: f.address.trim(), city: f.city.trim() || undefined,
         price: f.listingType !== "short_term_rent" ? f.price : undefined,
         nightlyPrice: f.listingType === "short_term_rent" ? f.nightlyPrice : undefined,
         currency: f.currency, bookingLink: f.bookingLink.trim() || undefined,
@@ -246,6 +247,12 @@ export function PropertiesView() {
               <label>{s("Listing type")}
                 <select value={f.listingType} onChange={(e) => setF({ ...f, listingType: e.target.value })}>
                   {LISTING_TYPES.map((v) => <option key={v} value={v}>{L("PROPERTY_LISTING_TYPE_LABEL", v)}</option>)}
+                </select>
+              </label>
+              <label>{lang === "fa" ? "دسته‌بندی" : "Category"}
+                <select value={f.marketCategory} onChange={(e) => setF({ ...f, marketCategory: e.target.value })}>
+                  <option value="">—</option>
+                  {Object.entries(MARKET_CATEGORY).map(([v, [fa, en]]) => <option key={v} value={v}>{lang === "fa" ? fa : en}</option>)}
                 </select>
               </label>
               <label>{s("Property type: ").replace(/:\s*$/, "")}

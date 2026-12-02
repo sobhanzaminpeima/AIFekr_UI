@@ -794,3 +794,8 @@ a.re-kpi:hover,a.re-kpi:focus-visible{border-color:#ff6b00}
 .re-ops-ms li{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .re-ops-form{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:640px){.re-ops-totals{grid-template-columns:1fr}}
+.re-cat-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.re-cat-filters label{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.re-cat-gallery{display:flex;gap:8px;overflow-x:auto;padding:8px 0}
+.re-cat-gallery img{height:140px;width:auto;border-radius:10px;object-fit:cover;display:block}
+.re-cat-desc{white-space:pre-line;line-height:1.8;margin:8px 0}
