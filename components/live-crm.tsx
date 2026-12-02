@@ -22,6 +22,7 @@ import { ContractsView, InvoicesView, ProductsView, ProjectsView } from "./live-
 import { MatchesView, OwnersView, PerformanceView, PropertiesView, ViewingsView } from "./live-crm-estate";
 import { CatalogView, EstateHomeView, LeadImportView } from "./live-real-estate";
 import { AgentSiteView } from "./live-agent-site-settings";
+import { InboxView } from "./live-re-inbox";
 import { AutomationOverview } from "./automation-overview";
 
 // ── Shared state ───────────────────────────────────────────────────────────
@@ -108,6 +109,7 @@ function CrmView({ view }: { view: string }) {
     : view === "lead-import" ? <LeadImportView />
     : view === "catalog" ? <CatalogView />
     : view === "agent-site" ? <AgentSiteView />
+    : view === "inbox" ? <InboxView />
     : view === "properties" ? <PropertiesView />
     : view === "owners" ? <OwnersView />
     : view === "viewings" ? <ViewingsView />
