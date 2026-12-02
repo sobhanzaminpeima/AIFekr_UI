@@ -750,3 +750,4 @@ a.re-kpi:hover,a.re-kpi:focus-visible{border-color:#ff6b00}
 .re-table th,.re-table td{padding:8px;border-bottom:1px solid var(--border);text-align:start}
 .re-table tr.error td{color:#d64545}
 .re-table tr.skip td{color:var(--text-muted)}
+.re-confirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}.re-confirm p{flex-basis:100%;margin:0}

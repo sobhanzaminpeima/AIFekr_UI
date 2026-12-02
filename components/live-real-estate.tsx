@@ -160,6 +160,7 @@ export function LeadImportView() {
   const [result, setResult] = useState<{ batchId: string; counts?: Record<string, number>; replayed?: boolean } | null>(null);
   const [undo, setUndo] = useState<{ removed: number; restored: number; kept: { rowNumber: number; reason: string }[] } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmUndo, setConfirmUndo] = useState(false);
   const [error, setError] = useState("");
   // One key per reviewed preview: a double click or retry replays, a fresh review after an undo imports again.
   const [reviewedAt, setReviewedAt] = useState(0);
@@ -179,7 +180,8 @@ export function LeadImportView() {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   const rollback = async () => {
-    if (!result || !confirm(t("لیدهایی که این فایل ساخته حذف شوند؟ لیدهایی که از آن موقع رویشان کار شده نگه داشته می‌شوند.", "Remove the leads this file created? Leads worked on since then are kept."))) return;
+    if (!result) return;
+    setConfirmUndo(false);
     setBusy(true); setError("");
     try {
       const r = await fetch(`/api/real-estate/imports/${result.batchId}/rollback`, { method: "POST" });
@@ -234,7 +236,7 @@ export function LeadImportView() {
                 {preview.rows.map((r) => (
                   <tr key={r.rowNumber} className={r.action}>
                     <td>{r.rowNumber}</td><td>{r.lead?.name ?? "—"}</td><td dir="ltr">{r.lead?.phone ?? r.lead?.email ?? "—"}</td>
-                    <td>{r.action}{r.reason ? ` · ${REASONS[r.reason]?.[fa ? 0 : 1] ?? (r.reason.startsWith("duplicate_in_file") ? t(`تکراری ردیف ${r.reason.split(":")[1]}`, `duplicate of row ${r.reason.split(":")[1]}`) : r.reason)}` : ""}</td>
+                    <td>{{ create: t("جدید", "New"), update: t("به‌روزرسانی", "Update"), skip: t("رد", "Skip"), error: t("خطا", "Error") }[r.action]}{r.reason ? ` · ${REASONS[r.reason]?.[fa ? 0 : 1] ?? (r.reason.startsWith("duplicate_in_file") ? t(`تکراری ردیف ${r.reason.split(":")[1]}`, `duplicate of row ${r.reason.split(":")[1]}`) : r.reason)}` : ""}</td>
                   </tr>
                 ))}
               </tbody>
@@ -260,7 +262,14 @@ export function LeadImportView() {
           ) : (
             <div className="domain-actions">
               <Link className="btn primary" href="/crm?tab=contacts">{t("دیدن لیدها", "View leads")}</Link>
-              {!result.replayed && <Button disabled={busy} onClick={rollback}>{t("برگرداندن این ورود", "Undo this import")}</Button>}
+              {!result.replayed && !confirmUndo && <Button disabled={busy} onClick={() => setConfirmUndo(true)}>{t("برگرداندن این ورود", "Undo this import")}</Button>}
+              {confirmUndo && (
+                <div className="re-confirm" role="group" aria-label={t("تأیید برگرداندن", "Confirm undo")}>
+                  <p>{t("لیدهایی که این فایل ساخته حذف شوند؟ لیدهایی که از آن موقع رویشان کار شده نگه داشته می‌شوند.", "Remove the leads this file created? Leads worked on since then are kept.")}</p>
+                  <Button variant="primary" disabled={busy} onClick={rollback}>{t("بله، برگردان", "Yes, undo")}</Button>
+                  <Button onClick={() => setConfirmUndo(false)}>{t("انصراف", "Cancel")}</Button>
+                </div>
+              )}
             </div>
           )}
         </section>
