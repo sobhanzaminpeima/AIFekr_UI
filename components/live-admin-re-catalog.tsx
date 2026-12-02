@@ -46,6 +46,21 @@ export function LiveAdminReCatalog() {
   const [unitProj, setUnitProj] = useState(""); const [unitFile, setUnitFile] = useState<File | null>(null);
   const [grantBiz, setGrantBiz] = useState(""); const [grantProj, setGrantProj] = useState("");
   const [reject, setReject] = useState<{ kind: string; id: string; reason: string } | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+
+  /** Approves each selected pending project in turn; the server still checks four-eyes per item. */
+  async function approveSelected() {
+    const ids = [...picked];
+    if (!ids.length || !confirm(t(`${ids.length} پروژه تأیید شود؟`, `Approve ${ids.length} projects?`))) return;
+    setBusy(true); setMsg(null);
+    let ok = 0; const failed: string[] = [];
+    for (const id of ids) {
+      const r = await fetch("/api/admin/real-estate/catalog/review", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind: "project", id, to: "approved" }) }).catch(() => null);
+      if (r?.ok) ok++; else { const j = await r?.json().catch(() => ({})); failed.push(ERR[j?.code]?.[fa ? 0 : 1] ?? String(j?.code || r?.status || "network")); }
+    }
+    setBusy(false); setPicked(new Set()); load();
+    setMsg({ ok: !failed.length, text: t(`${ok} پروژه تأیید شد`, `${ok} approved`) + (failed.length ? t(` · ${failed.length} ناموفق: `, ` · ${failed.length} failed: `) + [...new Set(failed)].join("، ") : "") });
+  }
 
   const load = useCallback(() => {
     fetch("/api/admin/real-estate/catalog", { credentials: "include", cache: "no-store" })
@@ -151,10 +166,24 @@ export function LiveAdminReCatalog() {
           <input placeholder={t("شهر", "City")} value={projCity} onChange={(e) => setProjCity(e.target.value)} />
           <button className="btn primary" disabled={busy || !projDev || !projName.trim()}>{t("افزودن", "Add")}</button>
         </form>
+        {(() => {
+          const pending = data?.projects.filter((p) => p.reviewState === "pending_review") ?? [];
+          if (!pending.length) return null;
+          const all = pending.every((p) => picked.has(p.id));
+          return (
+            <div className="re-actions">
+              <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <input type="checkbox" checked={all} onChange={() => setPicked(all ? new Set() : new Set(pending.map((p) => p.id)))} />
+                {t(`انتخاب همهٔ در انتظار تأیید (${pending.length})`, `Select all pending (${pending.length})`)}
+              </label>
+              <button className="btn primary" disabled={busy || !picked.size} onClick={() => void approveSelected()}>{t(`تأیید انتخاب‌شده‌ها (${picked.size})`, `Approve selected (${picked.size})`)}</button>
+            </div>
+          );
+        })()}
         <div className="re-table"><table>
-          <thead><tr><th>{t("پروژه", "Project")}</th><th>{t("سازنده", "Developer")}</th><th>{t("واحد", "Units")}</th><th>{t("دسترسی‌ها", "Grants")}</th><th>{t("وضعیت", "State")}</th><th /></tr></thead>
+          <thead><tr><th /><th>{t("پروژه", "Project")}</th><th>{t("سازنده", "Developer")}</th><th>{t("واحد", "Units")}</th><th>{t("دسترسی‌ها", "Grants")}</th><th>{t("وضعیت", "State")}</th><th /></tr></thead>
           <tbody>{data?.projects.map((p) => (
-            <tr key={p.id}><td>{p.name}{p.city ? ` · ${p.city}` : ""}</td><td>{devName_(p.developerId)}</td><td>{p._count.units}</td><td>{p._count.grants}</td><td>{STATE[p.reviewState][fa ? 0 : 1]}</td><td><Actions kind="project" id={p.id} state={p.reviewState} /></td></tr>
+            <tr key={p.id}><td>{p.reviewState === "pending_review" && <input type="checkbox" aria-label={p.name} checked={picked.has(p.id)} onChange={() => setPicked((s) => { const n = new Set(s); if (n.has(p.id)) n.delete(p.id); else n.add(p.id); return n; })} />}</td><td>{p.name}{p.city ? ` · ${p.city}` : ""}</td><td>{devName_(p.developerId)}</td><td>{p._count.units}</td><td>{p._count.grants}</td><td>{STATE[p.reviewState][fa ? 0 : 1]}</td><td><Actions kind="project" id={p.id} state={p.reviewState} /></td></tr>
           ))}</tbody>
         </table></div>
       </section>
