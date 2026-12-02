@@ -301,3 +301,99 @@ export function LeadImportView() {
     </div>
   );
 }
+
+type CatalogUnitView = {
+  sourceUnitKey: string; category: string | null; floor: number | null; bedrooms: number | null; bathrooms: number | null;
+  area: number | null; areaUnit: string | null; priceAmount: string | null; currency: string | null;
+  status: "available" | "reserved" | "sold" | "unavailable" | "unknown"; confirmedAt: string | null; freshness: "fresh" | "stale" | "unconfirmed";
+};
+type CatalogProject = {
+  id: string; name: string; developer: string; city: string | null; district: string | null; country: string | null;
+  constructionStatus: string | null; deliveryDate: string | null; lastSyncedAt: string | null; units: CatalogUnitView[];
+};
+
+const UNIT_STATUS: Record<CatalogUnitView["status"], [string, string]> = {
+  available: ["موجود", "Available"], reserved: ["رزرو", "Reserved"], sold: ["فروخته‌شده", "Sold"], unavailable: ["ناموجود", "Unavailable"],
+  unknown: ["نامعلوم — قبل از پیشنهاد استعلام کنید", "Unknown — confirm before offering"],
+};
+const FRESHNESS: Record<CatalogUnitView["freshness"], [string, string]> = { fresh: ["تأییدشده", "Confirmed"], stale: ["قدیمی", "Stale"], unconfirmed: ["تأییدنشده", "Unconfirmed"] };
+const CONSTRUCTION: Record<string, [string, string]> = { planned: ["برنامه‌ریزی", "Planned"], under_construction: ["در حال ساخت", "Under construction"], ready: ["آماده", "Ready"], completed: ["تکمیل‌شده", "Completed"] };
+
+/** Developer catalog: approved projects the platform granted to this business. Availability is shown only when freshly confirmed. */
+export function CatalogView() {
+  const { fa, t, n } = useT();
+  const [state, setState] = useState<{ projects?: CatalogProject[]; off?: boolean; error?: string }>({});
+  const [open, setOpen] = useState<string | null>(null);
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  useEffect(() => {
+    fetch("/api/real-estate/catalog", { cache: "no-store" })
+      .then(async (r) => (r.status === 404 ? setState({ off: true }) : r.ok ? setState({ projects: (await r.json()).projects }) : setState({ error: (await r.json().catch(() => ({}))).error || String(r.status) })))
+      .catch((e: Error) => setState({ error: e.message }));
+  }, []);
+  const date = (iso: string | null) => (iso ? new Intl.DateTimeFormat(fa ? "fa-IR" : "en", { dateStyle: "medium" }).format(new Date(iso)) : t("نامشخص", "Unknown"));
+
+  if (state.off) return <NotEnabled />;
+  if (state.error) return <FormError text={state.error} />;
+  if (!state.projects) return <Loading />;
+  return (
+    <div className="re-home">
+      <section className="panel re-welcome">
+        <div>
+          <small className="muted">{t("کاتالوگ سازنده‌ها", "Developer catalog")}</small>
+          <h2>{t(`${n(state.projects.length)} پروژه در دسترس شما`, `${n(state.projects.length)} projects available to you`)}</h2>
+          <p className="muted">{t("وضعیت «موجود» فقط وقتی نمایش داده می‌شود که سازنده اخیراً تأیید کرده باشد.", "\"Available\" is shown only when recently confirmed by the developer.")}</p>
+        </div>
+        <label className="re-check"><input type="checkbox" checked={onlyAvailable} onChange={(e) => setOnlyAvailable(e.target.checked)} /> {t("فقط واحدهای موجود", "Available units only")}</label>
+      </section>
+      {!state.projects.length && <EmptyText text={t("هنوز پروژه‌ای برای کسب‌وکار شما فعال نشده است.", "No projects have been shared with your business yet.")} />}
+      {state.projects.map((p) => {
+        const units = onlyAvailable ? p.units.filter((u) => u.status === "available") : p.units;
+        const avail = p.units.filter((u) => u.status === "available").length;
+        const isOpen = open === p.id;
+        return (
+          <section key={p.id} className="panel re-project">
+            <button type="button" className="re-project-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : p.id)}>
+              <div>
+                <strong>{p.name}</strong>
+                <small className="muted">{[p.developer, p.city, p.district].filter(Boolean).join(" · ")}</small>
+              </div>
+              <div className="re-project-meta">
+                <span>{t(`${n(avail)} از ${n(p.units.length)} موجود`, `${n(avail)} of ${n(p.units.length)} available`)}</span>
+                {p.constructionStatus && <span>{CONSTRUCTION[p.constructionStatus]?.[fa ? 0 : 1] ?? p.constructionStatus}</span>}
+                <span>{t("تحویل: ", "Delivery: ")}{date(p.deliveryDate)}</span>
+              </div>
+            </button>
+            {isOpen && (
+              <>
+                <p className="muted re-sync">{t("آخرین به‌روزرسانی: ", "Last updated: ")}{date(p.lastSyncedAt)}</p>
+                {!units.length ? <EmptyText text={t("واحدی برای نمایش نیست.", "No units to show.")} /> : (
+                  <div className="re-table">
+                    <table>
+                      <thead><tr>
+                        <th>{t("واحد", "Unit")}</th><th>{t("طبقه", "Floor")}</th><th>{t("خواب", "Beds")}</th><th>{t("متراژ", "Area")}</th>
+                        <th>{t("قیمت", "Price")}</th><th>{t("وضعیت", "Status")}</th><th>{t("اعتبار", "Freshness")}</th>
+                      </tr></thead>
+                      <tbody>
+                        {units.map((u) => (
+                          <tr key={u.sourceUnitKey} className={u.status === "unknown" || u.status === "sold" ? "skip" : ""}>
+                            <td>{u.sourceUnitKey}</td>
+                            <td>{u.floor === null ? "—" : n(u.floor)}</td>
+                            <td>{u.bedrooms === null ? "—" : n(u.bedrooms)}</td>
+                            <td>{u.area === null ? "—" : `${n(u.area)} ${u.areaUnit === "sqft" ? "ft²" : "m²"}`}</td>
+                            <td>{u.priceAmount === null ? t("استعلام", "On request") : `${n(Number(u.priceAmount))} ${u.currency ?? ""}`}</td>
+                            <td>{UNIT_STATUS[u.status][fa ? 0 : 1]}</td>
+                            <td title={u.confirmedAt ? date(u.confirmedAt) : undefined}>{FRESHNESS[u.freshness][fa ? 0 : 1]}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
