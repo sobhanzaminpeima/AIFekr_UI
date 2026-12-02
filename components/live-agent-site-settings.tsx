@@ -32,8 +32,12 @@ export function AgentSiteView() {
   const [links, setLinks] = useState<Link[]>([]);
   const [fresh, setFresh] = useState<string | null>(null);
   const errText = (code: string) => ERR[code]?.[fa ? 0 : 1] ?? code;
+  const [catalog, setCatalog] = useState<{ id: string; name: string; developer: string; city: string | null; district: string | null; images: string[] }[] | null>(null);
+  const [catQ, setCatQ] = useState("");
+  const [catDev, setCatDev] = useState("");
+  const [catPick, setCatPick] = useState<Set<string>>(new Set());
 
-  useEffect(() => {
+  const loadSite = useCallback(() => {
     fetch("/api/real-estate/site", { cache: "no-store" }).then(async (r) => {
       if (r.status === 404) return setState({ off: true });
       if (!r.ok) return setState({ error: String(r.status) });
@@ -42,6 +46,23 @@ export function AgentSiteView() {
       setState({ listings: j.listings });
     }).catch((e: Error) => setState({ error: e.message }));
   }, []);
+  useEffect(loadSite, [loadSite]);
+  // Developer catalog is optional (its own flag); hidden when off.
+  useEffect(() => {
+    fetch("/api/real-estate/catalog", { cache: "no-store" }).then(async (r) => setCatalog(r.ok ? (await r.json()).projects : null)).catch(() => setCatalog(null));
+  }, []);
+
+  /** Copies the picked catalog projects into Properties; they then show on the agent page and can be shared. */
+  async function addFromCatalog() {
+    setBusy(true); setMsg(null);
+    let ok = 0, failed = 0;
+    for (const id of catPick) {
+      const r = await fetch("/api/real-estate/catalog/adopt", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: id }) }).catch(() => null);
+      if (r?.ok) ok++; else failed++;
+    }
+    setBusy(false); setCatPick(new Set()); loadSite();
+    setMsg({ ok: !failed, text: t(`${ok} پروژه به ملک‌ها و صفحهٔ شما اضافه شد.`, `${ok} projects added to your listings and page.`) + (failed ? t(` ${failed} مورد ناموفق.`, ` ${failed} failed.`) : "") });
+  }
 
   const loadLinks = useCallback((id: string) => {
     if (!id) return setLinks([]);
@@ -100,6 +121,39 @@ export function AgentSiteView() {
           </div>
         </form>
       </section>
+
+      {catalog && catalog.length > 0 && (() => {
+        const added = new Set((state.listings ?? []).map((l) => l.title));
+        const devs = [...new Set(catalog.map((c) => c.developer))].sort();
+        const term = catQ.trim().toLowerCase();
+        const shown = catalog.filter((c) => (!catDev || c.developer === catDev) && (!term || `${c.name} ${c.developer} ${c.city ?? ""} ${c.district ?? ""}`.toLowerCase().includes(term)));
+        return (
+          <section className="panel re-form">
+            <h2>{t("افزودن از کاتالوگ سازنده‌ها", "Add from the developer catalog")}</h2>
+            <p className="muted">{t("پروژه‌ها با عکس، توضیحات و قیمت شروع به ملک‌های شما اضافه و در صفحهٔ عمومی‌تان نمایش داده می‌شوند. بعداً می‌توانید در «ملک‌ها» ویرایش یا بایگانی کنید.", "Projects are copied to your listings with photos, description and starting price, and appear on your public page. Edit or archive them later in Properties.")}</p>
+            <div className="re-actions">
+              <input type="search" placeholder={t("جستجوی پروژه…", "Search projects…")} value={catQ} onChange={(e) => setCatQ(e.target.value)} />
+              <select value={catDev} onChange={(e) => setCatDev(e.target.value)} aria-label={t("سازنده", "Developer")}>
+                <option value="">{t("همهٔ سازنده‌ها", "All developers")}</option>
+                {devs.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+              <Button variant="primary" disabled={busy || !catPick.size} onClick={() => void addFromCatalog()}>{t(`افزودن انتخاب‌شده‌ها (${catPick.size})`, `Add selected (${catPick.size})`)}</Button>
+            </div>
+            <div className="re-cat-pick">
+              {shown.map((c) => {
+                const isAdded = added.has(`${c.name} — ${c.developer}`.slice(0, 200));
+                return (
+                  <label key={c.id} className={isAdded ? "done" : catPick.has(c.id) ? "on" : ""}>
+                    <input type="checkbox" disabled={isAdded} checked={isAdded || catPick.has(c.id)} onChange={() => setCatPick((s) => { const n = new Set(s); if (n.has(c.id)) n.delete(c.id); else n.add(c.id); return n; })} />
+                    {c.images[0] ? <img src={c.images[0]} alt="" loading="lazy" /> : <span className="re-cat-noimg" />}
+                    <span><strong>{c.name}</strong><small>{c.developer}{isAdded ? t(" · اضافه شده", " · added") : ""}</small></span>
+                  </label>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })()}
 
       <section className="panel re-form">
         <h2>{t("لینک اشتراک ملک", "Property share link")}</h2>

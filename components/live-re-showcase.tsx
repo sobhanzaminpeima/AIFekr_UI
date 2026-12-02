@@ -37,7 +37,21 @@ export function ShowcaseView() {
   const [beds, setBeds] = useState("");
   const [onlyAvail, setOnlyAvail] = useState(false);
   const [sort, setSort] = useState<"name" | "price_asc" | "price_desc">("name");
-  const [open, setOpen] = useState<Project | null>(null);
+  // The open project lives in the URL (?project=<id>) so it is a real page: shareable, and the back button returns.
+  const [openId, setOpenId] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("project")));
+  useEffect(() => {
+    const pop = () => setOpenId(new URLSearchParams(window.location.search).get("project"));
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, []);
+  const go = (id: string | null) => {
+    const u = new URL(window.location.href);
+    if (id) u.searchParams.set("project", id); else u.searchParams.delete("project");
+    if (id) window.history.pushState({ sc: 1 }, "", u); else window.history.replaceState(null, "", u);
+    setOpenId(id);
+    window.scrollTo({ top: 0 });
+  };
+  const open = openId ? (data.projects ?? []).find((p) => p.id === openId) ?? null : null;
 
   useEffect(() => {
     fetch("/api/real-estate/catalog", { cache: "no-store" }).then(async (r) => {
@@ -67,6 +81,8 @@ export function ShowcaseView() {
   if (data.off) return <section className="panel re-off"><strong>{t("کاتالوگ پروژه‌ها برای این کسب‌وکار فعال نیست.", "The project catalog is not enabled for this business.")}</strong></section>;
   if (data.error) return <FormError text={data.error} />;
   if (!data.projects) return <Loading />;
+
+  if (open) return <ProjectPage p={open} onClose={() => (window.history.state?.sc ? window.history.back() : go(null))} fa={fa} t={t} nf={nf} df={df} />;
 
   return (
     <div className="sc">
@@ -111,7 +127,7 @@ export function ShowcaseView() {
             const sold = p.units.length > 0 && p.units.every((u) => shownStatus(u) === "sold");
             const fp = fromPrice(p);
             return (
-              <button type="button" key={p.id} className="sc-card" onClick={() => setOpen(p)}>
+              <button type="button" key={p.id} className="sc-card" onClick={() => go(p.id)}>
                 <div className="sc-cover">
                   {p.images[0] ? <img src={p.images[0]} alt={p.name} loading="lazy" /> : <div className="sc-noimg">{p.name.slice(0, 1)}</div>}
                   {p.marketCategory && <span className="sc-badge">{CAT[p.marketCategory]?.[fa ? 0 : 1]}</span>}
@@ -132,7 +148,6 @@ export function ShowcaseView() {
           })}
         </div>
       )}
-      {open && <ProjectPage p={open} onClose={() => setOpen(null)} fa={fa} t={t} nf={nf} df={df} />}
     </div>
   );
 }
@@ -150,27 +165,20 @@ function ProjectPage({ p, onClose, fa, t, nf, df }: { p: Project; onClose: () =>
   }
   useEffect(() => {
     const k =(e: KeyboardEvent) => {
-      if (e.key === "Escape") { if (zoom) setZoom(false); else onClose(); }
+      if (e.key === "Escape" && zoom) setZoom(false);
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") setImg((i) => (i + (e.key === "ArrowRight" ? 1 : -1) + p.images.length) % Math.max(1, p.images.length));
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [zoom, onClose, p.images.length]);
-  useEffect(() => {
-    // Lock page scroll behind the full-screen project page.
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prev; };
-  }, []);
   const units = p.units.filter((u) => (!st || shownStatus(u) === st) && (!beds || String(u.bedrooms) === beds));
   const counts = p.units.reduce<Record<string, number>>((m, u) => { const s = shownStatus(u); m[s] = (m[s] ?? 0) + 1; return m; }, {});
   const bedOpts = [...new Set(p.units.map((u) => u.bedrooms).filter((b): b is number => b !== null))].sort((a, b) => a - b);
   const listDate = p.units.find((u) => u.confirmedAt)?.confirmedAt ?? null;
-  // Portal to <body>: CRM panels use transforms/overflow that would clip a fixed overlay.
-  return createPortal(
-    <div className="sc-page" role="dialog" aria-modal="true" aria-label={p.name}>
+  return (
+    <article className="sc-detail" aria-label={p.name}>
       <div className="sc-page-inner">
-        <button type="button" className="sc-close" onClick={onClose} aria-label={t("بستن", "Close")}>×</button>
+        <button type="button" className="sc-back" onClick={onClose}>{t("→ بازگشت به پروژه‌ها", "← Back to projects")}</button>
         {p.images.length > 0 && (
           <div className="sc-gallery">
             <button type="button" className="sc-main" onClick={() => setZoom(true)}><img src={p.images[img]} alt={`${p.name} ${img + 1}`} /></button>
@@ -248,10 +256,11 @@ function ProjectPage({ p, onClose, fa, t, nf, df }: { p: Project; onClose: () =>
           </section>
         )}
       </div>
-      {zoom && p.images[img] && (
-        <button type="button" className="sc-lightbox" onClick={() => setZoom(false)} aria-label={t("بستن", "Close")}><img src={p.images[img]} alt={p.name} /></button>
+      {/* Lightbox goes to <body>: CRM panels use transforms/overflow that would clip a fixed overlay. */}
+      {zoom && p.images[img] && createPortal(
+        <button type="button" className="sc-lightbox" onClick={() => setZoom(false)} aria-label={t("بستن", "Close")}><img src={p.images[img]} alt={p.name} /></button>,
+        document.body,
       )}
-    </div>,
-    document.body,
+    </article>
   );
 }
