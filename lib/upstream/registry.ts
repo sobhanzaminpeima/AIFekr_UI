@@ -131,6 +131,7 @@ export const modules: ModuleSpec[] = [
       v("projects", "پروژه‌ها", "Projects", "board", "CrmProject"),
       v("estate", "پرتال املاک", "Real Estate Portal", "report", "Property", { models: ["CrmContact"] }),
       v("lead-import", "ورود لید از فایل", "Import leads", "records", "ImportBatch"),
+      v("smart-import", "ورود هوشمند لیست قیمت", "Smart Import (price lists)", "records", "ImportBatch"),
       v("catalog", "کاتالوگ سازنده‌ها", "Developer catalog", "records", "CatalogProject"),
       v("agent-site", "صفحهٔ مشاور و لینک‌ها", "Agent page & links", "records", "AgentSite"),
       v("inbox", "صندوق پیام", "Inbox", "records", "InboxConversation"),

@@ -751,6 +751,18 @@ a.re-kpi:hover,a.re-kpi:focus-visible{border-color:#ff6b00}
 .re-table tr.error td{color:#d64545}
 .re-table tr.skip td{color:var(--text-muted)}
 .re-confirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}.re-confirm p{flex-basis:100%;margin:0}
+.re-si-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+.re-si-warn{margin:8px 0;padding:8px 10px;border-radius:10px;border:1px solid #e0a100;font-size:13px}
+.re-si-list{display:grid;gap:10px;margin-top:10px}
+.re-si-card{border:1px solid var(--border);border-radius:12px;padding:12px;display:grid;gap:8px;min-width:0}
+.re-si-card header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.re-si-card.rejected{opacity:.65}.re-si-card.applied{border-color:#2e9d5b}
+.re-si-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.re-si-field{display:grid;gap:2px;min-width:0;font-size:13px}.re-si-field.unknown span{color:var(--text-muted)}
+.re-si-ev{font-size:12px;color:var(--text-muted);overflow-wrap:anywhere;quotes:none}.re-si-ev mark{background:#ffe2c7;color:#000;border-radius:3px;padding:0 2px}
+.re-si-issues{margin:0;padding-inline-start:18px;font-size:12px;color:#b26a00}
+.re-si-reason{display:grid;gap:4px;flex:1;min-width:200px}.re-si-reason input{min-height:40px}
+.re-si-result{margin-top:10px}
 .re-check{display:inline-flex;align-items:center;gap:8px;min-height:44px}
 .re-project{padding:0}
 .re-project-head{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:14px}
