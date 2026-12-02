@@ -14,7 +14,8 @@ type Status = {
   today: { leads: number; newLeads7d: number; properties: number; available: number; tasksDue: number | null; viewings7d: number | null };
   lastImport: { id: string; status: string; createdCount: number; createdAt: string } | null;
 };
-type Match = { propertyId: string; title?: string; score: number; reasons: string[]; mismatches: string[]; uncertain: string[]; updatedAt: string };
+type MatchReason = { code: string; values?: Record<string, string | number> };
+type Match = { propertyId: string; title?: string; score: number; reasons: MatchReason[]; mismatches: MatchReason[]; uncertain: MatchReason[]; updatedAt: string };
 type PreviewRow = { rowNumber: number; action: "create" | "update" | "skip" | "error"; reason?: string; lead?: { name: string; phone: string | null; email: string | null } };
 type Preview = { mapping: Record<string, string>; unmapped: string[]; counts: Record<PreviewRow["action"], number>; totalRows: number; rows: PreviewRow[] };
 
@@ -22,6 +23,29 @@ function useT() {
   const { lang } = useCrm();
   const fa = lang === "fa";
   return { fa, t: (faText: string, en: string) => (fa ? faText : en), n: (v: number) => new Intl.NumberFormat(fa ? "fa-IR" : lang).format(v) };
+}
+
+/** Localizes a structured match explanation from the API ({code, values}); unknown codes fall back to the code itself. */
+function matchText(r: MatchReason, t: (fa: string, en: string) => string, n: (v: number) => string): string {
+  const v = r.values ?? {};
+  const num = (k: string) => (typeof v[k] === "number" ? n(v[k] as number) : String(v[k] ?? ""));
+  const money = (k: string) => `${num(k)} ${v.currency ?? ""}`.trim();
+  switch (r.code) {
+    case "price_within_budget": return t(`قیمت ${money("price")} در بودجه`, `Price ${money("price")} within budget`);
+    case "price_above_budget": return t(`قیمت ${money("price")} کمی بالاتر از بودجه ${num("budgetMax")}`, `Price ${money("price")} slightly above budget ${num("budgetMax")}`);
+    case "price_below_range": return t(`قیمت ${money("price")} خیلی پایین‌تر از حداقل ${num("budgetMin")}`, `Price ${money("price")} well below minimum ${num("budgetMin")}`);
+    case "city_match": return t(`شهر ${v.city}`, `City ${v.city}`);
+    case "city_mismatch": return t(`شهر ${v.city} (درخواست: ${v.wanted})`, `City ${v.city} (wanted ${v.wanted})`);
+    case "type_match": return t(`نوع ${v.type}`, `Type ${v.type}`);
+    case "type_mismatch": return t(`نوع ${v.type} (درخواست: ${v.wanted})`, `Type ${v.type} (wanted ${v.wanted})`);
+    case "bedrooms_match": return t(`${num("bedrooms")} خواب`, `${num("bedrooms")} bedrooms`);
+    case "bedrooms_mismatch": return t(`${num("bedrooms")} خواب (درخواست: ${num("wanted")})`, `${num("bedrooms")} bedrooms (wanted ${num("wanted")})`);
+    case "currency_mismatch": return t(`ارز متفاوت (${v.currency} به‌جای ${v.wanted || "؟"})؛ تبدیل نشده`, `Different currency (${v.currency} vs ${v.wanted || "?"}); not converted`);
+    case "price_unknown": return t("قیمت ثبت نشده", "Price not set");
+    case "city_unknown": return t("شهر ملک ثبت نشده", "Listing city not set");
+    case "bedrooms_unknown": return t("تعداد خواب ثبت نشده", "Bedrooms not set");
+    default: return r.code;
+  }
 }
 
 /** Loads the portal status; 404 means the feature is not enabled for this organization. */
@@ -130,9 +154,9 @@ function LeadMatches({ contacts }: { contacts: { id: string; name: string }[] })
       {state.matches?.map((m) => (
         <article className="domain-card re-match" key={m.propertyId}>
           <div className="row-between"><strong>{m.title}</strong><span className="badge green">{n(m.score)}%</span></div>
-          {!!m.reasons.length && <p>✓ {m.reasons.join(" · ")}</p>}
-          {!!m.mismatches.length && <p className="muted">≠ {m.mismatches.join(" · ")}</p>}
-          {!!m.uncertain.length && <p className="muted">? {m.uncertain.join(" · ")}</p>}
+          {!!m.reasons.length && <p>✓ {m.reasons.map((r) => matchText(r, t, n)).join(" · ")}</p>}
+          {!!m.mismatches.length && <p className="muted">≠ {m.mismatches.map((r) => matchText(r, t, n)).join(" · ")}</p>}
+          {!!m.uncertain.length && <p className="muted">? {m.uncertain.map((r) => matchText(r, t, n)).join(" · ")}</p>}
           <small className="muted">{t("آخرین تغییر ملک:", "Listing last changed:")} {new Date(m.updatedAt).toLocaleDateString()}</small>
         </article>
       ))}
