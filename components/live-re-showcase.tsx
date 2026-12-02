@@ -2,6 +2,7 @@
 // Real estate project showcase: search, category chips, company filter, photo cards, a full project page with
 // gallery + lightbox, documents and a filterable unit table. Data: GET /api/real-estate/catalog (tenant-scoped).
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { EmptyText, FormError, Loading, useCrm } from "./live-crm-context";
 
 type UnitStatus = "available" | "reserved" | "sold" | "unavailable" | "unknown";
@@ -149,11 +150,18 @@ function ProjectPage({ p, onClose, fa, t, nf, df }: { p: Project; onClose: () =>
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [zoom, onClose, p.images.length]);
+  useEffect(() => {
+    // Lock page scroll behind the full-screen project page.
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
   const units = p.units.filter((u) => (!st || shownStatus(u) === st) && (!beds || String(u.bedrooms) === beds));
   const counts = p.units.reduce<Record<string, number>>((m, u) => { const s = shownStatus(u); m[s] = (m[s] ?? 0) + 1; return m; }, {});
   const bedOpts = [...new Set(p.units.map((u) => u.bedrooms).filter((b): b is number => b !== null))].sort((a, b) => a - b);
   const listDate = p.units.find((u) => u.confirmedAt)?.confirmedAt ?? null;
-  return (
+  // Portal to <body>: CRM panels use transforms/overflow that would clip a fixed overlay.
+  return createPortal(
     <div className="sc-page" role="dialog" aria-modal="true" aria-label={p.name}>
       <div className="sc-page-inner">
         <button type="button" className="sc-close" onClick={onClose} aria-label={t("بستن", "Close")}>×</button>
@@ -230,6 +238,7 @@ function ProjectPage({ p, onClose, fa, t, nf, df }: { p: Project; onClose: () =>
       {zoom && p.images[img] && (
         <button type="button" className="sc-lightbox" onClick={() => setZoom(false)} aria-label={t("بستن", "Close")}><img src={p.images[img]} alt={p.name} /></button>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

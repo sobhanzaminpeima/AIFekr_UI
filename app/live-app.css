@@ -839,12 +839,12 @@ a.re-kpi:hover,a.re-kpi:focus-visible{border-color:#ff6b00}
 .sc-meta{color:var(--text-secondary);font-size:13px}
 .sc-foot{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:13px;font-weight:600}
 .sc-ok{color:#12b76a}
-.sc-page{position:fixed;inset:0;z-index:80;background:rgba(8,20,30,.6);overflow-y:auto;padding:24px 12px}
+.sc-page{position:fixed;inset:0;z-index:1000;background:rgba(8,20,30,.6);overflow-y:auto;padding:24px 12px}
 .sc-page-inner{position:relative;max-width:1080px;margin:0 auto;background:var(--surface-1);color:var(--text-primary);border-radius:22px;padding:20px;display:flex;flex-direction:column;gap:16px}
 .sc-close{position:absolute;top:12px;inset-inline-end:12px;z-index:2;width:38px;height:38px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:22px;cursor:pointer}
 .sc-gallery{display:flex;flex-direction:column;gap:8px}
 .sc-main{padding:0;border:0;background:#000;border-radius:16px;overflow:hidden;cursor:zoom-in}
-.sc-main img{width:100%;max-height:520px;object-fit:cover;display:block}
+.sc-main img{width:100%;height:min(56vh,520px);object-fit:cover;display:block}
 .sc-thumbs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
 .sc-thumbs button{flex:0 0 auto;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;background:none}
 .sc-thumbs button.on{border-color:var(--orange)}
@@ -865,7 +865,7 @@ a.re-kpi:hover,a.re-kpi:focus-visible{border-color:#ff6b00}
 .sc-st-reserved{background:#fffaeb;color:#b54708}
 .sc-st-sold{background:#fef3f2;color:#b42318}
 .sc-st-unknown,.sc-st-unavailable{background:#f2f4f7;color:#475467}
-.sc-lightbox{position:fixed;inset:0;z-index:90;border:0;background:rgba(0,0,0,.92);display:grid;place-items:center;cursor:zoom-out;padding:20px}
+.sc-lightbox{position:fixed;inset:0;z-index:1010;border:0;background:rgba(0,0,0,.92);display:grid;place-items:center;cursor:zoom-out;padding:20px}
 .sc-lightbox img{max-width:100%;max-height:100%;object-fit:contain}
 @media (max-width:640px){.sc-hero{padding:20px}.sc-page{padding:0}.sc-page-inner{border-radius:0;min-height:100%}}
 
