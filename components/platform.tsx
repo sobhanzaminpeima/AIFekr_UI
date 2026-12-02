@@ -81,6 +81,7 @@ import { LiveGrowthCenter, LiveGrowthCustomer } from "./live-admin-growth-center
 import { LiveAdminSms } from "./live-admin-sms";
 import { LiveAdminCrm } from "./live-admin-crm";
 import { LiveAdminReCatalog } from "./live-admin-re-catalog";
+import { LiveAgentSite, LiveSharedListing } from "./live-agent-site";
 import { LiveSeoIntelligenceAdmin } from "./live-admin-seo-intel";
 import { LiveAdminPlay } from "./live-admin-play";
 import { LiveExplore } from "./live-explore";
@@ -208,6 +209,8 @@ function LivePlatform({ path }: { path: string }) {
   if (/^\/student\/[^/]+$/.test(path)) return <LiveStudentCard />;
   if (path.startsWith("/f/")) return <LiveLeadForm />;
   if (path.startsWith("/p/")) return <LiveProperty id={decodeURIComponent(path.split("/")[2])} />;
+  if (/^\/agent\/[^/]+$/.test(path)) return <LiveAgentSite slug={decodeURIComponent(path.split("/")[2])} />;
+  if (/^\/s\/[^/]+$/.test(path)) return <LiveSharedListing token={decodeURIComponent(path.split("/")[2])} />;
   const section = path.split("/")[1];
   const content =
     path === "/" ? <Landing />

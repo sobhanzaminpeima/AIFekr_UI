@@ -21,6 +21,7 @@ import { CRM_CHANGED, CreditCost, CrmContext, EmptyText, FormError, Loading, use
 import { ContractsView, InvoicesView, ProductsView, ProjectsView } from "./live-crm-ops";
 import { MatchesView, OwnersView, PerformanceView, PropertiesView, ViewingsView } from "./live-crm-estate";
 import { CatalogView, EstateHomeView, LeadImportView } from "./live-real-estate";
+import { AgentSiteView } from "./live-agent-site-settings";
 import { AutomationOverview } from "./automation-overview";
 
 // ── Shared state ───────────────────────────────────────────────────────────
@@ -106,6 +107,7 @@ function CrmView({ view }: { view: string }) {
     : view === "estate" ? <EstateHomeView />
     : view === "lead-import" ? <LeadImportView />
     : view === "catalog" ? <CatalogView />
+    : view === "agent-site" ? <AgentSiteView />
     : view === "properties" ? <PropertiesView />
     : view === "owners" ? <OwnersView />
     : view === "viewings" ? <ViewingsView />
