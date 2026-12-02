@@ -142,8 +142,14 @@ function ProjectPage({ p, onClose, fa, t, nf, df }: { p: Project; onClose: () =>
   const [zoom, setZoom] = useState(false);
   const [st, setSt] = useState<"" | UnitStatus>("");
   const [beds, setBeds] = useState("");
+  const [adopt, setAdopt] = useState<"" | "busy" | "done" | "error">("");
+  async function addToMine() {
+    setAdopt("busy");
+    const r = await fetch("/api/real-estate/catalog/adopt", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ projectId: p.id }) }).catch(() => null);
+    setAdopt(r?.ok ? "done" : "error");
+  }
   useEffect(() => {
-    const k = (e: KeyboardEvent) => {
+    const k =(e: KeyboardEvent) => {
       if (e.key === "Escape") { if (zoom) setZoom(false); else onClose(); }
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") setImg((i) => (i + (e.key === "ArrowRight" ? 1 : -1) + p.images.length) % Math.max(1, p.images.length));
     };
@@ -185,6 +191,13 @@ function ProjectPage({ p, onClose, fa, t, nf, df }: { p: Project; onClose: () =>
             {p.constructionStatus && <span>{BUILD[p.constructionStatus]?.[fa ? 0 : 1]}</span>}
             {(p.district || p.city) && <span>📍 {[p.district, p.city].filter(Boolean).join("، ")}</span>}
             {p.deliveryDate && <span>{t("تحویل: ", "Delivery: ")}{df(p.deliveryDate)}</span>}
+          </div>
+          <div className="sc-adopt">
+            <button type="button" className="btn primary" disabled={adopt === "busy"} onClick={() => void addToMine()}>
+              {adopt === "done" ? t("✓ در ملک‌های شما است", "✓ In your properties") : t("افزودن به ملک‌های من", "Add to my properties")}
+            </button>
+            {adopt === "done" && <a href="/crm?tab=properties">{t("مشاهده در ملک‌ها و انتشار در صفحهٔ مشاور ←", "Open in Properties and publish →")}</a>}
+            {adopt === "error" && <span className="sc-err">{t("افزودن انجام نشد. دوباره تلاش کنید.", "Could not add. Try again.")}</span>}
           </div>
         </div>
         {p.description && <p className="sc-desc">{p.description}</p>}

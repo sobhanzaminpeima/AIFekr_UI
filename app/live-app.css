@@ -872,3 +872,6 @@ a.re-kpi:hover,a.re-kpi:focus-visible{border-color:#ff6b00}
 .sc-toggle{color:var(--text-secondary)}
 .sc-desc{color:var(--text-secondary)}
 .sc-foot{color:var(--text-primary)}
+.sc-adopt{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px}
+.sc-adopt a{color:var(--orange)}
+.sc-err{color:var(--danger,#d64545)}
