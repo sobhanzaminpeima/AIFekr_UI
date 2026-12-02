@@ -165,7 +165,7 @@ function DailyBriefing() {
           return (
             <li key={i.code} className={`re-brief-item ${i.priority}`}>
               <strong>{n(i.count)}</strong>
-              <span>{c ? c[fa ? 0 : 1] : i.code}<small className="muted" title={i.source}>{t(" · منبع: ", " · source: ")}{i.source.split("(")[0]}</small></span>
+              <span title={i.source}>{c ? c[fa ? 0 : 1] : i.code}{i.range.from && <small className="muted">{t("از ", "since ")}{new Intl.DateTimeFormat(fa ? "fa-IR" : "en", { dateStyle: "medium" }).format(new Date(i.range.from))}</small>}</span>
               <Link className="btn" href={i.href}>{c ? c[fa ? 2 : 3] : t("باز کردن", "Open")}</Link>
             </li>
           );
