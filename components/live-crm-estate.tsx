@@ -100,6 +100,11 @@ const MARKET_CATEGORY: Record<string, [string, string]> = { off_plan: ["پیش�
 const NEW_PROPERTY = { marketCategory: "", title: "", listingType: "sell", propertyType: "apartment", price: "", nightlyPrice: "", currency: "", bookingLink: "", address: "", city: "", bedrooms: "", bathrooms: "", areaSqm: "", description: "", ownerContactId: "", rentalOwnerContactId: "" };
 const MAX_COMPARE = 3;
 
+/** First https photo of a property (images is stored as a JSON array string). */
+function firstImage(raw: unknown): string | null {
+  try { const a = typeof raw === "string" ? JSON.parse(raw) : raw; return Array.isArray(a) ? a.find((u): u is string => typeof u === "string" && /^https:\/\//.test(u)) ?? null : null; } catch { return null; }
+}
+
 export function PropertiesView() {
   const x = useCrm();
   const { s, L, lang, api, get, access, contacts } = x;
@@ -217,9 +222,12 @@ export function PropertiesView() {
         <section className="panel">
           {filtered.map((p) => (
             <article className="domain-card row-between" key={p.id}>
-              <button className="crm-row-main" onClick={() => setSelected(p)}>
-                <h3>{p.title} — {L("PROPERTY_LISTING_TYPE_LABEL", p.listingType)}{p.crmContact ? ` · ${p.crmContact.name}` : ""}</h3>
-                <p>{p.address}{p.city ? `، ${p.city}` : ""} · {priceOf(p, s)}</p>
+              <button className="crm-row-main prop-row" onClick={() => setSelected(p)}>
+                {(() => { const img = firstImage(p.images); return img ? <img className="prop-thumb" src={img} alt="" loading="lazy" /> : <span className="prop-thumb prop-thumb-empty"><Icon name="House" size={22} /></span>; })()}
+                <span>
+                  <h3>{p.title} — {L("PROPERTY_LISTING_TYPE_LABEL", p.listingType)}{p.crmContact ? ` · ${p.crmContact.name}` : ""}</h3>
+                  <p>{p.address}{p.city ? `، ${p.city}` : ""} · {priceOf(p, s)}</p>
+                </span>
               </button>
               <div className="domain-actions">
                 <label className="crm-check" title={s("Compare up to {MAX_COMPARE} properties", { MAX_COMPARE })}>

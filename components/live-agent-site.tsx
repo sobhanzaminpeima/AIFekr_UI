@@ -2,12 +2,16 @@
 // Real Estate OS public pages: the agent site (/agent/{slug}) and an opaque share link (/s/{token}).
 // Data from /api/public/real-estate/*; only allowlisted listing fields, never the street address.
 // The enquiry form asks for explicit contact consent and offers marketing as a separate, unticked choice.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "./providers";
 import { Button, Icon } from "./ui";
 
 type Agent = { slug: string; displayName: string; bio: string | null; phone: string | null; email: string | null; policyVersion: string };
-type Listing = { id: string; title: string; listingType: string; propertyType: string; price: string | null; currency: string; city: string | null; bedrooms: number | null; bathrooms: number | null; areaSqm: number | null; description: string | null; images: string[] };
+type CatUnit = { key: string; category: string | null; floor: number | null; bedrooms: number | null; area: number | null; price: string | null; currency: string | null; status: string };
+type Catalog = { developer: string; marketCategory: string | null; constructionStatus: string | null; deliveryDate: string | null; listedAt: string | null; documents: { name: string; url: string }[]; units: CatUnit[] };
+type Listing = { id: string; title: string; listingType: string; propertyType: string; price: string | null; currency: string; city: string | null; bedrooms: number | null; bathrooms: number | null; areaSqm: number | null; description: string | null; images: string[]; marketCategory?: string | null; catalog?: Catalog | null };
+const CATEGORY: Record<string, [string, string]> = { off_plan: ["پیش‌فروش", "Off-plan"], new_build: ["نوساز / آماده", "New-build"], resale: ["دست دوم", "Resale"], rental: ["اجاره", "Rental"] };
+const UNIT_STATUS: Record<string, [string, string]> = { available: ["موجود", "Available"], reserved: ["رزرو", "Reserved"], sold: ["فروخته‌شده", "Sold"], unavailable: ["ناموجود", "Unavailable"], unknown: ["استعلام", "Ask"] };
 const LISTING: Record<string, [string, string]> = { buy: ["خرید", "For purchase"], sell: ["فروش", "For sale"], rent: ["اجاره", "For rent"], short_term_rent: ["اجاره روزانه", "Short-term rental"] };
 const ERRORS: Record<string, [string, string]> = {
   name_required: ["نام را وارد کنید.", "Please enter your name."],
@@ -60,91 +64,239 @@ function EnquiryForm({ agent, target }: { agent: Agent; target: { slug: string; 
   );
 }
 
+const catOf = (l: Listing) => l.marketCategory ?? l.catalog?.marketCategory ?? null;
+
+function Gallery({ l }: { l: Listing }) {
+  const [i, setI] = useState(0);
+  if (!l.images.length) return null;
+  return (
+    <div className="agl-gallery">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="agl-main" src={l.images[i]} alt={`${l.title} ${i + 1}`} />
+      {l.images.length > 1 && (
+        <div className="agl-thumbs">
+          {l.images.map((url, k) => (
+            <button type="button" key={url} className={k === i ? "on" : ""} onClick={() => setI(k)} aria-label={`${k + 1}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={url} alt="" loading="lazy" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PriceList({ c }: { c: Catalog }) {
+  const { fa, tl } = useApp();
+  const nf = new Intl.NumberFormat(fa ? "fa-IR" : "en");
+  const [st, setSt] = useState("");
+  const [beds, setBeds] = useState("");
+  const counts = c.units.reduce<Record<string, number>>((m, u) => ((m[u.status] = (m[u.status] ?? 0) + 1), m), {});
+  const bedOpts = [...new Set(c.units.map((u) => u.bedrooms).filter((b): b is number => b !== null))].sort((a, b) => a - b);
+  const rows = c.units.filter((u) => (!st || u.status === st) && (!beds || String(u.bedrooms) === beds));
+  const date = c.listedAt ? new Intl.DateTimeFormat(fa ? "fa-IR" : "en", { dateStyle: "medium" }).format(new Date(c.listedAt)) : null;
+  return (
+    <section className="agl-section">
+      <div className="agl-section-head">
+        <h2>{tl("لیست قیمت واحدها", "Unit price list")} <small>({nf.format(c.units.length)})</small></h2>
+        <div className="agl-chips">
+          <button type="button" className={!st ? "on" : ""} onClick={() => setSt("")}>{tl("همه", "All")}</button>
+          {["available", "reserved", "sold"].filter((s) => counts[s]).map((s) => (
+            <button type="button" key={s} className={st === s ? "on" : ""} onClick={() => setSt(st === s ? "" : s)}>{UNIT_STATUS[s][fa ? 0 : 1]} ({nf.format(counts[s])})</button>
+          ))}
+          {bedOpts.length > 1 && (
+            <select value={beds} onChange={(e) => setBeds(e.target.value)} aria-label={tl("تعداد خواب", "Bedrooms")}>
+              <option value="">{tl("همهٔ اندازه‌ها", "All sizes")}</option>
+              {bedOpts.map((b) => <option key={b} value={b}>{b === 0 ? tl("استودیو", "Studio") : `${nf.format(b)} ${tl("خواب", "bed")}`}</option>)}
+            </select>
+          )}
+        </div>
+      </div>
+      {date && <p className="agl-note">{tl(`طبق لیست قیمت سازنده، ${date}. موجود بودن را پیش از تصمیم با ما تأیید کنید.`, `Per the developer's price list of ${date}. Please confirm availability with us before deciding.`)}</p>}
+      <div className="agl-table"><table>
+        <thead><tr><th>{tl("واحد", "Unit")}</th><th>{tl("خواب", "Beds")}</th><th>{tl("طبقه", "Floor")}</th><th>{tl("متراژ", "Area")}</th><th>{tl("قیمت", "Price")}</th><th>{tl("وضعیت", "Status")}</th></tr></thead>
+        <tbody>{rows.map((u) => (
+          <tr key={u.key} className={u.status === "sold" ? "sold" : ""}>
+            <td dir="ltr">{u.key}</td>
+            <td>{u.bedrooms === null ? "—" : u.bedrooms === 0 ? tl("استودیو", "Studio") : nf.format(u.bedrooms)}</td>
+            <td>{u.floor === null ? "—" : nf.format(u.floor)}</td>
+            <td>{u.area === null ? "—" : `${nf.format(u.area)} m²`}</td>
+            <td>{u.price === null ? "—" : `${nf.format(Number(u.price))} ${u.currency ?? ""}`}</td>
+            <td><span className={`agl-st agl-st-${u.status}`}>{(UNIT_STATUS[u.status] ?? UNIT_STATUS.unknown)[fa ? 0 : 1]}</span></td>
+          </tr>
+        ))}</tbody>
+      </table></div>
+    </section>
+  );
+}
+
 function ListingDetail({ l }: { l: Listing }) {
   const { fa, tl } = useApp();
   const money = useMoney();
   const label = LISTING[l.listingType];
+  const cat = catOf(l);
   return (
-    <>
-      {l.images.length > 0 && (
-        <div className="listing-gallery">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {l.images.map((url, i) => <img key={url} src={url} alt={`${l.title} ${i + 1}`} />)}
+    <article className="agl-detail">
+      <Gallery l={l} />
+      <div className="agl-section agl-head">
+        <div className="agl-tags">
+          {cat && CATEGORY[cat] && <span>{CATEGORY[cat][fa ? 0 : 1]}</span>}
+          {label && <span>{fa ? label[0] : label[1]}</span>}
+          {l.catalog?.deliveryDate && <span>{tl("تحویل: ", "Delivery: ")}{new Intl.DateTimeFormat(fa ? "fa-IR" : "en", { year: "numeric", month: "long" }).format(new Date(l.catalog.deliveryDate))}</span>}
         </div>
-      )}
-      {label && <span className="link-badge">{fa ? label[0] : label[1]}</span>}
-      <h1><bdi>{l.title}</bdi></h1>
-      {l.city && <p className="link-sub"><Icon name="MapPin" size={15} /> <bdi>{l.city}</bdi></p>}
-      <div className="listing-price">{money(l)}</div>
-      <div className="listing-facts">
-        {l.bedrooms != null && <span>{l.bedrooms} {tl("خواب", "bedrooms")}</span>}
-        {l.bathrooms != null && <span>{l.bathrooms} {tl("سرویس", "bathrooms")}</span>}
-        {l.areaSqm != null && <span>{l.areaSqm} {tl("متر", "sqm")}</span>}
+        <h1><bdi>{l.title}</bdi></h1>
+        {l.city && <p className="agl-loc"><Icon name="MapPin" size={15} /> <bdi>{l.city}</bdi></p>}
+        <div className="agl-price">{l.price === null ? tl("قیمت: استعلام", "Price on request") : `${tl("از ", "From ")}${money(l)}`}</div>
+        <div className="agl-facts">
+          {l.bedrooms != null && <span><Icon name="BedDouble" size={16} /> {l.bedrooms} {tl("خواب", "bedrooms")}</span>}
+          {l.bathrooms != null && <span><Icon name="Bath" size={16} /> {l.bathrooms} {tl("سرویس", "bathrooms")}</span>}
+          {l.areaSqm != null && <span><Icon name="Ruler" size={16} /> {l.areaSqm} {tl("متر", "m²")}</span>}
+        </div>
       </div>
-      {l.description && <p><bdi>{l.description}</bdi></p>}
-    </>
+      {l.description && <div className="agl-section"><p className="agl-desc"><bdi>{l.description}</bdi></p></div>}
+      {!!l.catalog?.documents.length && (
+        <section className="agl-section">
+          <h2>{tl("فایل‌های پروژه", "Project files")}</h2>
+          <div className="agl-docs">{l.catalog.documents.map((d) => <a key={d.url} href={d.url} target="_blank" rel="noreferrer"><Icon name="FileText" size={16} /> {d.name}</a>)}</div>
+        </section>
+      )}
+      {!!l.catalog?.units.length && <PriceList c={l.catalog} />}
+    </article>
   );
 }
 
-function AgentCard({ agent }: { agent: Agent }) {
+function AgentHero({ agent, count, developers }: { agent: Agent; count: number; developers: number }) {
+  const { fa, tl } = useApp();
+  const nf = new Intl.NumberFormat(fa ? "fa-IR" : "en");
+  const wa = agent.phone ? agent.phone.replace(/[^\d]/g, "") : "";
   return (
-    <div className="ag-card">
-      <span className="avatar">{agent.displayName.slice(0, 1)}</span>
-      <div>
-        <strong>{agent.displayName}</strong>
-        {agent.bio && <p className="muted">{agent.bio}</p>}
-        <p className="ag-contact" dir="ltr">
-          {agent.phone && <a href={`tel:${agent.phone}`}>{agent.phone}</a>}
-          {agent.email && <a href={`mailto:${agent.email}`}>{agent.email}</a>}
-        </p>
+    <section className="agl-hero">
+      <div className="agl-hero-id">
+        <span className="agl-avatar">{agent.displayName.slice(0, 1)}</span>
+        <div>
+          <small>{tl("مشاور املاک", "Real estate advisor")}</small>
+          <h1><bdi>{agent.displayName}</bdi></h1>
+          {agent.bio && <p><bdi>{agent.bio}</bdi></p>}
+        </div>
       </div>
-    </div>
+      <div className="agl-hero-stats">
+        <div><strong>{nf.format(count)}</strong><span>{tl("ملک و پروژه", "listings")}</span></div>
+        {developers > 0 && <div><strong>{nf.format(developers)}</strong><span>{tl("سازنده", "developers")}</span></div>}
+      </div>
+      <div className="agl-hero-cta">
+        {agent.phone && <a className="agl-btn primary" href={`tel:${agent.phone}`}><Icon name="Phone" size={16} /> {tl("تماس", "Call")}</a>}
+        {wa.length >= 8 && <a className="agl-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer"><Icon name="MessageCircle" size={16} /> WhatsApp</a>}
+        {agent.email && <a className="agl-btn" href={`mailto:${agent.email}`}><Icon name="Mail" size={16} /> {tl("ایمیل", "Email")}</a>}
+        <a className="agl-btn" href="#enquiry">{tl("درخواست مشاوره", "Ask for advice")}</a>
+      </div>
+    </section>
+  );
+}
+
+function TopBar({ agent, onHome }: { agent: Agent; onHome?: () => void }) {
+  const { tl } = useApp();
+  return (
+    <header className="agl-bar">
+      <button type="button" className="agl-brand" onClick={onHome}><span className="agl-avatar sm">{agent.displayName.slice(0, 1)}</span><bdi>{agent.displayName}</bdi></button>
+      <nav>
+        {onHome && <button type="button" onClick={onHome}>{tl("ملک‌ها", "Properties")}</button>}
+        <a href="#enquiry">{tl("تماس", "Contact")}</a>
+        {agent.phone && <a className="agl-btn primary sm" href={`tel:${agent.phone}`} dir="ltr">{agent.phone}</a>}
+      </nav>
+    </header>
   );
 }
 
 const Missing = ({ text }: { text: string }) => <div className="link-page link-center"><p>{text}</p></div>;
 
 export function LiveAgentSite({ slug }: { slug: string }) {
-  const { tl } = useApp();
+  const { fa, tl } = useApp();
   const money = useMoney();
   const [data, setData] = useState<{ agent: Agent; properties: Listing[] } | null | undefined>();
-  const [pick, setPick] = useState<Listing | null>(null);
+  const [pickId, setPickId] = useState<string | null>(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("p")));
+  const [q, setQ] = useState("");
+  const [cat, setCat] = useState("");
+  const [type, setType] = useState("");
   useEffect(() => {
     fetch(`/api/public/real-estate/site/${encodeURIComponent(slug)}`, { cache: "no-store" }).then(async (r) => setData(r.ok ? await r.json() : null)).catch(() => setData(null));
   }, [slug]);
+  useEffect(() => {
+    const pop = () => setPickId(new URLSearchParams(window.location.search).get("p"));
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, []);
+  const open = (id: string | null) => {
+    const u = new URL(window.location.href);
+    if (id) { u.searchParams.set("p", id); window.history.pushState({ agl: 1 }, "", u); } else { u.searchParams.delete("p"); window.history.replaceState(null, "", u); }
+    setPickId(id); window.scrollTo({ top: 0 });
+  };
+  const back = () => (window.history.state?.agl ? window.history.back() : open(null));
+  const list = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    return (data?.properties ?? []).filter((l) => (!cat || catOf(l) === cat) && (!type || l.listingType === type) &&
+      (!term || [l.title, l.city, l.description, l.catalog?.developer].some((x) => (x ?? "").toLowerCase().includes(term))));
+  }, [data, q, cat, type]);
   if (data === undefined) return <div className="link-page link-center"><p role="status">{tl("در حال بارگذاری…", "Loading…")}</p></div>;
   if (!data) return <Missing text={tl("این صفحه پیدا نشد.", "This page was not found.")} />;
+  const pick = pickId ? data.properties.find((l) => l.id === pickId) ?? null : null;
+  const cats = [...new Set(data.properties.map(catOf).filter((c): c is string => !!c && !!CATEGORY[c]))];
+  const types = [...new Set(data.properties.map((l) => l.listingType).filter((t) => LISTING[t]))];
+  const developers = new Set(data.properties.map((l) => l.catalog?.developer).filter(Boolean)).size;
   return (
-    <div className="link-page">
-      <main className="listing" id="main">
-        <div className="listing-body">
-          <AgentCard agent={data.agent} />
-          {pick ? (
-            <>
-              <button type="button" className="btn" onClick={() => setPick(null)}>{tl("← همهٔ ملک‌ها", "← All properties")}</button>
-              <ListingDetail l={pick} />
-              <EnquiryForm agent={data.agent} target={{ slug, propertyId: pick.id }} />
-            </>
-          ) : (
-            <>
-              <h2>{tl("ملک‌های موجود", "Available properties")}</h2>
-              {!data.properties.length && <p className="muted">{tl("فعلاً ملکی منتشر نشده است.", "No properties are published yet.")}</p>}
-              <div className="ag-grid">
-                {data.properties.map((l) => (
-                  <button type="button" key={l.id} className="ag-tile" onClick={() => { setPick(l); window.scrollTo({ top: 0 }); }}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {l.images[0] ? <img src={l.images[0]} alt="" /> : <span className="ag-noimg"><Icon name="House" size={28} /></span>}
-                    <strong><bdi>{l.title}</bdi></strong>
-                    <small className="muted">{[l.city, l.bedrooms != null ? `${l.bedrooms} ${tl("خواب", "bd")}` : null].filter(Boolean).join(" · ")}</small>
-                    <span>{money(l)}</span>
+    <div className="link-page agl">
+      <TopBar agent={data.agent} onHome={pick ? back : undefined} />
+      <main className="agl-wrap" id="main">
+        {pick ? (
+          <>
+            <button type="button" className="agl-back" onClick={back}><Icon name={fa ? "ArrowRight" : "ArrowLeft"} size={16} /> {tl("همهٔ ملک‌ها", "All properties")}</button>
+            <ListingDetail l={pick} />
+            <section className="agl-section" id="enquiry"><EnquiryForm agent={data.agent} target={{ slug, propertyId: pick.id }} /></section>
+          </>
+        ) : (
+          <>
+            <AgentHero agent={data.agent} count={data.properties.length} developers={developers} />
+            <section className="agl-filters" aria-label={tl("جستجو و فیلتر", "Search and filter")}>
+              <label className="agl-search"><Icon name="Search" size={18} /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tl("جستجوی پروژه، منطقه یا سازنده…", "Search project, area or developer…")} /></label>
+              {(cats.length > 1 || types.length > 1) && (
+                <div className="agl-chips">
+                  <button type="button" className={!cat && !type ? "on" : ""} onClick={() => { setCat(""); setType(""); }}>{tl("همه", "All")}</button>
+                  {cats.map((c) => <button type="button" key={c} className={cat === c ? "on" : ""} onClick={() => setCat(cat === c ? "" : c)}>{CATEGORY[c][fa ? 0 : 1]}</button>)}
+                  {types.length > 1 && types.map((t) => <button type="button" key={t} className={type === t ? "on" : ""} onClick={() => setType(type === t ? "" : t)}>{LISTING[t][fa ? 0 : 1]}</button>)}
+                </div>
+              )}
+            </section>
+            {!data.properties.length && <p className="agl-note">{tl("فعلاً ملکی منتشر نشده است.", "No properties are published yet.")}</p>}
+            {!!data.properties.length && !list.length && <p className="agl-note">{tl("ملکی با این جستجو پیدا نشد.", "No properties match this search.")}</p>}
+            <div className="agl-grid">
+              {list.map((l) => {
+                const c = catOf(l);
+                const avail = l.catalog?.units.filter((u) => u.status === "available").length;
+                return (
+                  <button type="button" key={l.id} className="agl-card" onClick={() => open(l.id)}>
+                    <div className="agl-cover">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      {l.images[0] ? <img src={l.images[0]} alt="" loading="lazy" /> : <span className="agl-noimg"><Icon name="House" size={30} /></span>}
+                      {c && CATEGORY[c] && <span className="agl-badge">{CATEGORY[c][fa ? 0 : 1]}</span>}
+                    </div>
+                    <div className="agl-card-body">
+                      {l.catalog?.developer && <small>{l.catalog.developer}</small>}
+                      <strong><bdi>{l.title.replace(/ — [^—]+$/, "")}</bdi></strong>
+                      <span className="agl-meta">{[l.city, l.bedrooms != null ? `${l.bedrooms} ${tl("خواب", "bd")}` : null, l.areaSqm != null ? `${l.areaSqm} m²` : null].filter(Boolean).join(" · ")}</span>
+                      <div className="agl-card-foot">
+                        <span>{l.price === null ? tl("قیمت: استعلام", "Price on request") : `${tl("از ", "From ")}${money(l)}`}</span>
+                        {avail ? <span className="agl-ok">{tl(`${avail} واحد موجود`, `${avail} available`)}</span> : null}
+                      </div>
+                    </div>
                   </button>
-                ))}
-              </div>
-              <EnquiryForm agent={data.agent} target={{ slug }} />
-            </>
-          )}
-        </div>
+                );
+              })}
+            </div>
+            <section className="agl-section" id="enquiry"><EnquiryForm agent={data.agent} target={{ slug }} /></section>
+          </>
+        )}
       </main>
+      <footer className="agl-foot"><bdi>{data.agent.displayName}</bdi> · {tl("ساخته‌شده با AIFekr", "Made with AIFekr")}</footer>
     </div>
   );
 }
@@ -158,14 +310,13 @@ export function LiveSharedListing({ token }: { token: string }) {
   if (data === undefined) return <div className="link-page link-center"><p role="status">{tl("در حال بارگذاری…", "Loading…")}</p></div>;
   if (!data) return <Missing text={tl("این لینک منقضی شده یا دیگر در دسترس نیست.", "This link has expired or is no longer available.")} />;
   return (
-    <div className="link-page">
-      <main className="listing" id="main">
-        <div className="listing-body">
-          <ListingDetail l={data.property} />
-          <AgentCard agent={data.agent} />
-          <EnquiryForm agent={data.agent} target={{ token }} />
-        </div>
+    <div className="link-page agl">
+      <TopBar agent={data.agent} />
+      <main className="agl-wrap" id="main">
+        <ListingDetail l={data.property} />
+        <section className="agl-section" id="enquiry"><EnquiryForm agent={data.agent} target={{ token }} /></section>
       </main>
+      <footer className="agl-foot"><bdi>{data.agent.displayName}</bdi> · {tl("ساخته‌شده با AIFekr", "Made with AIFekr")}</footer>
     </div>
   );
 }

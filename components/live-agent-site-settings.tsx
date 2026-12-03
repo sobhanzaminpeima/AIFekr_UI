@@ -120,6 +120,16 @@ export function AgentSiteView() {
             {saved?.published && publicUrl && <a className="btn" href={publicUrl} target="_blank" rel="noopener">{t("مشاهدهٔ صفحه", "View page")}</a>}
           </div>
         </form>
+        {saved && publicUrl && (
+          <div className={`re-publink ${saved.published ? "live" : ""}`}>
+            <strong>{saved.published ? t("لینک انتشار صفحهٔ شما — این را برای مشتریان بفرستید:", "Your published page link — send this to clients:") : t("صفحه ذخیره شده ولی هنوز منتشر نشده. «صفحه منتشر شود» را بزنید و ذخیره کنید تا این لینک فعال شود:", "Saved but not published yet. Tick “Publish the page” and save to make this link live:")}</strong>
+            <div className="re-actions">
+              <input readOnly value={publicUrl} dir="ltr" onFocus={(e) => e.currentTarget.select()} style={{ flex: 1, minWidth: 220 }} />
+              <Button onClick={() => { void navigator.clipboard?.writeText(publicUrl); setMsg({ ok: true, text: t("لینک کپی شد.", "Link copied.") }); }}>{t("کپی لینک", "Copy link")}</Button>
+              {saved.published && <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(publicUrl)}`} target="_blank" rel="noreferrer">{t("ارسال در واتساپ", "Send on WhatsApp")}</a>}
+            </div>
+          </div>
+        )}
       </section>
 
       {catalog && catalog.length > 0 && (() => {
@@ -137,6 +147,16 @@ export function AgentSiteView() {
                 <option value="">{t("همهٔ سازنده‌ها", "All developers")}</option>
                 {devs.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
+              {(() => {
+                const free = shown.filter((c) => !added.has(`${c.name} — ${c.developer}`.slice(0, 200)));
+                const all = free.length > 0 && free.every((c) => catPick.has(c.id));
+                return (
+                  <label className="re-check">
+                    <input type="checkbox" checked={all} disabled={!free.length} onChange={() => setCatPick((s) => { const n = new Set(s); free.forEach((c) => (all ? n.delete(c.id) : n.add(c.id))); return n; })} />
+                    {t(`انتخاب همه (${free.length})`, `Select all (${free.length})`)}
+                  </label>
+                );
+              })()}
               <Button variant="primary" disabled={busy || !catPick.size} onClick={() => void addFromCatalog()}>{t(`افزودن انتخاب‌شده‌ها (${catPick.size})`, `Add selected (${catPick.size})`)}</Button>
             </div>
             <div className="re-cat-pick">
