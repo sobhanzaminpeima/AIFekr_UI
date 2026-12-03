@@ -145,13 +145,38 @@ const SETUP: Record<string, [string, string, string]> = {
   publish_site: ["صفحهٔ عمومی مشاور را منتشر کنید", "Publish your agent page", "/crm?tab=agent-site"],
 };
 
+type HiddenInsight = { code: string; mode: "dismiss" | "snooze"; until: string };
+type BriefingData = { insights: Insight[]; setup: string[]; generatedAt: string; hidden?: HiddenInsight[] };
+const BRIEF_ERR: Record<string, [string, string]> = {
+  insight_not_present: ["این مورد دیگر در گزارش امروز نیست؛ صفحه به‌روز شد.", "This item is no longer in today's briefing; refreshed."],
+  unknown_insight: ["مورد نامعتبر.", "Unknown item."],
+  invalid_snooze_days: ["مدت تعویق نامعتبر است.", "Invalid snooze length."],
+  invalid_action: ["درخواست نامعتبر.", "Invalid request."],
+};
+
 /** Business Doctor: today's prioritized, sourced insights from the business's own data (no AI cost, no automatic action). */
 function DailyBriefing() {
   const { fa, t, n } = useT();
-  const [b, setB] = useState<{ insights: Insight[]; setup: string[]; generatedAt: string } | null>(null);
-  useEffect(() => { fetch("/api/real-estate/briefing", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(setB).catch(() => setB(null)); }, []);
+  const [b, setB] = useState<BriefingData | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const load = useCallback(() => { fetch("/api/real-estate/briefing", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then(setB).catch(() => setB(null)); }, []);
+  useEffect(load, [load]);
+  // Personal hide/restore: the server stores its own count and returns the updated briefing.
+  const act = async (code: string, action: "dismiss" | "snooze" | "restore", days?: number) => {
+    setBusy(code); setErr("");
+    try {
+      const r = await fetch("/api/real-estate/briefing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code, action, ...(days ? { days } : {}) }) });
+      const body = await r.json().catch(() => ({}));
+      if (r.ok) setB(body);
+      else { const m = BRIEF_ERR[body.code as string]; setErr(m ? m[fa ? 0 : 1] : body.error || String(r.status)); if (r.status === 409) load(); }
+    } catch (e) { setErr((e as Error).message); }
+    setBusy(null);
+  };
   if (!b) return null;
   const time = new Intl.DateTimeFormat(fa ? "fa-IR" : "en", { timeStyle: "short" }).format(new Date(b.generatedAt));
+  const day = (iso: string) => new Intl.DateTimeFormat(fa ? "fa-IR" : "en", { dateStyle: "medium" }).format(new Date(iso));
+  const hidden = b.hidden ?? [];
   return (
     <section className="panel re-brief" aria-labelledby="re-brief-h">
       <div className="re-welcome">
@@ -166,7 +191,17 @@ function DailyBriefing() {
             <li key={i.code} className={`re-brief-item ${i.priority}`}>
               <strong>{n(i.count)}</strong>
               <span title={i.source}>{c ? c[fa ? 0 : 1] : i.code}{i.range.from && <small className="muted">{t("از ", "since ")}{new Intl.DateTimeFormat(fa ? "fa-IR" : "en", { dateStyle: "medium" }).format(new Date(i.range.from))}</small>}</span>
-              <Link className="btn" href={i.href}>{c ? c[fa ? 2 : 3] : t("باز کردن", "Open")}</Link>
+              <div className="re-brief-actions">
+                <Link className="btn" href={i.href}>{c ? c[fa ? 2 : 3] : t("باز کردن", "Open")}</Link>
+                <select aria-label={t("تعویق یا پنهان کردن برای من", "Snooze or hide for me")} value="" disabled={busy === i.code}
+                  onChange={(e) => { const v = e.target.value; if (v === "dismiss") act(i.code, "dismiss"); else if (v) act(i.code, "snooze", Number(v)); }}>
+                  <option value="">{t("بعداً…", "Later…")}</option>
+                  <option value="1">{t("تعویق ۱ روز", "Snooze 1 day")}</option>
+                  <option value="3">{t("تعویق ۳ روز", "Snooze 3 days")}</option>
+                  <option value="7">{t("تعویق ۷ روز", "Snooze 7 days")}</option>
+                  <option value="dismiss">{t("پنهان تا مورد تازه", "Hide until something new")}</option>
+                </select>
+              </div>
             </li>
           );
         })}
@@ -176,7 +211,99 @@ function DailyBriefing() {
           </li>
         ))}
       </ul>
+      {err && <FormError text={err} />}
+      {hidden.length > 0 && (
+        <details className="re-brief-hidden">
+          <summary>{t(`${n(hidden.length)} مورد پنهان‌شده توسط شما`, `${n(hidden.length)} hidden by you`)}</summary>
+          <p className="muted">{t("فقط برای شما پنهان است؛ همکاران همچنان می‌بینند.", "Hidden only for you; teammates still see them.")}</p>
+          <ul className="re-brief-list">
+            {hidden.map((h) => {
+              const c = INSIGHT[h.code];
+              return (
+                <li key={h.code} className="re-brief-item low">
+                  <strong>—</strong>
+                  <span>{c ? c[fa ? 0 : 1] : h.code}<small className="muted">{h.mode === "snooze" ? t(`تعویق تا ${day(h.until)}`, `Snoozed until ${day(h.until)}`) : t(`پنهان تا مورد تازه یا ${day(h.until)}`, `Hidden until something new or ${day(h.until)}`)}</small></span>
+                  <Button disabled={busy === h.code} onClick={() => act(h.code, "restore")}>{t("نمایش دوباره", "Show again")}</Button>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
+      <WeeklyReportPanel />
     </section>
+  );
+}
+
+type WTrend = { current: number; previous: number; delta: number; changePct: number | null; baseline: "ok" | "no_baseline" };
+type WRate = { numerator: number; denominator: number; percent: number | null };
+type WMetric =
+  | { code: string; kind: "recorded" | "estimate"; unit: "count"; trend: WTrend; source: string; href: string }
+  | { code: string; kind: "recorded" | "estimate"; unit: "percent"; current: WRate; previous: WRate; deltaPoints: number | null; source: string; href: string }
+  | { code: string; kind: "recorded" | "estimate"; unit: "money"; byCurrency: { currency: string; current: number; previous: number | null }[]; source: string; href: string };
+type Weekly = { generatedAt: string; timezone: string; current: { from: string; to: string }; previous: { from: string; to: string }; metrics: WMetric[]; omitted: string[] };
+const WEEKLY: Record<string, [string, string]> = {
+  new_leads: ["لید جدید", "New leads"],
+  new_public_leads: ["لید از صفحهٔ عمومی", "Leads from public page"],
+  viewings_completed: ["بازدید انجام‌شده", "Viewings completed"],
+  deals_won: ["معاملهٔ موفق", "Deals won"],
+  conversations_started: ["گفتگوی تازه", "New conversations"],
+  first_reply_rate: ["نرخ پاسخ به گفتگو", "Reply rate"],
+  commission_received: ["کمیسیون دریافتی", "Commission received"],
+  commission_expected: ["کمیسیون مورد انتظار (۳۰ روز آینده)", "Expected commission (next 30 days)"],
+};
+
+/** Business Doctor weekly report: this week vs last week with denominators; estimates labeled, currencies never summed. */
+function WeeklyReportPanel() {
+  const { fa, t, n } = useT();
+  const [open, setOpen] = useState(false);
+  const [w, setW] = useState<{ data?: Weekly; error?: string } | null>(null);
+  useEffect(() => {
+    if (!open || w) return;
+    fetch("/api/real-estate/briefing/weekly", { cache: "no-store" })
+      .then(async (r) => { const b = await r.json().catch(() => ({})); setW(r.ok ? { data: b } : { error: b.error || String(r.status) }); })
+      .catch((e: Error) => setW({ error: e.message }));
+  }, [open, w]);
+  const day = (iso: string) => new Intl.DateTimeFormat(fa ? "fa-IR" : "en", { dateStyle: "medium" }).format(new Date(iso));
+  const label = (code: string) => WEEKLY[code]?.[fa ? 0 : 1] ?? code;
+  const signed = (v: number) => (v > 0 ? `+${n(v)}` : n(v));
+  const value = (m: WMetric) => {
+    if (m.unit === "count") {
+      const tr = m.trend;
+      const change = tr.baseline === "no_baseline" ? t("هفتهٔ قبل صفر", "none last week") : tr.changePct === null ? "" : `${signed(tr.changePct)}${fa ? "٪" : "%"}`;
+      return <><strong>{n(tr.current)}</strong><small className={tr.delta > 0 ? "up" : tr.delta < 0 ? "down" : "muted"}>{t(`هفتهٔ قبل ${n(tr.previous)}`, `last week ${n(tr.previous)}`)} · {signed(tr.delta)}{change && ` (${change})`}</small></>;
+    }
+    if (m.unit === "percent") {
+      const pct = (r: WRate) => (r.percent === null ? t("بدون داده", "no data") : `${n(r.percent)}${fa ? "٪" : "%"}`);
+      return <><strong>{pct(m.current)}</strong><small className="muted">{t(`${n(m.current.numerator)} از ${n(m.current.denominator)} · هفتهٔ قبل ${pct(m.previous)}`, `${n(m.current.numerator)} of ${n(m.current.denominator)} · last week ${pct(m.previous)}`)}</small></>;
+    }
+    if (!m.byCurrency.length) return <><strong>—</strong><small className="muted">{t("موردی ثبت نشده", "Nothing recorded")}</small></>;
+    return <>{m.byCurrency.map((c) => (
+      <span key={c.currency}><strong>{n(c.current)} {c.currency}</strong>{c.previous !== null && <small className="muted"> {t(`هفتهٔ قبل ${n(c.previous)}`, `last week ${n(c.previous)}`)}</small>}</span>
+    ))}</>;
+  };
+  return (
+    <details className="re-weekly" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary>{t("گزارش هفتگی: این هفته در برابر هفتهٔ قبل", "Weekly report: this week vs last week")}</summary>
+      {!w && open && <Loading />}
+      {w?.error && <FormError text={w.error} />}
+      {w?.data && (
+        <>
+          <p className="muted">{t(`${day(w.data.current.from)} تا ${day(w.data.current.to)} در برابر ${day(w.data.previous.from)} تا ${day(w.data.previous.to)} (${w.data.timezone})`, `${day(w.data.current.from)} – ${day(w.data.current.to)} vs ${day(w.data.previous.from)} – ${day(w.data.previous.to)} (${w.data.timezone})`)}</p>
+          <ul className="re-weekly-grid">
+            {w.data.metrics.map((m) => (
+              <li key={m.code}>
+                <Link href={m.href} title={m.source}>
+                  <small>{label(m.code)}{m.kind === "estimate" && <em className="re-est">{t("تخمین", "estimate")}</em>}</small>
+                  {value(m)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {w.data.omitted.length > 0 && <p className="muted">{t("بعضی شاخص‌های تیمی و درآمدی فقط برای مدیر نمایش داده می‌شوند: ", "Some team-wide and earnings metrics are shown to managers only: ")}{w.data.omitted.map(label).join(fa ? "، " : ", ")}</p>}
+        </>
+      )}
+    </details>
   );
 }
 
