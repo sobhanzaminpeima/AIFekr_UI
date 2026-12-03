@@ -1056,3 +1056,4 @@ a.re-kpi:hover,a.re-kpi:focus-visible{border-color:#ff6b00}
 .connected-apps li > div{display:flex;flex-direction:column;gap:4px;min-width:0}
 .connected-scopes{display:flex;flex-wrap:wrap;gap:4px}
 .connected-scopes span{padding:2px 8px;border-radius:99px;border:1px solid var(--border);font-size:11px;color:var(--text-secondary)}
+.error-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:6px 0 10px}

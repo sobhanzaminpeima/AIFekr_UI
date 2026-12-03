@@ -23,6 +23,14 @@ function visitorIp(h: Headers): Record<string, string> {
   if (real) out["x-real-ip"] = real;
   return out;
 }
+/** One quick retry for a transient 429/5xx from the main site, so a busy moment does not become the error page. */
+async function fetchFrame(url: string, init: RequestInit): Promise<Response> {
+  const res = await fetch(url, init);
+  if (res.status !== 429 && res.status < 500) return res;
+  const wait = Math.min(1500, Number(res.headers.get("retry-after") || 0) * 1000 || 400);
+  await new Promise((r) => setTimeout(r, wait));
+  return fetch(url, init);
+}
 type Props = { params: Promise<{ slug?: string[] }> };
 const pathOf = async (params: Props["params"]) => "/" + ((await params).slug?.join("/") ?? "");
 
@@ -30,7 +38,7 @@ const pathOf = async (params: Props["params"]) => "/" + ((await params).slug?.jo
 const siteData = cache(async (path: string): Promise<SiteData | null> => {
   if (!MAIN || !(v2Ready(path) || v2App(path))) return null;
   const lang = (await headers()).get("x-ui-lang") || "fa";
-  const res = await fetch(`${MAIN}/api/public/site?lang=${encodeURIComponent(lang)}&path=${encodeURIComponent(path)}`, { cache:"no-store", headers: visitorIp(await headers()) });
+  const res = await fetchFrame(`${MAIN}/api/public/site?lang=${encodeURIComponent(lang)}&path=${encodeURIComponent(path)}`, { cache:"no-store", headers: visitorIp(await headers()) });
   // Never fall back to demo content on aifekr.com; the error page is shown instead.
   if (!res.ok) throw new Error(`Site content unavailable (${res.status})`);
   return (await res.json()) as SiteData;
@@ -44,7 +52,7 @@ const shellData = cache(async (path: string): Promise<ShellData | null> => {
   if (!MAIN || !v2App(path)) return null;
   const h = await headers();
   const requested = h.get("x-aifekr-path") || path;
-  const res = await fetch(`${MAIN}/api/app/shell?path=${encodeURIComponent(requested)}`, { cache: "no-store", headers: { cookie: h.get("cookie") || "", ...visitorIp(h) } });
+  const res = await fetchFrame(`${MAIN}/api/app/shell?path=${encodeURIComponent(requested)}`, { cache: "no-store", headers: { cookie: h.get("cookie") || "", ...visitorIp(h) } });
   if (!res.ok) throw new Error(`App frame unavailable (${res.status})`);
   const data = await res.json();
   if (data.redirect) redirect(data.redirect);

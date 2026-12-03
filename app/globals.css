@@ -3807,7 +3807,8 @@ tr:hover td {
   font-size: 12px;
   border-radius: 8px;
 }
-.command-results > a:hover {
+.command-results > a:hover,
+.command-results > a.active {
   background: var(--surface-2);
 }
 .command-results kbd {

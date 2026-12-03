@@ -651,25 +651,42 @@ export function Command({ onClose }: { onClose: () => void }) {
     .slice(0, 12);
   if (/عکس|تصویر|image/.test(query)) results = ["/create/image", ...results];
   if (/ویدیو|video/.test(query)) results = ["/create/video", ...results];
+  const shown = live ? (found ?? live.model.destinations).slice(0, 12) : results.map((href) => ({ href, label: RouteName(href, fa) }));
+  const [active, setActive] = ReactUseState(0);
+  useEffect(() => { setActive(0); }, [query, found]);
+  const pick = (p: string) => { if (live && query.trim()) growthEvent("feature_search_used", { metadata: { found: found?.length ?? 0, picked: p.slice(0, 60) } }); onClose(); };
+  const go = (p: string) => { pick(p); window.location.assign(p); };
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" && shown.length) { e.preventDefault(); setActive((i) => (i + 1) % shown.length); }
+    else if (e.key === "ArrowUp" && shown.length) { e.preventDefault(); setActive((i) => (i - 1 + shown.length) % shown.length); }
+    else if (e.key === "Enter" && shown[active]) { e.preventDefault(); go(shown[active].href); }
+  };
+  const waiting = !!live && !!query.trim() && found === null;
   return (
     <Modal title={t("search")} onClose={onClose}>
       <input
         ref={input}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={onKey}
         placeholder={t("search")}
         aria-label={t("search")}
+        role="combobox"
+        aria-expanded={shown.length > 0}
+        aria-controls="command-results"
+        aria-activedescendant={shown[active] ? `cmd-opt-${active}` : undefined}
       />
-      <nav className="command-results">
-        {(live ? (found ?? live.model.destinations).slice(0, 12) : results.map((href) => ({ href, label: RouteName(href, fa) }))).map(({ href: p, label }, i) => (
-          <Link key={p + i} href={p} onClick={() => { if (live && query.trim()) growthEvent("feature_search_used", { metadata: { found: found?.length ?? 0, picked: p.slice(0, 60) } }); onClose(); }}>
+      <nav className="command-results" id="command-results" role="listbox">
+        {shown.map(({ href: p, label }, i) => (
+          <Link key={p + i} id={`cmd-opt-${i}`} role="option" aria-selected={i === active} className={i === active ? "active" : undefined} href={p} onMouseEnter={() => setActive(i)} onClick={() => pick(p)}>
             <Icon name="ArrowUpLeft" />
             <span>{label}</span>
-            <kbd>↵</kbd>
+            {i === active && <kbd>↵</kbd>}
           </Link>
         ))}
-        {!results.length && <p>{t("noResults")}</p>}
+        {!shown.length && !waiting && query.trim() && <p>{t("noResults")}</p>}
       </nav>
+      <small className="muted">{tl("↑↓ برای انتخاب، Enter برای رفتن، Esc برای بستن", "↑↓ to choose, Enter to open, Esc to close")}</small>
     </Modal>
   );
 }
