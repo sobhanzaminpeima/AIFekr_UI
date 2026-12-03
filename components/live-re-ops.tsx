@@ -12,6 +12,7 @@ const TPL: Record<string, [string, string, string, string]> = {
   "re.lead_first_contact": ["اولین تماس با لید", "First contact with a new lead", "اگر لید تازه هیچ فعالیتی نداشت، کار تماس می‌سازد.", "If a new lead has no activity yet, creates a call task."],
   "re.stale_listing": ["آگهی قدیمی", "Stale listing", "برای ملک منتشرشده‌ای که مدتی به‌روز نشده، کار به‌روزرسانی می‌سازد.", "Creates a refresh task for a published listing that hasn't been updated."],
   "re.deal_no_activity": ["معاملهٔ بی‌حرکت", "Deal with no activity", "برای معاملهٔ باز بدون تغییر، کار پیگیری می‌سازد.", "Creates a follow-up task for an open deal that hasn't moved."],
+  "re.price_changed": ["تغییر قیمت ملک", "Listing price changed", "وقتی قیمت ملک منتشرشده تغییر کند (بعد از چند ساعت تأخیر برای اصلاح اشتباه)، کار «خبر دادن به لیدهای علاقه‌مند» با متن پیشنهادی می‌سازد. چیزی ارسال نمی‌شود.", "When a published listing's price changes (after a short delay for corrections), creates a task to tell interested leads, with a suggested message. Nothing is sent."],
 };
 
 async function send(url: string, method: string, body?: unknown) {
