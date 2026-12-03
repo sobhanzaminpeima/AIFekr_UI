@@ -2,7 +2,8 @@
 // CRM tab "agent-site": set up the public agent page and create/revoke opaque share links.
 // /api/real-estate/site and /api/real-estate/share-links (flag realestate.site, server-scoped business).
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "./ui";
+import { Button, Icon } from "./ui";
+import { useApp } from "./providers";
 import { FormError, Loading, useCrm } from "./live-crm-context";
 
 type Site = { slug: string; displayName: string; bio: string | null; publicPhone: string | null; publicEmail: string | null; published: boolean };
@@ -21,7 +22,7 @@ const ERR: Record<string, [string, string]> = {
 export function AgentSiteView() {
   const { lang } = useCrm();
   const fa = lang === "fa";
-  const t = (a: string, b: string) => (fa ? a : b);
+  const { tl: t } = useApp();
   const [state, setState] = useState<{ off?: boolean; error?: string; listings?: ListingRef[] }>({});
   const [form, setForm] = useState<Site>({ slug: "", displayName: "", bio: "", publicPhone: "", publicEmail: "", published: false });
   const [saved, setSaved] = useState<Site | null>(null);
@@ -99,13 +100,40 @@ export function AgentSiteView() {
   if (!state.listings) return <Loading />;
   const publicUrl = saved ? `${typeof window !== "undefined" ? window.location.origin : ""}/agent/${saved.slug}` : null;
   const set = (k: keyof Site) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((s) => ({ ...s, [k]: k === "published" ? (e.target as HTMLInputElement).checked : e.target.value }));
-  const date = (iso: string | null) => (iso ? new Intl.DateTimeFormat(fa ? "fa-IR" : "en", { dateStyle: "medium" }).format(new Date(iso)) : "—");
+  const date = (iso: string | null) => (iso ? new Intl.DateTimeFormat(fa ? "fa-IR" : lang, { dateStyle: "medium" }).format(new Date(iso)) : "—");
   const STATE: Record<Link["state"], string> = { active: t("فعال", "Active"), revoked: t("لغوشده", "Revoked"), expired: t("منقضی", "Expired") };
 
   return (
     <div className="re-home">
+      <header className="pm-hero ag-hero">
+        <div className="pm-hero-text">
+          <span className="pm-chip">{t("لینک ایجنت", "Agent link")}</span>
+          <h2>{t("لینک اختصاصی ایجنت", "Your agent link")}</h2>
+          <p>{t("پروفایل و کاتالوگ املاک اختصاصی خود را بسازید و با یک لینک حرفه‌ای با مشتریان به اشتراک بگذارید.", "Build your profile and property catalog and share it with clients through one professional link.")}</p>
+          <div className="pm-hero-actions">
+            <Button variant="primary" onClick={() => document.getElementById("ag-form")?.scrollIntoView({ behavior: "smooth" })}><Icon name="Link2" size={16} />{saved ? t("ویرایش صفحه", "Edit page") : t("ساخت لینک جدید", "Create your link")}</Button>
+          </div>
+        </div>
+      </header>
+      {saved && (
+        <section className="panel ag-profile">
+          <div className="ag-id">
+            <span className="ag-avatar">{(saved.displayName || "?").slice(0, 1).toUpperCase()}</span>
+            <div><strong>{saved.displayName}</strong><small dir="ltr">/agent/{saved.slug}</small>
+              <span className={`pm-pill ${saved.published ? "st-available" : ""}`}>{saved.published ? t("منتشر شده", "Published") : t("منتشر نشده", "Not published")}</span></div>
+          </div>
+          <div className="ag-kpis">
+            <div className="pm-stat"><Icon name="House" size={20} /><strong>{new Intl.NumberFormat(fa ? "fa-IR" : lang).format(state.listings.length)}</strong><span>{t("ملک فعال در صفحه", "Listings on page")}</span></div>
+          </div>
+          <div className="pm-hero-actions">
+            {publicUrl && saved.published && <a className="btn" href={publicUrl} target="_blank" rel="noopener"><Icon name="Eye" size={15} />{t("پیش‌نمایش", "Preview")}</a>}
+            {publicUrl && <Button onClick={() => { void navigator.clipboard?.writeText(publicUrl); setMsg({ ok: true, text: t("لینک کپی شد.", "Link copied.") }); }}><Icon name="Copy" size={15} />{t("کپی لینک", "Copy link")}</Button>}
+            <Button onClick={() => document.getElementById("ag-form")?.scrollIntoView({ behavior: "smooth" })}><Icon name="PenLine" size={15} />{t("ویرایش پروفایل", "Edit profile")}</Button>
+          </div>
+        </section>
+      )}
       {msg && <p className="fine-print" role={msg.ok ? "status" : "alert"} style={{ color: msg.ok ? undefined : "#d64545" }}>{msg.text}</p>}
-      <section className="panel">
+      <section className="panel" id="ag-form">
         <h2>{t("صفحهٔ عمومی مشاور", "Public agent page")}</h2>
         <p className="muted">{t("فقط ملک‌های منتشرشده و موجود نمایش داده می‌شوند. آدرس دقیق ملک هرگز عمومی نمی‌شود.", "Only published, available listings are shown. The exact street address is never public.")}</p>
         <form className="re-form" onSubmit={save}>

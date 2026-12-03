@@ -4,6 +4,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { EmptyText, FormError, Loading, useCrm } from "./live-crm-context";
+import { useApp } from "./providers";
+import { Icon } from "./ui";
 
 type UnitStatus = "available" | "reserved" | "sold" | "unavailable" | "unknown";
 type Unit = {
@@ -27,9 +29,11 @@ function shownStatus(u: Unit): UnitStatus { return u.status !== "unknown" ? u.st
 export function ShowcaseView() {
   const { lang } = useCrm();
   const fa = lang === "fa";
-  const t = (a: string, b: string) => (fa ? a : b);
-  const nf = useMemo(() => new Intl.NumberFormat(fa ? "fa-IR" : "en"), [fa]);
-  const df = (iso: string | null) => (iso ? new Intl.DateTimeFormat(fa ? "fa-IR" : "en", { dateStyle: "medium" }).format(new Date(iso)) : "—");
+  const { tl } = useApp();
+  const t = tl;
+  const loc = fa ? "fa-IR" : lang || "en";
+  const nf = useMemo(() => new Intl.NumberFormat(loc), [loc]);
+  const df = (iso: string | null) => (iso ? new Intl.DateTimeFormat(loc, { dateStyle: "medium" }).format(new Date(iso)) : "—");
   const [data, setData] = useState<{ projects?: Project[]; off?: boolean; error?: string }>({});
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
@@ -95,6 +99,17 @@ export function ShowcaseView() {
         <input className="sc-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("جستجوی پروژه، شرکت یا منطقه…", "Search project, developer or area…")} />
       </header>
 
+      <div className="pm-stats">
+        {([
+          ["Building2", data.projects.length, t("کل پروژه‌ها", "All projects")],
+          ["House", data.projects.reduce((n, p) => n + p.units.filter((u) => shownStatus(u) === "available").length, 0), t("واحد موجود", "Available units")],
+          ["Hammer", data.projects.filter((p) => p.constructionStatus === "under_construction" || p.marketCategory === "off_plan").length, t("در حال ساخت / پیش‌فروش", "Under construction / off-plan")],
+          ["Users", companies.length, t("سازنده‌ها", "Developers")],
+        ] as const).map(([icon, n, label]) => (
+          <div key={label} className="pm-stat"><Icon name={icon} size={22} /><strong>{nf.format(n)}</strong><span>{label}</span></div>
+        ))}
+      </div>
+
       <div className="sc-filters">
         <div className="sc-chips" role="tablist">
           <button type="button" className={!cat ? "on" : ""} onClick={() => setCat("")}>{t("همه", "All")}</button>
@@ -142,6 +157,7 @@ export function ShowcaseView() {
                     <span>{fp ? t(`از ${nf.format(fp.v)} ${fp.cur}`, `From ${nf.format(fp.v)} ${fp.cur}`) : t("قیمت: استعلام", "Price on request")}</span>
                     {p.units.length > 0 && <span className={avail ? "sc-ok" : ""}>{t(`${nf.format(avail)} واحد موجود`, `${nf.format(avail)} available`)}</span>}
                   </div>
+                  <span className="sc-cta"><Icon name="Eye" size={14} />{t("مشاهده پروژه", "View project")}</span>
                 </div>
               </button>
             );

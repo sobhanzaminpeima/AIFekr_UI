@@ -202,9 +202,27 @@ function TopBar({ agent, onHome }: { agent: Agent; onHome?: () => void }) {
       <nav>
         {onHome && <button type="button" onClick={onHome}>{tl("ملک‌ها", "Properties")}</button>}
         <a href="#enquiry">{tl("تماس", "Contact")}</a>
+        <a href="/login" className="agl-login">{tl("ورود به AIFekr", "Sign in to AIFekr")}</a>
         {agent.phone && <a className="agl-btn primary sm" href={`tel:${agent.phone}`} dir="ltr">{agent.phone}</a>}
       </nav>
     </header>
+  );
+}
+
+/** Short, honest invite for visitors who want their own AIFekr account (no pricing or promises). */
+function JoinAifekr() {
+  const { tl } = useApp();
+  return (
+    <section className="agl-section agl-join" aria-labelledby="agl-join-h">
+      <div>
+        <strong id="agl-join-h">{tl("این صفحه با AIFekr ساخته شده است", "This page is built with AIFekr")}</strong>
+        <p>{tl("AIFekr پلتفرم هوش مصنوعی برای کسب‌وکارهاست: CRM، مدیریت املاک، صفحهٔ اختصاصی مشاور، تولید محتوا و ویدیو در یک جا. اگر شما هم مشاور یا صاحب کسب‌وکار هستید، می‌توانید حساب خودتان را بسازید.", "AIFekr is an AI platform for businesses: CRM, property management, your own agent page, content and video in one place. If you are an agent or business owner too, you can create your own account.")}</p>
+      </div>
+      <div className="agl-join-actions">
+        <a className="agl-btn primary" href="/register">{tl("ثبت‌نام در AIFekr", "Join AIFekr")}</a>
+        <a className="agl-btn" href="/login">{tl("ورود", "Sign in")}</a>
+      </div>
+    </section>
   );
 }
 
@@ -296,6 +314,7 @@ export function LiveAgentSite({ slug }: { slug: string }) {
           </>
         )}
       </main>
+      <JoinAifekr />
       <footer className="agl-foot"><bdi>{data.agent.displayName}</bdi> · {tl("ساخته‌شده با AIFekr", "Made with AIFekr")}</footer>
     </div>
   );
@@ -316,6 +335,7 @@ export function LiveSharedListing({ token }: { token: string }) {
         <ListingDetail l={data.property} />
         <section className="agl-section" id="enquiry"><EnquiryForm agent={data.agent} target={{ token }} /></section>
       </main>
+      <JoinAifekr />
       <footer className="agl-foot"><bdi>{data.agent.displayName}</bdi> · {tl("ساخته‌شده با AIFekr", "Made with AIFekr")}</footer>
     </div>
   );

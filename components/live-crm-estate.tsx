@@ -11,6 +11,7 @@ import {
   type BuyerMatchRow, type Contact, type OwnerRow, type PerformanceRow, type PropertyRow, type ViewingRow,
 } from "@/lib/crm";
 import { Button, Icon, Modal } from "./ui";
+import { useApp } from "./providers";
 import { CreditCost, EmptyText, FormError, Loading, useCrm } from "./live-crm-context";
 import { downscale } from "./live-media";
 
@@ -126,6 +127,10 @@ export function PropertiesView() {
   const [selected, setSelected] = useState<PropertyRow | null>(null);
   const [calendarId, setCalendarId] = useState<string | null>(null);
   const [docsId, setDocsId] = useState<string | null>(null);
+  const [view, setView] = useState<"grid" | "table">("grid");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(12);
+  const { tl } = useApp();
   const owners = [...contacts, ...extraOwners];
   const load = useCallback(async () => {
     const d = await get<{ properties: PropertyRow[] }>("/api/crm/properties").catch(() => ({ properties: [] }));
@@ -179,26 +184,34 @@ export function PropertiesView() {
   const q = search.trim().toLowerCase();
   const filtered = properties.filter((p) => (!typeFilter || p.listingType === typeFilter) && (!statusFilter || p.status === statusFilter) && (!q || p.title.toLowerCase().includes(q) || p.address.toLowerCase().includes(q) || (p.city || "").toLowerCase().includes(q)));
   const field = (key: keyof typeof f, label: string, type = "text", dir?: "ltr") => <label>{label}<input type={type} dir={dir} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} /></label>;
+  const counts = { all: properties.length, available: properties.filter((p) => p.status === "available").length, pending: properties.filter((p) => p.status === "pending").length, sold: properties.filter((p) => p.status === "sold" || p.status === "rented").length };
+  const pages = Math.max(1, Math.ceil(filtered.length / perPage));
+  const curPage = Math.min(page, pages);
+  const shown = filtered.slice((curPage - 1) * perPage, curPage * perPage);
+  const share = (p: PropertyRow) => { void navigator.clipboard.writeText(`${window.location.origin}/p/${p.id}`); toast.success(s("Share link copied")); };
+  const toggleCompare = (id: string) => setCompare((prev) => (prev.includes(id) ? prev.filter((i) => i !== id) : prev.length >= MAX_COMPARE ? prev : [...prev, id]));
+  const thumb = (p: PropertyRow, cls: string) => { const img = firstImage(p.images); return img ? <img className={cls} src={img} alt="" loading="lazy" /> : <span className={`${cls} pm-noimg`}><Icon name="House" size={26} /></span>; };
   return (
     <>
-      <div className="domain-toolbar">
-        {properties.length > 0 && <input aria-label={s("Search (title or address)")} placeholder={s("Search (title or address)")} value={search} onChange={(e) => setSearch(e.target.value)} />}
-        {properties.length > 0 && (
-          <>
-            <select aria-label={s("All types")} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-              <option value="">{s("All types")}</option>
-              {LISTING_TYPES.map((v) => <option key={v} value={v}>{L("PROPERTY_LISTING_TYPE_LABEL", v)}</option>)}
-            </select>
-            <select aria-label={s("All statuses")} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="">{s("All statuses")}</option>
-              {PROPERTY_STATUSES.map((v) => <option key={v} value={v}>{L("PROPERTY_STATUS_LABEL", v)}</option>)}
-            </select>
-          </>
-        )}
-        <a className="btn" href="/api/crm/properties/import/template" download><Icon name="FileDown" size={15} />{s("Download sample template")}</a>
-        <Button disabled={importing} onClick={() => importRef.current?.click()}><Icon name="Upload" size={15} />{s("Import from file")}</Button>
-        <input ref={importRef} type="file" accept=".csv,text/csv" hidden onChange={importFile} />
-        <Button variant="primary" onClick={() => setCreating(true)}><Icon name="Plus" size={16} />{s("New property")}</Button>
+      <header className="pm-hero">
+        <div className="pm-hero-text">
+          <span className="pm-chip">{tl("املاک CRM", "CRM properties")}</span>
+          <h2>{tl("مدیریت ملک‌ها", "Property management")}</h2>
+          <p>{tl("ثبت، پیگیری و مدیریت حرفه‌ای املاک، پروژه‌ها و فرصت‌های فروش", "Add, track and manage your properties, projects and sales opportunities")}</p>
+          <div className="pm-hero-actions">
+            <Button variant="primary" onClick={() => setCreating(true)}><Icon name="Plus" size={16} />{s("New property")}</Button>
+            <Button disabled={importing} onClick={() => importRef.current?.click()}><Icon name="Upload" size={15} />{s("Import from file")}</Button>
+            <a className="btn" href="/api/crm/properties/import/template" download><Icon name="FileDown" size={15} />{s("Download sample template")}</a>
+            <input ref={importRef} type="file" accept=".csv,text/csv" hidden onChange={importFile} />
+          </div>
+        </div>
+      </header>
+      <div className="pm-stats">
+        {([["all", "Building2", tl("همه ملک‌ها", "All properties")], ["available", "House", tl("فعال", "Active")], ["pending", "Handshake", tl("در مذاکره", "In negotiation")], ["sold", "CircleCheck", tl("فروخته / اجاره‌شده", "Sold / rented")]] as const).map(([k, icon, label]) => (
+          <button key={k} type="button" className={`pm-stat${(k === "all" ? !statusFilter : statusFilter === k) ? " on" : ""}`} onClick={() => { setStatusFilter(k === "all" || k === "sold" && statusFilter === "sold" ? "" : k); setPage(1); }}>
+            <Icon name={icon} size={22} /><strong>{new Intl.NumberFormat(lang === "fa" ? "fa-IR" : lang).format(counts[k])}</strong><span>{label}</span>
+          </button>
+        ))}
       </div>
       {imported && (
         <div className="panel crm-import" role="status">
@@ -207,6 +220,23 @@ export function PropertiesView() {
             <Button label={s("Clear")} onClick={() => setImported(null)}><Icon name="X" size={14} /></Button>
           </div>
           {imported.errors.length > 0 && <ul>{imported.errors.slice(0, 20).map((e, i) => <li key={i}>{e.row > 0 ? s("Row {row}: ", { row: e.row }) : ""}{e.error}</li>)}</ul>}
+        </div>
+      )}
+      {properties.length > 0 && (
+        <div className="pm-filters">
+          <label className="pm-search"><Icon name="Search" size={16} /><input aria-label={s("Search (title or address)")} placeholder={s("Search (title or address)")} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></label>
+          <select aria-label={s("All types")} value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}>
+            <option value="">{s("All types")}</option>
+            {LISTING_TYPES.map((v) => <option key={v} value={v}>{L("PROPERTY_LISTING_TYPE_LABEL", v)}</option>)}
+          </select>
+          <select aria-label={s("All statuses")} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}>
+            <option value="">{s("All statuses")}</option>
+            {PROPERTY_STATUSES.map((v) => <option key={v} value={v}>{L("PROPERTY_STATUS_LABEL", v)}</option>)}
+          </select>
+          <div className="pm-view" role="group" aria-label={tl("نوع نمایش", "View")}>
+            <button type="button" aria-pressed={view === "grid"} className={view === "grid" ? "on" : ""} onClick={() => setView("grid")} title={tl("کارت", "Cards")}><Icon name="LayoutGrid" size={16} /></button>
+            <button type="button" aria-pressed={view === "table"} className={view === "table" ? "on" : ""} onClick={() => setView("table")} title={tl("جدول", "Table")}><Icon name="List" size={16} /></button>
+          </div>
         </div>
       )}
       {compare.length > 0 && (
@@ -218,34 +248,69 @@ export function PropertiesView() {
           </div>
         </div>
       )}
-      {!properties.length ? <EmptyText text={s("No properties yet")} /> : !filtered.length ? <EmptyText text={s("No properties match your search")} /> : (
-        <section className="panel">
-          {filtered.map((p) => (
-            <article className="domain-card row-between" key={p.id}>
-              <button className="crm-row-main prop-row" onClick={() => setSelected(p)}>
-                {(() => { const img = firstImage(p.images); return img ? <img className="prop-thumb" src={img} alt="" loading="lazy" /> : <span className="prop-thumb prop-thumb-empty"><Icon name="House" size={22} /></span>; })()}
-                <span>
-                  <h3>{p.title} — {L("PROPERTY_LISTING_TYPE_LABEL", p.listingType)}{p.crmContact ? ` · ${p.crmContact.name}` : ""}</h3>
-                  <p>{p.address}{p.city ? `، ${p.city}` : ""} · {priceOf(p, s)}</p>
-                </span>
+      {!properties.length ? <EmptyText text={s("No properties yet")} /> : !filtered.length ? <EmptyText text={s("No properties match your search")} /> : view === "grid" ? (
+        <section className="pm-grid">
+          {shown.map((p) => (
+            <article className="pm-card" key={p.id}>
+              <button type="button" className="pm-media" onClick={() => setSelected(p)} aria-label={p.title}>
+                {thumb(p, "pm-img")}
+                <span className={`pm-badge st-${p.status}`}>{L("PROPERTY_STATUS_LABEL", p.status)}</span>
               </button>
-              <div className="domain-actions">
-                <label className="crm-check" title={s("Compare up to {MAX_COMPARE} properties", { MAX_COMPARE })}>
-                  <input type="checkbox" checked={compare.includes(p.id)} disabled={!compare.includes(p.id) && compare.length >= MAX_COMPARE}
-                    onChange={() => setCompare((prev) => (prev.includes(p.id) ? prev.filter((i) => i !== p.id) : prev.length >= MAX_COMPARE ? prev : [...prev, p.id]))} />
-                  {s("Compare")}
-                </label>
-                <select aria-label={s("Status") + " " + p.title} value={p.status} onChange={(e) => act(() => api(`/api/crm/properties/${p.id}`, { status: e.target.value }, "PATCH"), load)}>
-                  {PROPERTY_STATUSES.map((v) => <option key={v} value={v}>{L("PROPERTY_STATUS_LABEL", v)}</option>)}
-                </select>
-                {p.listingType === "short_term_rent" && access["crm.shortTermCalendar"] && <Button label={s("Occupancy calendar")} onClick={() => setCalendarId(p.id)}><Icon name="CalendarDays" size={15} /></Button>}
-                {access["crm.propertyDocuments"] && <Button label={s("Property documents")} onClick={() => setDocsId(p.id)}><Icon name="FileText" size={15} /></Button>}
-                <Button label={s("Copy public share link")} onClick={() => { void navigator.clipboard.writeText(`${window.location.origin}/p/${p.id}`); toast.success(s("Share link copied")); }}><Icon name="Share2" size={15} /></Button>
-                <Button label={x.c.common.delete} onClick={() => act(() => api(`/api/crm/properties/${p.id}`, undefined, "DELETE"), async () => { setSelected(null); await load(); })}><Icon name="Trash2" size={15} /></Button>
+              <label className="pm-cmp" title={s("Compare up to {MAX_COMPARE} properties", { MAX_COMPARE })}>
+                <input type="checkbox" checked={compare.includes(p.id)} disabled={!compare.includes(p.id) && compare.length >= MAX_COMPARE} onChange={() => toggleCompare(p.id)} aria-label={s("Compare") + " " + p.title} />
+              </label>
+              <div className="pm-body">
+                <h3>{p.title}</h3>
+                <p className="pm-loc"><Icon name="MapPin" size={13} />{[p.city, L("PROPERTY_LISTING_TYPE_LABEL", p.listingType)].filter(Boolean).join(" · ")}</p>
+                <p className="pm-price">{priceOf(p, s)}</p>
+                <div className="pm-actions">
+                  <Button label={tl("مشاهده", "View")} onClick={() => setSelected(p)}><Icon name="Eye" size={15} /></Button>
+                  <select aria-label={s("Status") + " " + p.title} value={p.status} onChange={(e) => act(() => api(`/api/crm/properties/${p.id}`, { status: e.target.value }, "PATCH"), load)}>
+                    {PROPERTY_STATUSES.map((v) => <option key={v} value={v}>{L("PROPERTY_STATUS_LABEL", v)}</option>)}
+                  </select>
+                  {p.listingType === "short_term_rent" && access["crm.shortTermCalendar"] && <Button label={s("Occupancy calendar")} onClick={() => setCalendarId(p.id)}><Icon name="CalendarDays" size={15} /></Button>}
+                  {access["crm.propertyDocuments"] && <Button label={s("Property documents")} onClick={() => setDocsId(p.id)}><Icon name="FileText" size={15} /></Button>}
+                  <Button label={s("Copy public share link")} onClick={() => share(p)}><Icon name="Share2" size={15} /></Button>
+                  <Button label={x.c.common.delete} onClick={() => act(() => api(`/api/crm/properties/${p.id}`, undefined, "DELETE"), async () => { setSelected(null); await load(); })}><Icon name="Trash2" size={15} /></Button>
+                </div>
               </div>
             </article>
           ))}
+          <button type="button" className="pm-card pm-add" onClick={() => setCreating(true)}>
+            <Icon name="HousePlus" size={34} /><strong>{s("New property")}</strong><span>{tl("ثبت ملک، پروژه یا فرصت فروش", "Add a property, project or sale")}</span>
+          </button>
         </section>
+      ) : (
+        <section className="panel pm-table-wrap">
+          <table className="pm-table">
+            <thead><tr><th>{tl("ملک", "Property")}</th><th>{tl("نوع", "Type")}</th><th>{tl("موقعیت", "Location")}</th><th>{s("Price")}</th><th>{s("Status")}</th><th>{tl("اقدامات", "Actions")}</th></tr></thead>
+            <tbody>
+              {shown.map((p) => (
+                <tr key={p.id}>
+                  <td><button type="button" className="pm-trow" onClick={() => setSelected(p)}>{thumb(p, "pm-timg")}<strong>{p.title}</strong></button></td>
+                  <td>{L("PROPERTY_TYPE_LABEL", p.propertyType)}</td>
+                  <td>{p.city || p.address}</td>
+                  <td dir="ltr">{priceOf(p, s)}</td>
+                  <td><span className={`pm-pill st-${p.status}`}>{L("PROPERTY_STATUS_LABEL", p.status)}</span></td>
+                  <td><div className="pm-actions">
+                    <Button label={tl("مشاهده", "View")} onClick={() => setSelected(p)}><Icon name="Eye" size={15} /></Button>
+                    <Button label={s("Copy public share link")} onClick={() => share(p)}><Icon name="Share2" size={15} /></Button>
+                    <Button label={x.c.common.delete} onClick={() => act(() => api(`/api/crm/properties/${p.id}`, undefined, "DELETE"), async () => { setSelected(null); await load(); })}><Icon name="Trash2" size={15} /></Button>
+                  </div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+      {filtered.length > 0 && (
+        <nav className="pm-pager" aria-label={tl("صفحه‌بندی", "Pagination")}>
+          <span>{tl(`نمایش ${shown.length} از ${filtered.length} ملک`, `Showing ${shown.length} of ${filtered.length} properties`)}</span>
+          <div>{Array.from({ length: pages }, (_, i) => i + 1).map((n) => <button type="button" key={n} className={n === curPage ? "on" : ""} aria-current={n === curPage ? "page" : undefined} onClick={() => setPage(n)}>{n}</button>)}</div>
+          <select aria-label={tl("تعداد در صفحه", "Per page")} value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }}>
+            {[12, 24, 48].map((n) => <option key={n} value={n}>{tl(`${n} در صفحه`, `${n} per page`)}</option>)}
+          </select>
+        </nav>
       )}
       {creating && (
         <Modal title={s("New property")} onClose={() => setCreating(false)}>

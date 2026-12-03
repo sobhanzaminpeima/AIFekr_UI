@@ -4,6 +4,12 @@ import { useShell } from "@/components/live-shell-context";
 import { growthEvent } from "@/components/growth-tracker";
 import { useEffect, useRef, useId, createContext, useContext } from "react";
 import {
+  HousePlus,
+  Hammer,
+  List,
+  MapPin,
+  Link2,
+  LogIn,
   Activity,
   Flame,
   Bookmark,
@@ -336,6 +342,12 @@ const Icons = {
   TriangleAlert,
   CircleCheck,
   Ellipsis,
+  HousePlus,
+  Hammer,
+  List,
+  MapPin,
+  Link2,
+  LogIn,
 };
 import { useApp } from "../providers";
 import { toast } from "sonner";
