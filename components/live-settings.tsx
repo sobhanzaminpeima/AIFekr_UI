@@ -14,6 +14,7 @@ import {
 } from "./live-module-kit";
 import { LiveUpload } from "./live-upload";
 import { EconomyHistory } from "./live-factory-economy";
+import { ConnectedApps } from "./live-connected-apps";
 
 /** Account fields are loaded from the authenticated API, never prototype data. */
 export function LiveSettings() {
@@ -206,6 +207,7 @@ export function LiveSettings() {
           </div>
         </section>
       )}
+      {tab === "connections" && <ConnectedApps />}
       <Button onClick={() => window.location.reload()}>
         {fa ? "تازه‌سازی حساب" : "Refresh account"}
       </Button>
