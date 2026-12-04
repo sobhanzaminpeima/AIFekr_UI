@@ -2,7 +2,7 @@
 // The design's accounting workspace, backed by the existing tenant-scoped APIs.
 import { liveMonthText } from "@/lib/live-format";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import Link from "@/components/site-link";
 import type { ModuleSpec, ViewSpec } from "@/lib/upstream/registry";
 import {
@@ -15,7 +15,8 @@ import {
 import { AccountingProvider, useAcc } from "./live-accounting-context";
 import { AccountingDocumentForm } from "./accounting-document-form";
 import { BusinessShell } from "./business-shell";
-import { Button, Modal } from "./ui";
+import { Button, Icon, Modal } from "./ui";
+import { AiShortcuts, BarChart, Donut, KpiGrid, LineChart } from "./accounting-visuals";
 
 type Row = Record<string, unknown> & { id?: string };
 type Field = {
@@ -107,7 +108,7 @@ function Table({
 }) {
   const { lang } = useAcc();
   const fa = lang === "fa";
-  return rows.length ? (
+  return rows?.length ? (
     <div className="domain-table-wrap">
       <table className="domain-table">
         <thead>
@@ -386,6 +387,7 @@ function AccountingGate({
             : "Your access to these books is read-only."}
         </p>
       )}
+      <AiShortcuts view={view.id} fa={lang === "fa"} assistantHref="/accounting?tab=assistant" />
       <AccountingView key={view.id} view={view.id} />
     </BusinessShell>
   );
@@ -394,7 +396,7 @@ function AccountingGate({
 function AccountingView({ view }: { view: string }) {
   const { lang } = useAcc();
   const fa = lang === "fa";
-  if (view === "overview") return <><Overview /><CashFlow /><Commissions /></>;
+  if (view === "overview") return <><Overview /><Reports /><CashFlow /><Commissions /></>;
   if (["accounts", "ledger-setup"].includes(view))
     return <Accounts setup={view === "ledger-setup"} />;
   if (view === "journal") return <Journal />;
@@ -683,35 +685,66 @@ function BiAccess() {
 }
 
 function Overview() {
-  const { lang, fmt } = useAcc();
+  const { lang, fmt, canWrite } = useAcc();
   const fa = lang === "fa";
   const { data, error, reload } = useRemote<Dashboard>(base + "dashboard");
-  const cards: [keyof Dashboard, string, string][] = [
-    ["cashBalance", "مانده نقد", "Cash balance"],
-    ["receivablesOutstanding", "مطالبات", "Receivables"],
-    ["payablesOutstanding", "بدهی‌ها", "Payables"],
-    ["monthRevenue", "درآمد ماه", "Monthly revenue"],
-    ["monthExpense", "هزینه ماه", "Monthly expense"],
-    ["monthNetProfit", "سود خالص ماه", "Monthly net profit"],
-  ];
+  const name = (r: { name: string; nameEn: string | null }) => (!fa && r.nameEn ? r.nameEn : r.name);
+  const top = data ? [...data.expenseByCategory].sort((a, b) => b.amount - a.amount) : [];
+  const donut = top.slice(0, 4).map((r) => ({ label: name(r), value: r.amount }));
+  const rest = top.slice(4).reduce((t, r) => t + r.amount, 0);
+  if (rest > 0) donut.push({ label: fa ? "سایر" : "Other", value: rest });
+  const trend = data?.trend ?? [];
+  const str = data?.shortTermRental;
   return (
     <>
-      <div className="domain-toolbar">
-        <Button onClick={reload}>{fa ? "تازه‌سازی" : "Refresh"}</Button>
-        <span>{fa ? "ارقام دفتر به تومان" : "Ledger figures in Toman"}</span>
+      <div className="domain-toolbar acc-toolbar">
+        <span className="acc-toolbar-note"><Icon name="Coins" size={16} />{fa ? "ارقام دفتر به تومان" : "Ledger figures in Toman"}</span>
+        <div className="domain-actions">
+          {canWrite && <Link className="btn primary" href="/accounting?tab=expenses"><Icon name="Plus" size={15} />{fa ? "ثبت هزینه" : "Record expense"}</Link>}
+          {canWrite && <Link className="btn" href="/accounting?tab=journal"><Icon name="SquarePen" size={15} />{fa ? "سند جدید" : "New journal"}</Link>}
+          <Button onClick={reload}><Icon name="RefreshCw" size={15} />{fa ? "تازه‌سازی" : "Refresh"}</Button>
+        </div>
       </div>
       <Notice error={error} loading={!data} />
       {data && (
         <>
-          <div className="stat-grid">
-            {cards.map(([key, a, b]) => (
-              <article className="panel" key={key}>
-                <small>{fa ? a : b}</small>
-                <h3>
-                  <bdi>{fmt(Number(data[key]), "IRT")}</bdi>
-                </h3>
-              </article>
-            ))}
+          <KpiGrid
+            items={[
+              { label: fa ? "مانده نقد و بانک" : "Cash & bank", value: fmt(data.cashBalance, "IRT"), icon: "Wallet", tone: "orange", href: "/accounting?tab=bank", note: data.bankUnreconciledCount ? (fa ? `${data.bankUnreconciledCount} تراکنش تطبیق‌نشده` : `${data.bankUnreconciledCount} unmatched`) : undefined },
+              { label: fa ? "درآمد این ماه" : "Revenue this month", value: fmt(data.monthRevenue, "IRT"), icon: "TrendingUp", tone: "green" },
+              { label: fa ? "هزینهٔ این ماه" : "Expenses this month", value: fmt(data.monthExpense, "IRT"), icon: "Receipt", tone: "blue", href: "/accounting?tab=expenses" },
+              { label: fa ? "سود خالص این ماه" : "Net profit this month", value: fmt(data.monthNetProfit, "IRT"), icon: "Coins", tone: "purple" },
+            ]}
+          />
+          <div className="acc-chips">
+            <Link href="/crm?tab=invoices"><span>{fa ? "مطالبات (طلب از مشتری)" : "Receivables"}</span><b><bdi>{fmt(data.receivablesOutstanding, "IRT")}</bdi></b></Link>
+            <Link href="/accounting?tab=expenses"><span>{fa ? "بدهی به تأمین‌کننده" : "Payables"}</span><b><bdi>{fmt(data.payablesOutstanding, "IRT")}</bdi></b></Link>
+            {str && (str.activeUnits > 0 || str.pendingStatements > 0) && (
+              <Link href="/accounting?tab=owner-statements"><span>{fa ? `اجارهٔ کوتاه‌مدت · ${str.activeUnits} واحد` : `Short-term rentals · ${str.activeUnits} units`}</span><b>{fa ? `${str.pendingStatements} تسویهٔ باز` : `${str.pendingStatements} open statements`}</b></Link>
+            )}
+          </div>
+          <div className="acc-chart-grid">
+            <section className="panel acc-chart-panel wide">
+              <h3>{fa ? "روند درآمد و هزینه" : "Revenue and expense trend"}</h3>
+              {trend.length ? (
+                <LineChart
+                  title={fa ? "روند درآمد و هزینه" : "Revenue and expense trend"}
+                  labels={trend.map((t) => t.label)}
+                  series={[
+                    { label: fa ? "درآمد" : "Revenue", color: "#22c55e", values: trend.map((t) => t.revenue) },
+                    { label: fa ? "هزینه" : "Expense", color: "#f97316", values: trend.map((t) => t.expense) },
+                  ]}
+                />
+              ) : <p className="crm-empty">{fa ? "هنوز سندی برای رسم روند ثبت نشده است." : "No entries to chart yet."}</p>}
+            </section>
+            <section className="panel acc-chart-panel">
+              <h3>{fa ? "روند سود خالص" : "Net profit trend"}</h3>
+              {trend.length ? <BarChart title={fa ? "روند سود خالص" : "Net profit trend"} labels={trend.map((t) => t.label)} values={trend.map((t) => t.revenue - t.expense)} /> : <p className="crm-empty">—</p>}
+            </section>
+            <section className="panel acc-chart-panel">
+              <h3>{fa ? "ترکیب هزینه‌ها" : "Expense mix"}</h3>
+              {donut.length ? <Donut items={donut} total={fmt(data.monthExpense, "IRT")} caption={fa ? "هزینهٔ ماه" : "This month"} /> : <p className="crm-empty">{fa ? "هنوز هزینه‌ای ثبت نشده است." : "No expenses recorded yet."}</p>}
+            </section>
           </div>
           <section className="panel">
             <h3>{fa ? "فاکتورهای سررسیدگذشته" : "Overdue invoices"}</h3>
@@ -725,20 +758,56 @@ function Overview() {
               ]}
             />
           </section>
-          <section className="panel">
-            <h3>{fa ? "روند درآمد و هزینه" : "Revenue and expense trend"}</h3>
-            <Table
-              rows={data.trend as unknown as Row[]}
-              columns={[
-                field("label", "دوره", "Period"),
-                field("revenue", "درآمد", "Revenue"),
-                field("expense", "هزینه", "Expense"),
-              ]}
-            />
-          </section>
         </>
       )}
     </>
+  );
+}
+
+/** Profit & loss for any date range, plus a custom account report. Read-only. */
+function Reports() {
+  const { lang, fmt, get, api } = useAcc();
+  const fa = lang === "fa";
+  const first = today().slice(0, 8) + "01";
+  const [from, setFrom] = useState(first), [to, setTo] = useState(today());
+  const [pl, setPl] = useState<{ revenueTotal: number; expenseTotal: number; netProfit: number; revenueByAccount: Row[]; expenseByAccount: Row[] } | null>(null);
+  const [custom, setCustom] = useState<Row[] | null>(null);
+  const [codes, setCodes] = useState("");
+  const [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const run = async (kind: "pl" | "custom") => {
+    setBusy(true); setError("");
+    try {
+      if (kind === "pl") setPl(await get(base + `reports/profit-loss?from=${enc(from)}&to=${enc(to + "T23:59:59")}`));
+      else { const d = await api<{ rows: Row[] }>(base + "reports/custom", { from, to: to + "T23:59:59", accountCodes: codes.split(/[,،\s]+/).filter(Boolean) }); setCustom(d.rows); }
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <section className="panel acc-reports">
+      <h3><Icon name="ChartNoAxesCombined" size={18} />{fa ? "گزارش سود و زیان و گزارش دلخواه" : "Profit & loss and custom reports"}</h3>
+      <div className="domain-toolbar">
+        <label>{fa ? "از" : "From"}<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label>{fa ? "تا" : "To"}<input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <Button variant="primary" disabled={busy} onClick={() => run("pl")}>{fa ? "سود و زیان" : "Profit & loss"}</Button>
+        <label className="acc-grow">{fa ? "کد حساب‌ها (خالی = همه)" : "Account codes (empty = all)"}<input value={codes} onChange={(e) => setCodes(e.target.value)} placeholder="4000, 5100" dir="ltr" /></label>
+        <Button disabled={busy} onClick={() => run("custom")}>{fa ? "گزارش دلخواه" : "Custom report"}</Button>
+        {(pl || custom) && <Button onClick={() => window.print()}><Icon name="Printer" size={15} />{fa ? "چاپ / PDF" : "Print / PDF"}</Button>}
+      </div>
+      {error && <p role="alert" className="plan-notice">{error}</p>}
+      {pl && (
+        <>
+          <KpiGrid items={[
+            { label: fa ? "کل درآمد" : "Total revenue", value: fmt(pl.revenueTotal, "IRT"), icon: "TrendingUp", tone: "green" },
+            { label: fa ? "کل هزینه" : "Total expenses", value: fmt(pl.expenseTotal, "IRT"), icon: "Receipt", tone: "blue" },
+            { label: fa ? "سود خالص" : "Net profit", value: fmt(pl.netProfit, "IRT"), icon: "Coins", tone: "purple" },
+          ]} />
+          <div className="acc-two">
+            <Table rows={pl.revenueByAccount.map((r) => ({ ...r, name: !fa && r.nameEn ? r.nameEn : r.name }))} columns={[field("code", "کد", "Code"), field("name", "درآمد", "Revenue"), field("amount", "مبلغ", "Amount")]} />
+            <Table rows={pl.expenseByAccount.map((r) => ({ ...r, name: !fa && r.nameEn ? r.nameEn : r.name }))} columns={[field("code", "کد", "Code"), field("name", "هزینه", "Expense"), field("amount", "مبلغ", "Amount")]} />
+          </div>
+        </>
+      )}
+      {custom && <Table rows={custom.map((r) => ({ ...r, name: !fa && r.nameEn ? r.nameEn : r.name }))} columns={[field("code", "کد", "Code"), field("name", "حساب", "Account"), field("type", "نوع", "Type"), field("debitTotal", "بدهکار", "Debit"), field("creditTotal", "بستانکار", "Credit")]} />}
+    </section>
   );
 }
 
@@ -755,10 +824,29 @@ function Accounts({ setup }: { setup: boolean }) {
   const columns = [
     field("code", "کد", "Code"),
     name,
-    field("type", "نوع", "Type"),
+    field("typeLabel", "نوع", "Type"),
   ];
+  const [type, setType] = useState("all"), [q, setQ] = useState(""), [page, setPage] = useState(0);
+  const TYPES: [string, string, string, string, "orange" | "green" | "blue" | "purple", string][] = [
+    ["asset", "دارایی‌ها", "Assets", "Wallet", "orange", "دارایی"],
+    ["liability", "بدهی‌ها", "Liabilities", "Scale", "green", "بدهی"],
+    ["equity", "حقوق صاحبان سهام", "Equity", "Shapes", "blue", "سرمایه"],
+    ["revenue", "درآمدها", "Revenue", "TrendingUp", "blue", "درآمد"],
+    ["expense", "هزینه‌ها", "Expenses", "Receipt", "purple", "هزینه"],
+  ];
+  const all = accounts.data?.accounts ?? [];
+  const shown = all.filter((a) => (type === "all" || a.type === type) && (!q.trim() || `${a.code} ${a.name} ${a.nameEn ?? ""}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const PAGE = 25, pages = Math.max(1, Math.ceil(shown.length / PAGE)), at = Math.min(page, pages - 1);
   return (
     <section className="panel">
+      {accounts.data && (
+        <KpiGrid items={TYPES.filter((t) => t[0] !== "equity").map(([t, , b, icon, tone, one]) => ({ label: fa ? `حساب‌های ${one}` : `${b} accounts`, value: all.filter((x) => x.type === t).length, icon, tone, note: fa ? "فعال" : "Active" }))} />
+      )}
+      <div className="acc-pills" role="tablist" aria-label={fa ? "نوع حساب" : "Account type"}>
+        {[["all", "همهٔ حساب‌ها", "All accounts"] as const, ...TYPES.map(([t, a, b]) => [t, a, b] as const)].map(([t, a, b]) => (
+          <button key={t} role="tab" aria-selected={type === t} className={type === t ? "selected" : ""} onClick={() => { setType(t); setPage(0); }}>{fa ? a : b}</button>
+        ))}
+      </div>
       <div className="domain-toolbar">
         <Create
           title={fa ? "حساب جدید" : "New account"}
@@ -792,21 +880,29 @@ function Accounts({ setup }: { setup: boolean }) {
         >
           {fa ? "تازه‌سازی" : "Refresh"}
         </Button>
+        <input className="acc-search" type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder={fa ? "جست‌وجو در حساب‌ها…" : "Search accounts…"} aria-label={fa ? "جست‌وجو در حساب‌ها" : "Search accounts"} />
       </div>
       <Notice error={accounts.error} loading={!accounts.data} />
       {accounts.data && (
         <Table
-          rows={accounts.data.accounts.map((a) => ({
+          rows={shown.slice(at * PAGE, at * PAGE + PAGE).map((a) => ({
             ...a,
             name: accountName(a, lang),
+            typeLabel: (() => { const t = TYPES.find((x) => x[0] === a.type); return t ? (fa ? t[1] : t[2]) : a.type; })(),
           }))}
           columns={columns}
           actions={(r) => (
             <Button onClick={() => setSelected(String(r.code))}>
-              {fa ? "گردش حساب" : "Account entries"}
+              <Icon name="RefreshCw" size={14} />{fa ? "گردش حساب" : "Account entries"}
             </Button>
           )}
         />
+      )}
+      {accounts.data && shown.length > PAGE && (
+        <nav className="acc-pager" aria-label={fa ? "صفحه‌ها" : "Pages"}>
+          <span>{fa ? `نمایش ${at * PAGE + 1} تا ${Math.min(shown.length, at * PAGE + PAGE)} از ${shown.length}` : `${at * PAGE + 1}–${Math.min(shown.length, at * PAGE + PAGE)} of ${shown.length}`}</span>
+          <div>{Array.from({ length: pages }, (_, i) => <button key={i} className={i === at ? "selected" : ""} aria-current={i === at ? "page" : undefined} onClick={() => setPage(i)}>{i + 1}</button>)}</div>
+        </nav>
       )}
       {!setup && (
         <>
@@ -1536,6 +1632,9 @@ function Statements() {
           title={fa ? "ردیف‌های تسویه" : "Statement lines"}
           onClose={() => setDetail(null)}
         >
+          <div className="domain-actions acc-print-hide">
+            <Button onClick={() => window.print()}><Icon name="Printer" size={15} />{fa ? "چاپ / PDF" : "Print / PDF"}</Button>
+          </div>
           <Table
             rows={detail.entries as Row[]}
             columns={[
@@ -1554,7 +1653,8 @@ function Statements() {
 function Assistant() {
   const { lang } = useAcc();
   const fa = lang === "fa";
-  const [question, setQuestion] = useState(""),
+  const asked = useSearchParams()?.get("q") ?? "";
+  const [question, setQuestion] = useState(asked.slice(0, 1000)),
     [answer, setAnswer] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -1571,6 +1671,7 @@ function Assistant() {
           ? "پاسخ از اطلاعات همین فضای کاری؛ بدون ثبت خودکار سند."
           : "Answers from this workspace; no automatic journal posting."}
       </p>
+      {asked && <p className="acc-prefill"><Icon name="Sparkles" size={15} />{fa ? "سؤال آماده شد. هزینه را ببینید و اگر خواستید «دریافت پاسخ» را بزنید." : "Your question is ready. Check the cost, then press Get answer."}</p>}
       <form
         onSubmit={async (e) => {
           e.preventDefault();

@@ -217,7 +217,9 @@ export function BusinessShell({
         },
       ];
   function analyze() {
-    if (accounting) { setAnswer(fa ? "برای تحلیل دفتر واقعی، بخش دستیار مالی را باز کنید؛ هزینه قبل از ارسال سؤال نمایش داده می‌شود." : "Open the finance assistant to analyze your live ledger. The cost is shown before you submit a question."); return; }
+    // The live ledger is analyzed by the finance assistant: carry the question there, where the
+    // cost is shown and nothing runs until the user submits.
+    if (accounting) { const q = question.trim() || (fa ? "وضعیت مالی من را خلاصه کن و بگو اول چه کاری انجام بدهم." : "Summarize my finances and tell me what to do first."); window.location.assign(`/accounting?tab=assistant&q=${encodeURIComponent(q)}`); return; }
     setAnswer(
       crm
         ? fa
@@ -331,7 +333,7 @@ export function BusinessShell({
           <div>
             <span className="suite-live">
               <i />
-              {live ? (fa ? "اطلاعات زنده" : "Live data") : fa ? "اطلاعات محلی" : "Local data"}
+              {live || accounting ? (fa ? "اطلاعات زنده" : "Live data") : fa ? "اطلاعات محلی" : "Local data"}
             </span>
             <button
               className={"suite-ai-button " + (copilot ? "selected" : "")}
@@ -468,7 +470,11 @@ export function BusinessShell({
                 </div>
               )}
               <p className="suite-ai-disclosure">
-                {live
+                {accounting
+                  ? fa
+                    ? "این کارت‌ها با قواعد ثابت از دفتر واقعی تو محاسبه می‌شوند و رایگان‌اند. «خلاصه داده‌های من» سؤال را به دستیار مالی می‌برد؛ آنجا هزینه را می‌بینی و فقط با تأیید تو اجرا می‌شود."
+                    : "These cards are calculated from your real ledger with fixed rules, free of charge. \"Summarize my data\" takes your question to the finance assistant, where you see the cost and it runs only when you confirm."
+                  : live
                   ? fa
                     ? "این بینش‌ها با قواعد ثابت از داده‌های ثبت‌شدهٔ تو محاسبه می‌شوند. برای تحلیل هوش مصنوعی، بخش ایجنت CRM را باز کن."
                     : "These insights are calculated from your recorded data with fixed rules. For an AI analysis, open the CRM Agent tab."

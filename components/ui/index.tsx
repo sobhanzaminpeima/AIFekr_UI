@@ -174,6 +174,9 @@ import {
   Scissors,
   CircleHelp,
   Music,
+  Landmark,
+  Percent,
+  PiggyBank,
 } from "lucide-react";
 const Icons = {
   Flame,
@@ -348,6 +351,9 @@ const Icons = {
   MapPin,
   Link2,
   LogIn,
+  Landmark,
+  Percent,
+  PiggyBank,
 };
 import { useApp } from "../providers";
 import { toast } from "sonner";

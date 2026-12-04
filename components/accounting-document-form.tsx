@@ -1,7 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
 import { useAcc } from "./live-accounting-context";
-import { Button, Modal } from "./ui";
+import { Button, Icon, Modal } from "./ui";
+
+type Seed = { date: string; description: string; category: string; income?: number; expense?: number; source?: string };
 
 /** Multi-line journal/owner statement editor. Only the server posts the ledger. */
 export function AccountingDocumentForm({
@@ -22,7 +24,23 @@ export function AccountingDocumentForm({
     [],
   );
   const lock = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [seed, setSeed] = useState<Seed[]>([]), [seedKey, setSeedKey] = useState(0);
+  const [notes, setNotes] = useState(""), [assistCost, setAssistCost] = useState<number | null>(null), [assisting, setAssisting] = useState(false);
   if (!canWrite) return null;
+  /** Lines come from the property's real bookings and tracked expenses (free). Only free-text
+   *  notes go to the model, and only after the user sees the cost on the button. */
+  const suggest = async () => {
+    const f = formRef.current;
+    if (!f || assisting) return;
+    const fd = new FormData(f);
+    setAssisting(true); setError("");
+    try {
+      const d = await api<{ lines: Seed[] }>("/api/accounting/ai/owner-statement-assist", { propertyId: String(fd.get("propertyId") ?? ""), month: String(fd.get("month") ?? "") + "-01", notes: notes.trim() || undefined });
+      if (!d.lines.length) setError(fa ? "برای این ملک و ماه رزرو یا هزینهٔ ثبت‌شده‌ای پیدا نشد." : "No bookings or tracked expenses found for this property and month.");
+      else { setSeed(d.lines); setCount(d.lines.length); setSeedKey((k) => k + 1); }
+    } catch (e) { setError((e as Error).message); } finally { setAssisting(false); }
+  };
   const title = journal
     ? fa
       ? "سند دستی چندردیفی"
@@ -54,6 +72,7 @@ export function AccountingDocumentForm({
               setChoices(
                 d.properties.map((p) => ({ value: p.id, label: p.title })),
               );
+              void get<{ costs: Record<string, number> }>("/api/credits/costs").then((c) => setAssistCost(c.costs.tool_accounting_owner_statement_assist ?? c.costs.tool ?? null)).catch(() => setAssistCost(null));
             }
           } catch (e) {
             setError((e as Error).message);
@@ -70,6 +89,7 @@ export function AccountingDocumentForm({
           }}
         >
           <form
+            ref={formRef}
             onSubmit={async (e) => {
               e.preventDefault();
               if (lock.current) return;
@@ -165,8 +185,20 @@ export function AccountingDocumentForm({
                 </>
               )}
             </div>
+            {!journal && (
+              <div className="acc-ai-box">
+                <strong><Icon name="Sparkles" size={16} />{fa ? "پر کردن هوشمند ردیف‌ها" : "Smart fill"}</strong>
+                <p>{fa ? "ردیف‌ها از رزروها و هزینه‌های ثبت‌شدهٔ همین ملک در این ماه ساخته می‌شوند (رایگان). اگر یادداشت بنویسید (مثلاً «تعمیر کولر ۲ میلیون»)، هوش مصنوعی آن را هم به ردیف تبدیل می‌کند." : "Lines are built from this property's recorded bookings and expenses for the month (free). Add notes (e.g. \"AC repair 200\") and AI turns them into lines too."}</p>
+                <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={fa ? "یادداشت اختیاری…" : "Optional notes…"} />
+                <Button disabled={assisting || !choices.length} onClick={suggest}>
+                  <Icon name="Sparkles" size={15} />
+                  {assisting ? (fa ? "در حال ساخت…" : "Building…") : notes.trim() ? `${fa ? "پیشنهاد با هوش مصنوعی" : "Suggest with AI"} · ${assistCost ?? "—"} ${fa ? "کردیت" : "credits"}` : fa ? "پیشنهاد از رزروها و هزینه‌ها (رایگان)" : "Suggest from bookings & expenses (free)"}
+                </Button>
+                {seed.some((l) => l.source === "ai_parsed") && <small>{fa ? "ردیف‌های برگرفته از یادداشت را پیش از ذخیره بازبینی کنید." : "Review lines taken from your notes before saving."}</small>}
+              </div>
+            )}
             {Array.from({ length: count }, (_, i) => (
-              <fieldset className="panel form-grid" key={i}>
+              <fieldset className="panel form-grid" key={`${seedKey}-${i}`}>
                 <legend>
                   {fa ? "ردیف" : "Line"} {i + 1}
                 </legend>
@@ -204,16 +236,16 @@ export function AccountingDocumentForm({
                         type="date"
                         name={`date${i}`}
                         required
-                        defaultValue={new Date().toISOString().slice(0, 10)}
+                        defaultValue={(seed[i]?.date ?? new Date().toISOString()).slice(0, 10)}
                       />
                     </label>
                     <label>
                       {fa ? "شرح" : "Description"}
-                      <input name={`description${i}`} required />
+                      <input name={`description${i}`} required defaultValue={seed[i]?.description ?? ""} />
                     </label>
                     <label>
                       {fa ? "دسته" : "Category"}
-                      <select name={`category${i}`}>
+                      <select name={`category${i}`} defaultValue={seed[i]?.category ?? "guest_stay"}>
                         {[
                           "guest_stay",
                           "maintenance",
@@ -233,7 +265,7 @@ export function AccountingDocumentForm({
                           min="0"
                           step="any"
                           name={`${key}${i}`}
-                          defaultValue="0"
+                          defaultValue={String((key === "income" ? seed[i]?.income : seed[i]?.expense) ?? 0)}
                           required
                         />
                       </label>

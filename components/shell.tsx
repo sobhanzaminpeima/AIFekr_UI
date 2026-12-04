@@ -111,6 +111,11 @@ export function Shell({
   if(live && !admin) sidebarItems.splice(4,0,
     {href:"/video-factory",label:tl("کارخانه ویدیو","Video Factory"),icon:"Clapperboard"},
   );
+  // Accounting has its own entry next to CRM, so business owners find the books without the module directory.
+  if(live && !admin && !live.access.hideBusiness){
+    const at = sidebarItems.findIndex(item => item.href === "/business");
+    sidebarItems.splice(at + 1, 0, {href:"/accounting",label:tl("حسابداری و مالی","Accounting & finance"),icon:"Receipt"});
+  }
   // For students "/learn" opens their workspace, so the academy (courses and certificates) needs its own entry.
   if(live && !admin && live.user.studentWorkspaceEnabled){
     const at = sidebarItems.findIndex(item => item.href === "/learn");
@@ -119,7 +124,7 @@ export function Shell({
   const navGroups = [
     { label: tl("فضای کار", "Workspace"), paths: ["/home", "/chat", "/live"] },
     { label: tl("تولید محتوا", "Content creation"), paths: ["/create", "/video-factory"] },
-    { label: tl("کسب‌وکار", "Business"), paths: ["/business", "/seo"] },
+    { label: tl("کسب‌وکار", "Business"), paths: ["/business", "/accounting", "/seo"] },
     { label: tl("یادگیری و سلامت", "Learning & health"), paths: ["/learn", "/academy", "/fit/dashboard"] },
   // Same rule as the classic sidebar (main sidebarAccess): student and
   // fitness-only accounts without a CRM plan do not see business tools.

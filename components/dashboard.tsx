@@ -141,6 +141,7 @@ export function Dashboard() {
       ["/live", "AudioLines", "purple", "AIFekr Live", "AIFekr Live", "گفتگوی صوتی با هوش مصنوعی", "Talk to AI"],
       ["/create", "Sparkles", "pink", "استودیو خلاقیت", "Creative studio", "تولید تصویر، ویدیو و موسیقی", "Create images, video and music"],
       ["/crm", "BriefcaseBusiness", "purple", "CRM", "CRM", "مدیریت مشتریان و فروش", "Manage customers and sales"],
+      ...(live?.access.hideBusiness ? [] : [["/accounting", "Receipt", "green", "حسابداری و مالی", "Accounting", "درآمد، هزینه، بانک و تسویه با مالک", "Income, expenses, bank and owner statements"]]),
       ["/seo", "Search", "blue", "سئو سایت", "Site SEO", "تحلیل و بهینه‌سازی وب‌سایت", "Analyze and optimize your site"],
       ["/video-factory", "Clapperboard", "orange", "کارخانه ویدیو", "Video Factory", "ساخت و تدوین ویدیو با AI", "Make and edit AI video"],
     ];
