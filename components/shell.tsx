@@ -191,7 +191,10 @@ export function Shell({
         ) : (
           <>
             <Link
-              href={"/chat?new=" + Date.now()}
+              // A fixed href keeps server and client HTML identical (no hydration mismatch);
+              // the click adds a fresh value so every press still opens a new chat.
+              href="/chat?new=1"
+              onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); router.push("/chat?new=" + Date.now()); }}
               className="btn primary new-chat"
             >
               <Icon name="Plus" />

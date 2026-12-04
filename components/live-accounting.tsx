@@ -1554,15 +1554,100 @@ function Periods() {
   );
 }
 
+type Owner = { id: string; name: string; phone: string | null; email: string | null };
+type RentalUnit = { id: string; title: string; ownerContactId: string | null; ownerContact: Owner | null };
+
+/** The unit's owner, editable in place: the statement can only be emailed to a recorded owner,
+ *  and the owner signs in to the portal with this email. Writes go through the CRM's own APIs. */
+function OwnerPanel() {
+  const { lang, api, get, canWrite } = useAcc();
+  const fa = lang === "fa";
+  const units = useRemote<{ properties: RentalUnit[] }>("/api/crm/properties?listingType=short_term_rent");
+  const [unitId, setUnitId] = useState("");
+  const [contacts, setContacts] = useState<Owner[]>([]);
+  const [email, setEmail] = useState<string | null>(null);
+  const [newName, setNewName] = useState(""), [newEmail, setNewEmail] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [done, setDone] = useState("");
+  const list = units.data?.properties ?? [];
+  const unit = list.find((u) => u.id === unitId) ?? list[0];
+  const owner = unit?.ownerContact ?? null;
+  useEffect(() => {
+    if (!canWrite || !unit || owner) return;
+    let on = true;
+    void get<{ contacts: Owner[] }>("/api/crm/contacts").then((d) => on && setContacts(d.contacts)).catch(() => {});
+    return () => { on = false; };
+  }, [canWrite, unit, owner, get]);
+  const run = async (work: () => Promise<unknown>, ok: string) => {
+    if (busy) return;
+    setBusy(true); setError(""); setDone("");
+    try { await work(); setDone(ok); setEmail(null); units.reload(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  if (!list.length) return units.error ? <Notice error={units.error} loading={false} /> : null;
+  return (
+    <section className="panel acc-owner">
+      <div className="acc-owner-head">
+        <h3><Icon name="UserRound" size={18} />{fa ? "مالک واحد" : "Unit owner"}</h3>
+        <select value={unit?.id ?? ""} onChange={(e) => { setUnitId(e.target.value); setEmail(null); setDone(""); setError(""); }} aria-label={fa ? "واحد اجاره" : "Rental unit"}>
+          {list.map((u) => <option key={u.id} value={u.id}>{u.title}</option>)}
+        </select>
+      </div>
+      {owner ? (
+        <div className="acc-owner-row">
+          <strong>{owner.name}</strong>
+          {owner.phone && <bdi dir="ltr">{owner.phone}</bdi>}
+          {email !== null ? (
+            <form className="domain-actions" onSubmit={(e) => { e.preventDefault(); void run(() => api(`/api/crm/contacts/${enc(owner.id)}`, { email: email.trim() || null }, "PATCH"), fa ? "ایمیل مالک ذخیره شد." : "Owner email saved."); }}>
+              <input type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="owner@example.com" aria-label={fa ? "ایمیل مالک" : "Owner email"} autoFocus />
+              <Button type="submit" variant="primary" disabled={busy}>{fa ? "ذخیره" : "Save"}</Button>
+              <Button onClick={() => setEmail(null)}>{fa ? "لغو" : "Cancel"}</Button>
+            </form>
+          ) : owner.email ? (
+            <span className="domain-actions"><bdi dir="ltr">{owner.email}</bdi>{canWrite && <Button onClick={() => setEmail(owner.email ?? "")}><Icon name="Pencil" size={14} />{fa ? "ویرایش ایمیل" : "Edit email"}</Button>}</span>
+          ) : canWrite ? (
+            <Button className="acc-warn" onClick={() => setEmail("")}><Icon name="Plus" size={14} />{fa ? "افزودن ایمیل (لازم برای ارسال و ورود مالک به پنل)" : "Add email (needed to send and for portal sign-in)"}</Button>
+          ) : null}
+        </div>
+      ) : (
+        <div className="acc-owner-missing">
+          <p>{fa ? "این واحد هنوز مالک ثبت‌شده ندارد و تسویه بدون مالک ارسال نمی‌شود. یک مخاطب را انتخاب کنید یا همین‌جا بسازید." : "This unit has no owner yet, so statements cannot be sent. Pick a contact or create one here."}</p>
+          {canWrite && (
+            <div className="domain-toolbar">
+              <select defaultValue="" disabled={busy} onChange={(e) => { const id = e.target.value; if (id && unit) void run(() => api(`/api/crm/properties/${enc(unit.id)}`, { ownerContactId: id }, "PATCH"), fa ? "مالک ثبت شد." : "Owner set."); }} aria-label={fa ? "انتخاب از مخاطبین" : "Choose a contact"}>
+                <option value="">{fa ? "انتخاب از مخاطبین" : "Choose an existing contact"}</option>
+                {contacts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={fa ? "نام مالک جدید" : "New owner's name"} aria-label={fa ? "نام مالک جدید" : "New owner's name"} />
+              <input type="email" dir="ltr" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder={fa ? "ایمیل (برای ورود به پنل مالک)" : "Email (for portal sign-in)"} aria-label={fa ? "ایمیل مالک جدید" : "New owner's email"} />
+              <Button variant="primary" disabled={busy || !newName.trim() || !unit} onClick={() => void run(async () => {
+                const d = await api<{ contact: { id: string } }>("/api/crm/contacts", { name: newName.trim(), email: newEmail.trim() || undefined, status: "customer" });
+                await api(`/api/crm/properties/${enc(unit!.id)}`, { ownerContactId: d.contact.id }, "PATCH");
+                setNewName(""); setNewEmail("");
+              }, fa ? "مالک ساخته و ثبت شد." : "Owner created and set.")}>{fa ? "ساخت و ثبت مالک" : "Create and set owner"}</Button>
+            </div>
+          )}
+        </div>
+      )}
+      {error && <p role="alert" className="plan-notice">{error}</p>}
+      {done && <p role="status" className="acc-ok">{done}</p>}
+    </section>
+  );
+}
+
+const EMAIL_LANGS: [string, string][] = [["fa", "فارسی"], ["en", "English"], ["de", "Deutsch"], ["tr", "Türkçe"]];
+
 function Statements() {
   const { lang, get } = useAcc();
   const fa = lang === "fa";
+  const [sendLang, setSendLang] = useState<Record<string, string>>({});
+  const [copied, setCopied] = useState("");
   const { data, error, reload } = useRemote<{ statements: Row[] }>(
     base + "owner-statements",
   );
   const [detail, setDetail] = useState<Row | null>(null),
     [detailError, setDetailError] = useState("");
   return (
+    <>
+    <OwnerPanel />
     <section className="panel">
       <AccountingDocumentForm kind="statement" onDone={reload} />
       <Notice error={error || detailError} loading={!data} />
@@ -1593,6 +1678,16 @@ function Statements() {
               >
                 {fa ? "جزئیات" : "Details"}
               </Button>
+              {r.status !== "draft" && (
+                <select className="acc-mini-select" value={sendLang[r.id!] ?? lang} onChange={(e) => setSendLang((m) => ({ ...m, [r.id!]: e.target.value }))} aria-label={fa ? "زبان ایمیل و گزارش ارسالی" : "Language of the sent email and statement"} title={fa ? "زبان ایمیل و گزارش ارسالی" : "Language of the sent email and statement"}>
+                  {EMAIL_LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              )}
+              {r.status === "sent" && typeof r.shareToken === "string" && r.shareToken && (
+                <Button onClick={async () => { try { await navigator.clipboard.writeText(`${window.location.origin}/o/${r.shareToken}`); setCopied(r.id!); } catch { window.prompt(fa ? "لینک صفحهٔ مالک" : "Owner page link", `${window.location.origin}/o/${r.shareToken}`); } }}>
+                  <Icon name={copied === r.id ? "Check" : "Link2"} size={14} />{copied === r.id ? (fa ? "کپی شد" : "Copied") : fa ? "کپی لینک مالک" : "Copy owner link"}
+                </Button>
+              )}
               {(r.status === "draft" ? ["approve"] : ["reopen", "send"]).map(
                 (action) => (
                   <Action
@@ -1611,7 +1706,7 @@ function Statements() {
                           }[action]!
                     }
                     url={base + `owner-statements/${enc(r.id!)}`}
-                    body={{ action, emailLang: lang }}
+                    body={{ action, emailLang: sendLang[r.id!] ?? lang }}
                     onDone={reload}
                     caution={
                       action === "send"
@@ -1647,6 +1742,7 @@ function Statements() {
         </Modal>
       )}
     </section>
+    </>
   );
 }
 

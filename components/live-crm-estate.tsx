@@ -412,29 +412,68 @@ function CompareModal({ chosen, onClose }: { chosen: PropertyRow[]; onClose: () 
 
 function OccupancyCalendar({ propertyId, onClose }: { propertyId: string; onClose: () => void }) {
   const { s, api, get, contacts } = useCrm();
-  type Booking = { id: string; checkIn: string; checkOut: string; guestName: string | null; status: string; contact: { id: string; name: string } | null };
+  const { tl } = useApp();
+  type Money = { grossAmount: number | null; platformFee: number | null; cleaningFee: number | null; taxAmount: number | null; securityDeposit: number | null; payoutAmount: number | null; currency: string | null; externalRef: string | null; source: string };
+  type Booking = { id: string; checkIn: string; checkOut: string; guestName: string | null; status: string; contact: { id: string; name: string } | null } & Partial<Money>;
   const [data, setData] = useState<{ bookings: Booking[]; bookingLink: string | null } | null>(null);
-  const [f, setF] = useState({ checkIn: "", checkOut: "", guestName: "", contactId: "" });
+  const blank = { checkIn: "", checkOut: "", guestName: "", contactId: "", grossAmount: "", cleaningFee: "", platformFee: "", taxAmount: "", securityDeposit: "", payoutAmount: "", externalRef: "" };
+  const [f, setF] = useState(blank);
+  const [money, setMoney] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // Payout file import: always previewed (dryRun) before anything is written.
+  const [csv, setCsv] = useState<{ name: string; text: string } | null>(null);
+  const [preview, setPreview] = useState<{ platform: string; created: number; updated: number; cancelled: number; skipped: { row: number; reason: string }[]; dryRun: boolean } | null>(null);
+  const [importing, setImporting] = useState(false);
   const load = useCallback(async () => {
     const d = await get<{ bookings: Booking[]; bookingLink: string | null }>(`/api/crm/properties/${propertyId}/bookings`).catch(() => ({ bookings: [], bookingLink: null }));
     setData({ bookings: d.bookings || [], bookingLink: d.bookingLink || null });
   }, [propertyId, get]);
   useEffect(() => { void load(); }, [load]);
+  const amounts = () => Object.fromEntries((["grossAmount", "cleaningFee", "platformFee", "taxAmount", "securityDeposit", "payoutAmount", "externalRef"] as const).filter((k) => f[k].trim()).map((k) => [k, f[k].trim()]));
   async function add() {
     if (!f.checkIn || !f.checkOut) { setError(s("Check-in and check-out are required")); return; }
     setSaving(true); setError("");
     try {
-      await api(`/api/crm/properties/${propertyId}/bookings`, { checkIn: f.checkIn, checkOut: f.checkOut, guestName: f.guestName.trim() || undefined, contactId: f.contactId || undefined });
-      setF({ checkIn: "", checkOut: "", guestName: "", contactId: "" });
+      await api(`/api/crm/properties/${propertyId}/bookings`, { checkIn: f.checkIn, checkOut: f.checkOut, guestName: f.guestName.trim() || undefined, contactId: f.contactId || undefined, ...amounts() });
+      setF(blank);
       await load();
     } catch (e) { setError((e as Error).message || s("Failed to save booking")); } finally { setSaving(false); }
   }
+  async function runImport(dryRun: boolean) {
+    if (!csv || importing) return;
+    setImporting(true); setError("");
+    try {
+      const r = await api<NonNullable<typeof preview>>(`/api/crm/properties/${propertyId}/bookings/import`, { csv: csv.text, dryRun });
+      setPreview(r);
+      if (!dryRun) { setCsv(null); await load(); }
+    } catch (e) { setError((e as Error).message); } finally { setImporting(false); }
+  }
+  const REASONS: Record<string, [string, string]> = { overlap: ["تداخل با رزرو دیگر", "overlaps another booking"], cancelled: ["لغوشده", "cancelled"], dates: ["تاریخ نامعلوم", "unreadable dates"], other_listing: ["آگهی دیگر", "other listing"] };
+  const why = (r: string) => (REASONS[r] ? tl(...REASONS[r]) : r.startsWith("type:") ? tl("ردیف واریز یا تعدیل", "payout/adjustment row") : r);
   const confirmed = data?.bookings.filter((b) => b.status === "confirmed") ?? [];
+  const num = (v: number | null | undefined) => (v == null ? null : v.toLocaleString());
+  const field = (k: keyof typeof blank, fa: string, en: string) => (
+    <label key={k}>{tl(fa, en)}<input inputMode="decimal" dir="ltr" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
+  );
   return (
     <Modal title={s("Occupancy calendar")} onClose={onClose}>
       {data?.bookingLink && <p className="fine-print">{s("Booking platform link (manual check — no instant auto-sync available): ")}<a href={data.bookingLink} target="_blank" rel="noopener noreferrer">{data.bookingLink}</a></p>}
+      <section className="crm-import-box">
+        <strong><Icon name="Upload" size={16} /> {tl("ورود رزروها از Airbnb یا Booking.com", "Import bookings from Airbnb or Booking.com")}</strong>
+        <p className="fine-print">{tl("فایل CSV «تاریخچهٔ تراکنش‌ها» در Airbnb یا «رزروها» در Booking.com را انتخاب کنید. مبلغ ناخالص، کارمزد پلتفرم، نظافت و مالیات هر رزرو خوانده می‌شود. اول پیش‌نمایش می‌بینید و تا تأیید نکنید چیزی ذخیره نمی‌شود؛ رزرو تکراری به‌روزرسانی می‌شود، نه دوباره ساخته.", "Choose Airbnb's Transaction history CSV or Booking.com's Reservations export. Gross amount, platform fee, cleaning and taxes are read per booking. You see a preview first and nothing is saved until you confirm; a re-imported booking is updated, not duplicated.")}</p>
+        <div className="domain-actions">
+          <input type="file" accept=".csv,text/csv" aria-label={tl("فایل CSV", "CSV file")} onChange={async (e) => { const file = e.target.files?.[0]; setPreview(null); if (!file) return setCsv(null); if (file.size > 2 * 1024 * 1024) { setError(tl("حجم فایل بیش از ۲ مگابایت است", "The file is larger than 2 MB")); return; } setCsv({ name: file.name, text: await file.text() }); }} />
+          <Button disabled={!csv || importing} onClick={() => runImport(true)}>{tl("پیش‌نمایش", "Preview")}</Button>
+          {preview?.dryRun && (preview.created + preview.updated + preview.cancelled > 0) && <Button variant="primary" disabled={!csv || importing} onClick={() => runImport(false)}>{tl("تأیید و ورود", "Confirm import")}</Button>}
+        </div>
+        {preview && (
+          <p className="fine-print" role="status">
+            {preview.dryRun ? tl("پیش‌نمایش", "Preview") : tl("انجام شد", "Done")} · {preview.platform} · {tl("جدید", "new")} {preview.created} · {tl("به‌روزرسانی", "updated")} {preview.updated} · {tl("لغو", "cancelled")} {preview.cancelled} · {tl("ردشده", "skipped")} {preview.skipped.length}
+            {preview.skipped.length > 0 && <> ({preview.skipped.slice(0, 6).map((x) => `${tl("ردیف", "row")} ${x.row}: ${why(x.reason)}`).join("، ")}{preview.skipped.length > 6 ? "…" : ""})</>}
+          </p>
+        )}
+      </section>
       <form onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <div className="domain-fields">
           <label>{s("Check-in")}<input type="date" value={f.checkIn} onChange={(e) => setF({ ...f, checkIn: e.target.value })} /></label>
@@ -447,12 +486,36 @@ function OccupancyCalendar({ propertyId, onClose }: { propertyId: string; onClos
             </select>
           </label>
         </div>
+        <button type="button" className="text-link" aria-expanded={money} onClick={() => setMoney(!money)}>{money ? "−" : "+"} {tl("مبالغ رزرو (برای تسویهٔ دقیق با مالک)", "Booking amounts (for exact owner statements)")}</button>
+        {money && (
+          <div className="domain-fields">
+            {field("grossAmount", "مبلغ اقامت (بدون نظافت و مالیات)", "Stay amount (excl. cleaning & tax)")}
+            {field("cleaningFee", "هزینهٔ نظافت دریافتی", "Cleaning fee charged")}
+            {field("platformFee", "کارمزد پلتفرم", "Platform fee")}
+            {field("taxAmount", "مالیات اقامت (به مالک تعلق ندارد)", "Occupancy tax (not owner income)")}
+            {field("securityDeposit", "ودیعهٔ مهمان (بدهی، نه درآمد)", "Security deposit (liability, not income)")}
+            {field("payoutAmount", "واریزی خالص پلتفرم", "Net platform payout")}
+            {field("externalRef", "کد رزرو پلتفرم", "Platform booking code")}
+          </div>
+        )}
         <FormError text={error} />
         <Button type="submit" variant="primary" disabled={saving}>{s("Add booking")}</Button>
       </form>
       {!data ? <Loading /> : !confirmed.length ? <p className="fine-print">{s("No bookings yet")}</p> : confirmed.map((b) => (
         <article className="domain-card row-between" key={b.id}>
-          <span dir="ltr">{b.checkIn.slice(0, 10)} → {b.checkOut.slice(0, 10)}{b.guestName ? ` · ${b.guestName}` : b.contact ? ` · ${b.contact.name}` : ""}</span>
+          <span>
+            <bdi dir="ltr">{b.checkIn.slice(0, 10)} → {b.checkOut.slice(0, 10)}</bdi>{b.guestName ? ` · ${b.guestName}` : b.contact ? ` · ${b.contact.name}` : ""}
+            {(b.grossAmount != null || b.payoutAmount != null) && (
+              <small className="crm-booking-money">
+                {b.grossAmount != null && <span>{tl("اقامت", "Stay")} <bdi>{num(b.grossAmount)}</bdi></span>}
+                {b.cleaningFee != null && <span>{tl("نظافت", "Cleaning")} <bdi>{num(b.cleaningFee)}</bdi></span>}
+                {b.platformFee != null && <span>{tl("کارمزد", "Fee")} <bdi>{num(b.platformFee)}</bdi></span>}
+                {b.payoutAmount != null && <span>{tl("واریزی", "Payout")} <bdi>{num(b.payoutAmount)}</bdi></span>}
+                {b.currency && <span dir="ltr">{b.currency}</span>}
+                {b.source && b.source !== "manual" && <span className="badge">{b.source.replace("_csv", "")}</span>}
+              </small>
+            )}
+          </span>
           <Button onClick={() => act(() => api(`/api/crm/bookings/${b.id}`, { status: "cancelled" }, "PATCH"), load)}>{s("Cancel")}</Button>
         </article>
       ))}

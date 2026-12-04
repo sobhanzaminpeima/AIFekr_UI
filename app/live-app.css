@@ -1118,3 +1118,27 @@ a.acc-kpi:hover{transform:translateY(-2px)}
 @media print{.suite-sidebar,.suite-topbar,.suite-intelligence-strip,.acc-ai-shortcuts,.acc-print-hide,.suite-copilot{display:none!important}}
 /* Home shortcuts: a lone tile on the last row spans the row instead of sitting alone. */
 @media (min-width:761px){.reference-shortcuts>.reference-shortcut:last-child:nth-child(3n+1){grid-column:1/-1}}
+/* Owner panel on owner statements */
+.acc-owner-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}.acc-owner-head h3{display:flex;gap:8px;align-items:center;margin:0}.acc-owner-head select{max-width:280px}
+.acc-owner-row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:14px}.acc-owner-row bdi{color:var(--text-secondary)}.acc-owner-row form input{min-width:220px}
+.acc-owner-missing{padding:14px;border-radius:14px;border:1px solid #d9900059;background:#d990001a}.acc-owner-missing p{margin:0 0 4px;font-size:13px;line-height:1.9}.acc-owner-missing .domain-toolbar{margin:10px 0 0}
+.acc-warn{border-color:#d9900066!important;color:#f5b84b!important}.acc-ok{margin:10px 0 0;color:#4ade80;font-size:13px}
+.acc-mini-select{padding:6px 10px;font-size:12px;border-radius:10px;max-width:120px}
+.crm-import-box{display:grid;gap:8px;padding:14px;margin-bottom:16px;border-radius:14px;border:1px dashed #ff6b0055;background:#ff6b000a}.crm-import-box strong{display:flex;gap:6px;align-items:center}
+.crm-booking-money{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;color:var(--text-secondary);font-size:12px}
+
+/* Shared blocks uplift (2026-12-04): same card language as accounting KPIs */
+.stats-grid>.stat{position:relative;overflow:hidden;border-radius:14px;background:linear-gradient(150deg,var(--kpi-tint,#e7aa7c12),transparent 60%),var(--surface-1);border:1px solid var(--border)}
+.stats-grid>.stat:nth-child(4n+1){--kpi-tint:#e7aa7c14}.stats-grid>.stat:nth-child(4n+2){--kpi-tint:#7caa9514}.stats-grid>.stat:nth-child(4n+3){--kpi-tint:#6ba6bd14}.stats-grid>.stat:nth-child(4n+4){--kpi-tint:#a78bfa14}
+.stats-grid>.stat span,.stats-grid>.stat p{color:var(--text-secondary);font-size:12px}
+.stats-grid>.stat strong{display:block;margin-top:8px;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.domain-card{transition:border-color .15s,background .15s}
+.domain-card:hover{border-color:#ffffff22}
+.domain-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.domain-toolbar .btn,.domain-actions .btn{margin:0}
+.domain-actions{display:flex;flex-wrap:wrap;gap:8px}
+.domain-fields{gap:12px}
+.domain-table th{font-size:11px;color:var(--text-muted);font-weight:500}
+.domain-table td,.domain-table th{padding:12px 10px}
+.domain-table tbody tr:hover{background:#ffffff05}
+@media(max-width:767px){.domain-toolbar{gap:8px}.domain-toolbar>*{flex:1 1 auto}}
