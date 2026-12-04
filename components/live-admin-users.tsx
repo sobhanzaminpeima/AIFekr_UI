@@ -160,6 +160,7 @@ function AccountModal({ account, tx, n, planName, label, onClose, update }: { ac
         </div>
         <Button type="submit" disabled={busy || !validCredit}>{tx(["ثبت تغییر اعتبار", "Apply credit change", "Credit-Änderung buchen", "Kredi değişikliğini uygula"])}</Button>
       </form>
+      <PasswordForm id={account.id} tx={tx} />
       <div className="admin-user-modal-actions">
         <Button disabled={busy} variant={account.isBlocked ? "" : "danger"} onClick={() => void run({ isBlocked: !account.isBlocked }, account.isBlocked ? tx(["کاربر آزاد شد", "User unblocked", "Benutzer entsperrt", "Kullanıcının engeli kaldırıldı"]) : tx(["کاربر مسدود شد", "User blocked", "Benutzer gesperrt", "Kullanıcı engellendi"]))}>
           {account.isBlocked ? tx(["رفع مسدودی", "Unblock", "Entsperren", "Engeli kaldır"]) : tx(["مسدود کردن", "Block", "Sperren", "Engelle"])}
@@ -167,6 +168,38 @@ function AccountModal({ account, tx, n, planName, label, onClose, update }: { ac
         <Link className="btn primary" href={"/admin/users/" + encodeURIComponent(account.id)}>{tx(["مشخصات کامل کاربر", "Open full user profile", "Vollständiges Profil öffnen", "Tam profili aç"])}<Icon name="ArrowLeft" size={16} /></Link>
       </div>
     </Modal>
+  );
+}
+
+function PasswordForm({ id, tx }: { id: string; tx: (c: Tx) => string }) {
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const valid = pw.length >= 8 && pw.length <= 128 && pw === pw2;
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!valid) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/users/" + encodeURIComponent(id) + "/password", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw Error(res.status === 403 ? tx(["فقط سوپرادمین می‌تواند رمز این حساب را تغییر دهد", "Only a super admin can change this account's password", "Nur ein Super-Admin kann dieses Passwort ändern", "Bu şifreyi yalnızca süper yönetici değiştirebilir"]) : data.error || "");
+      toast.success(tx(["رمز عبور تغییر کرد", "Password changed", "Passwort geändert", "Şifre değiştirildi"]));
+      setPw(""); setPw2("");
+    } catch (err) { toast.error((err instanceof Error && err.message) || tx(["تغییر رمز انجام نشد", "Could not change the password", "Passwort konnte nicht geändert werden", "Şifre değiştirilemedi"])); }
+    finally { setBusy(false); }
+  }
+  return (
+    <form className="admin-credit-form" onSubmit={submit}>
+      <div className="domain-fields">
+        <label>{tx(["رمز عبور جدید (حداقل ۸ کاراکتر)", "New password (at least 8 characters)", "Neues Passwort (mind. 8 Zeichen)", "Yeni şifre (en az 8 karakter)"])}<input type={show ? "text" : "password"} autoComplete="new-password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
+        <label>{tx(["تکرار رمز عبور", "Repeat password", "Passwort wiederholen", "Şifreyi tekrarla"])}<input type={show ? "text" : "password"} autoComplete="new-password" dir="ltr" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
+      </div>
+      <label className="check-row"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> {tx(["نمایش رمز", "Show password", "Passwort anzeigen", "Şifreyi göster"])}</label>
+      {pw2 && pw !== pw2 && <p className="fine-print">{tx(["دو رمز یکسان نیستند", "The passwords do not match", "Passwörter stimmen nicht überein", "Şifreler eşleşmiyor"])}</p>}
+      <Button type="submit" disabled={busy || !valid}>{tx(["تغییر رمز عبور", "Change password", "Passwort ändern", "Şifreyi değiştir"])}</Button>
+    </form>
   );
 }
 
