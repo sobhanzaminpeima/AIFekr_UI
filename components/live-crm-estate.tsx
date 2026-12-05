@@ -127,6 +127,7 @@ export function PropertiesView() {
   const [selected, setSelected] = useState<PropertyRow | null>(null);
   const [calendarId, setCalendarId] = useState<string | null>(null);
   const [portfolio, setPortfolio] = useState(false);
+  const [assistant, setAssistant] = useState(false);
   const [docsId, setDocsId] = useState<string | null>(null);
   const [view, setView] = useState<"grid" | "table">("grid");
   const [page, setPage] = useState(1);
@@ -203,6 +204,7 @@ export function PropertiesView() {
             <Button variant="primary" onClick={() => setCreating(true)}><Icon name="Plus" size={16} />{s("New property")}</Button>
             <Button disabled={importing} onClick={() => importRef.current?.click()}><Icon name="Upload" size={15} />{s("Import from file")}</Button>
             {access["crm.shortTermCalendar"] && properties?.some((p) => p.listingType === "short_term_rent") && <Button onClick={() => setPortfolio(true)}><Icon name="CalendarDays" size={15} />{tl("تقویم و حساب همه واحدها", "All units: calendar & P&L")}</Button>}
+            {access["crm.shortTermCalendar"] && properties?.some((p) => p.listingType === "short_term_rent") && <Button variant="primary" onClick={() => setAssistant(true)}><Icon name="Sparkles" size={15} />{tl("دستیار میزبان (هزینه و مهمان)", "Host assistant")}</Button>}
             <a className="btn" href="/api/crm/properties/import/template" download><Icon name="FileDown" size={15} />{s("Download sample template")}</a>
             <input ref={importRef} type="file" accept=".csv,text/csv" hidden onChange={importFile} />
           </div>
@@ -381,6 +383,7 @@ export function PropertiesView() {
       )}
       {showCompare && <CompareModal chosen={compare.map((id) => properties.find((p) => p.id === id)).filter((p): p is PropertyRow => !!p)} onClose={() => setShowCompare(false)} />}
       {calendarId && <OccupancyCalendar propertyId={calendarId} onClose={() => setCalendarId(null)} />}
+      {assistant && <HostAssistant onClose={() => setAssistant(false)} onSaved={() => void load()} />}
       {portfolio && <StrPortfolio onClose={() => setPortfolio(false)} onOpenUnit={(id) => { setPortfolio(false); setCalendarId(id); }} />}
       {docsId && <PropertyDocs propertyId={docsId} onClose={() => setDocsId(null)} />}
       {selected && <PropertyDetail key={selected.id} property={selected} onClose={() => setSelected(null)} onChanged={async () => { const list = await load(); setSelected((cur) => (cur ? list.find((p) => p.id === cur.id) ?? null : null)); }} />}
@@ -421,6 +424,126 @@ type StrUnit = {
 };
 
 /** Multi-unit host view: one month grid across every short-term unit + per-unit P&L (same rules as owner statements). */
+// ── Host assistant: write or photograph what happened, AI proposes the entries, the manager confirms ──
+type HaExpense = { propertyId: string | null; propertyHint: string; accountCode: string; amount: number; currency: string; description: string; date: string };
+type HaBooking = { propertyId: string | null; propertyHint: string; guestName: string; guestPhone: string | null; guestCount: number | null; checkIn: string; checkOut: string; grossAmount: number | null; platformFee: number | null; cleaningFee: number | null; currency: string; notes: string };
+type HaProposal = { expenses: HaExpense[]; bookings: HaBooking[]; questions: string[]; receiptUrl: string | null; properties: { id: string; title: string }[] };
+const HA_CODES: [string, string, string][] = [
+  ["5300", "قبض برق / آب / گاز", "Utilities"], ["5310", "اینترنت", "Internet"], ["5320", "شارژ ساختمان", "Service charge"],
+  ["5400", "نظافت و لاندری", "Cleaning & laundry"], ["5410", "تعمیرات", "Repairs"], ["5420", "اقلام مصرفی مهمان", "Guest supplies"], ["5900", "سایر", "Other"],
+];
+const HA_CUR = ["GBP", "EUR", "USD", "TRY", "IRT"];
+const fileToDataUrl = (f: File) => new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+
+function HostAssistant({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const { api } = useCrm();
+  const { tl } = useApp();
+  const [text, setText] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [p, setP] = useState<HaProposal | null>(null);
+  const [skip, setSkip] = useState<Set<string>>(new Set());
+  const [results, setResults] = useState<Record<string, string>>({});
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function analyze() {
+    setBusy(true); setError(""); setResults({}); setSkip(new Set());
+    try {
+      const image = photo ? await fileToDataUrl(await downscale(photo, 1800, 0.85, 300 * 1024)) : undefined;
+      setP(await api("/api/crm/host-assistant/parse", { text: text.trim(), image }) as HaProposal);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  const setE = (i: number, patch: Partial<HaExpense>) => setP((x) => x && { ...x, expenses: x.expenses.map((e, j) => (j === i ? { ...e, ...patch } : e)) });
+  const setB = (i: number, patch: Partial<HaBooking>) => setP((x) => x && { ...x, bookings: x.bookings.map((b, j) => (j === i ? { ...b, ...patch } : b)) });
+  const toggle = (k: string) => setSkip((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+
+  async function save() {
+    if (!p) return;
+    const expenses = p.expenses.map((e, i) => ({ e, k: `e${i}` })).filter(({ k }) => !skip.has(k));
+    const bookings = p.bookings.map((b, i) => ({ b, k: `b${i}` })).filter(({ k }) => !skip.has(k));
+    setBusy(true); setError("");
+    try {
+      const r = await api("/api/crm/host-assistant/apply", {
+        expenses: expenses.map(({ e }) => ({ ...e, propertyId: e.propertyId || "" })),
+        bookings: bookings.map(({ b }) => ({ ...b, propertyId: b.propertyId || "" })),
+        receiptUrl: p.receiptUrl,
+      }) as { results: { kind: string; index: number; ok: boolean; error?: string }[]; saved: number; failed: number };
+      const map: Record<string, string> = {};
+      for (const x of r.results) map[(x.kind === "expense" ? expenses : bookings)[x.index].k] = x.ok ? "ok" : x.error || "error";
+      setResults(map);
+      setSkip((s) => new Set([...s, ...Object.entries(map).filter(([, v]) => v === "ok").map(([k]) => k)]));
+      if (r.saved) { toast.success(tl(`${r.saved} مورد ثبت شد`, `${r.saved} saved`)); onSaved(); }
+      if (!r.failed) { setP(null); setText(""); setPhoto(null); }
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+
+  const unitSelect = (value: string | null, onChange: (v: string | null) => void, allowGeneral: boolean) => (
+    <select value={value || ""} onChange={(e) => onChange(e.target.value || null)}>
+      <option value="">{allowGeneral ? tl("— هزینه عمومی دفتر —", "— general office —") : tl("— واحد را انتخاب کنید —", "— choose unit —")}</option>
+      {p?.properties.map((u) => <option key={u.id} value={u.id}>{u.title}</option>)}
+    </select>
+  );
+  const status = (k: string) => results[k] && <small style={{ color: results[k] === "ok" ? "var(--success, #16a34a)" : "var(--danger, #dc2626)" }}>{results[k] === "ok" ? tl("✓ ثبت شد", "✓ saved") : results[k]}</small>;
+  const rowStyle = { border: "1px solid var(--border, #e5e7eb)", borderRadius: 10, padding: 10, display: "grid", gap: 6 } as const;
+  const grid = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 6 } as const;
+  const pending = p ? p.expenses.filter((_, i) => !skip.has(`e${i}`)).length + p.bookings.filter((_, i) => !skip.has(`b${i}`)).length : 0;
+
+  return (
+    <Modal title={tl("دستیار میزبان", "Host assistant")} onClose={onClose}>
+      <p className="fine-print">{tl(
+        "هر چه اتفاق افتاده را بنویسید یا عکس رسید را بگذارید؛ هوش مصنوعی هزینه‌ها و رزروها را برای هر واحد آماده می‌کند و شما قبل از ثبت بررسی می‌کنید. مثال: «Caesar 12 قبض برق ۴۵ پوند، نظافت ۲۵. مهمان جدید علی رضایی ۰۵۳۳۱۲۳۴۵۶۷ دو نفر از ۱۲ تا ۱۵ دسامبر Royal Sun، ۲۷۰ پوند»",
+        "Write what happened or attach a receipt; AI prepares the expenses and bookings per unit and you review them before saving. Example: \"Caesar 12 electricity 45 GBP, cleaning 25. New guest Ali +90 533 123 4567, 2 people, 12–15 Dec at Royal Sun, 270 GBP\"")}</p>
+      <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder={tl("مثلاً: برای Tiberius 92 اینترنت ماه دسامبر ۲۰ پوند پرداخت شد…", "e.g. Paid 20 GBP December internet for Tiberius 92…")} style={{ width: "100%" }} />
+      <div className="domain-actions">
+        <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
+        <Button onClick={() => fileRef.current?.click()}><Icon name="Camera" size={15} />{photo ? photo.name.slice(0, 24) : tl("عکس رسید / فاکتور", "Receipt photo")}</Button>
+        {photo && <Button onClick={() => { setPhoto(null); if (fileRef.current) fileRef.current.value = ""; }}>✕</Button>}
+        <Button variant="primary" disabled={busy || (!text.trim() && !photo)} onClick={analyze}><Icon name="Sparkles" size={15} />{busy && !p ? tl("در حال تحلیل…", "Analyzing…") : tl("تحلیل با هوش مصنوعی", "Analyze with AI")} <CreditCost feature="crm.host-assistant" /></Button>
+      </div>
+      <FormError text={error} />
+      {p && (
+        <div style={{ display: "grid", gap: 12, marginTop: 8 }}>
+          {p.questions.length > 0 && <div className="fine-print" style={{ background: "var(--warning-soft, #fef3c7)", padding: 8, borderRadius: 8 }}>{tl("سؤال‌های هوش مصنوعی:", "AI needs:")} {p.questions.join(" · ")}</div>}
+          {!p.expenses.length && !p.bookings.length && <EmptyText text={tl("چیزی برای ثبت پیدا نشد؛ مبلغ و نام واحد را واضح‌تر بنویسید.", "Nothing to record found; state the amount and the unit more clearly.")} />}
+          {p.expenses.length > 0 && <strong>{tl("هزینه‌ها", "Expenses")}</strong>}
+          {p.expenses.map((e, i) => (
+            <div key={`e${i}`} style={{ ...rowStyle, opacity: skip.has(`e${i}`) ? 0.45 : 1 }}>
+              <div style={grid}>
+                {unitSelect(e.propertyId, (v) => setE(i, { propertyId: v }), true)}
+                <select value={e.accountCode} onChange={(ev) => setE(i, { accountCode: ev.target.value })}>{HA_CODES.map(([c, fa, en]) => <option key={c} value={c}>{tl(fa, en)}</option>)}</select>
+                <input type="number" min={0} step="0.01" value={e.amount} onChange={(ev) => setE(i, { amount: Number(ev.target.value) })} />
+                <select value={e.currency} onChange={(ev) => setE(i, { currency: ev.target.value })}>{HA_CUR.map((c) => <option key={c}>{c}</option>)}</select>
+                <input type="date" value={e.date} onChange={(ev) => setE(i, { date: ev.target.value })} />
+              </div>
+              <input value={e.description} onChange={(ev) => setE(i, { description: ev.target.value })} />
+              <div className="domain-actions">{!e.propertyId && e.propertyHint && <small>{tl(`واحد «${e.propertyHint}» پیدا نشد`, `Unit "${e.propertyHint}" not matched`)}</small>}{status(`e${i}`)}{results[`e${i}`] !== "ok" && <button type="button" className="text-link" onClick={() => toggle(`e${i}`)}>{skip.has(`e${i}`) ? tl("برگردان", "Include") : tl("ثبت نشود", "Skip")}</button>}</div>
+            </div>
+          ))}
+          {p.bookings.length > 0 && <strong>{tl("مهمان‌ها و رزروها", "Guests & bookings")}</strong>}
+          {p.bookings.map((b, i) => (
+            <div key={`b${i}`} style={{ ...rowStyle, opacity: skip.has(`b${i}`) ? 0.45 : 1 }}>
+              <div style={grid}>
+                {unitSelect(b.propertyId, (v) => setB(i, { propertyId: v }), false)}
+                <input value={b.guestName} placeholder={tl("نام مهمان", "Guest name")} onChange={(ev) => setB(i, { guestName: ev.target.value })} />
+                <input value={b.guestPhone || ""} placeholder={tl("تلفن", "Phone")} dir="ltr" onChange={(ev) => setB(i, { guestPhone: ev.target.value || null })} />
+                <input type="number" min={0} value={b.guestCount ?? ""} placeholder={tl("نفرات", "Guests")} onChange={(ev) => setB(i, { guestCount: ev.target.value === "" ? null : Number(ev.target.value) })} />
+                <label><small>{tl("ورود", "Check-in")}</small><input type="date" value={b.checkIn} onChange={(ev) => setB(i, { checkIn: ev.target.value })} /></label>
+                <label><small>{tl("خروج", "Check-out")}</small><input type="date" value={b.checkOut} onChange={(ev) => setB(i, { checkOut: ev.target.value })} /></label>
+                <input type="number" min={0} value={b.grossAmount ?? ""} placeholder={tl("مبلغ کل", "Total paid")} onChange={(ev) => setB(i, { grossAmount: ev.target.value === "" ? null : Number(ev.target.value) })} />
+                <select value={b.currency} onChange={(ev) => setB(i, { currency: ev.target.value })}>{HA_CUR.map((c) => <option key={c}>{c}</option>)}</select>
+              </div>
+              <div className="domain-actions">{status(`b${i}`)}{results[`b${i}`] !== "ok" && <button type="button" className="text-link" onClick={() => toggle(`b${i}`)}>{skip.has(`b${i}`) ? tl("برگردان", "Include") : tl("ثبت نشود", "Skip")}</button>}</div>
+            </div>
+          ))}
+          {pending > 0 && <Button variant="primary" disabled={busy} onClick={save}><Icon name="Check" size={15} />{busy ? tl("در حال ثبت…", "Saving…") : tl(`ثبت ${pending} مورد در حسابداری و تقویم`, `Save ${pending} item(s) to accounting & calendar`)}</Button>}
+          {p.receiptUrl && <p className="fine-print">{tl("عکس رسید به هزینه‌ها پیوست می‌شود.", "The receipt photo is attached to the expenses.")}</p>}
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 function StrPortfolio({ onClose, onOpenUnit }: { onClose: () => void; onOpenUnit: (id: string) => void }) {
   const { get } = useCrm();
   const { tl } = useApp();
