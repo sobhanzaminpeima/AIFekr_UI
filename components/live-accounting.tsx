@@ -1021,6 +1021,7 @@ function Expenses() {
     base + "expenses",
   );
   const vendors = useRemote<{ vendors: Row[] }>(base + "vendors");
+  const properties = useRemote<{ properties: Row[] }>("/api/crm/properties");
   return (
     <section className="panel">
       <Create
@@ -1047,6 +1048,23 @@ function Expenses() {
               ...(vendors.data?.vendors ?? []).map((v) => ({
                 value: v.id!,
                 label: String(v.name),
+              })),
+            ],
+          },
+          {
+            ...field(
+              "propertyId",
+              "ملک (برای شارژ، قبض، نظافت و… یک واحد)",
+              "Property (for a unit's service charge, bills, cleaning…)",
+              "select",
+              undefined,
+              true,
+            ),
+            choices: [
+              { value: "", label: fa ? "— هزینهٔ عمومی دفتر —" : "— General office expense —" },
+              ...(properties.data?.properties ?? []).map((p) => ({
+                value: p.id!,
+                label: String(p.title),
               })),
             ],
           },
@@ -1088,6 +1106,7 @@ function Expenses() {
             currency,
             field("status", "وضعیت", "Status"),
             field("vendor.name", "تأمین‌کننده", "Vendor"),
+            field("property.title", "ملک", "Property"),
           ]}
           actions={(r) => (
             <>
