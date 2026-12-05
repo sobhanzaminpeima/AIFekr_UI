@@ -126,6 +126,7 @@ export function PropertiesView() {
   const [showCompare, setShowCompare] = useState(false);
   const [selected, setSelected] = useState<PropertyRow | null>(null);
   const [calendarId, setCalendarId] = useState<string | null>(null);
+  const [portfolio, setPortfolio] = useState(false);
   const [docsId, setDocsId] = useState<string | null>(null);
   const [view, setView] = useState<"grid" | "table">("grid");
   const [page, setPage] = useState(1);
@@ -201,6 +202,7 @@ export function PropertiesView() {
           <div className="pm-hero-actions">
             <Button variant="primary" onClick={() => setCreating(true)}><Icon name="Plus" size={16} />{s("New property")}</Button>
             <Button disabled={importing} onClick={() => importRef.current?.click()}><Icon name="Upload" size={15} />{s("Import from file")}</Button>
+            {access["crm.shortTermCalendar"] && properties?.some((p) => p.listingType === "short_term_rent") && <Button onClick={() => setPortfolio(true)}><Icon name="CalendarDays" size={15} />{tl("تقویم و حساب همه واحدها", "All units: calendar & P&L")}</Button>}
             <a className="btn" href="/api/crm/properties/import/template" download><Icon name="FileDown" size={15} />{s("Download sample template")}</a>
             <input ref={importRef} type="file" accept=".csv,text/csv" hidden onChange={importFile} />
           </div>
@@ -379,6 +381,7 @@ export function PropertiesView() {
       )}
       {showCompare && <CompareModal chosen={compare.map((id) => properties.find((p) => p.id === id)).filter((p): p is PropertyRow => !!p)} onClose={() => setShowCompare(false)} />}
       {calendarId && <OccupancyCalendar propertyId={calendarId} onClose={() => setCalendarId(null)} />}
+      {portfolio && <StrPortfolio onClose={() => setPortfolio(false)} onOpenUnit={(id) => { setPortfolio(false); setCalendarId(id); }} />}
       {docsId && <PropertyDocs propertyId={docsId} onClose={() => setDocsId(null)} />}
       {selected && <PropertyDetail key={selected.id} property={selected} onClose={() => setSelected(null)} onChanged={async () => { const list = await load(); setSelected((cur) => (cur ? list.find((p) => p.id === cur.id) ?? null : null)); }} />}
     </>
@@ -410,13 +413,96 @@ function CompareModal({ chosen, onClose }: { chosen: PropertyRow[]; onClose: () 
   );
 }
 
+type StrUnit = {
+  id: string; title: string; owner: { name: string } | null; icalConnected: boolean;
+  bookedNights: number; occupancyPercent: number; gross: number; platformFees: number; expenseTotal: number;
+  netProfit: number; feePercent: number; managementFee: number; ownerShare: number; bookingsWithoutAmount: number;
+  bookings: { id: string; checkIn: string; checkOut: string; status: string }[];
+};
+
+/** Multi-unit host view: one month grid across every short-term unit + per-unit P&L (same rules as owner statements). */
+function StrPortfolio({ onClose, onOpenUnit }: { onClose: () => void; onOpenUnit: (id: string) => void }) {
+  const { get } = useCrm();
+  const { tl } = useApp();
+  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [data, setData] = useState<{ daysInMonth: number; units: StrUnit[]; totals: Record<string, number> } | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let live = true;
+    get<{ daysInMonth: number; units: StrUnit[]; totals: Record<string, number> }>(`/api/crm/str-portfolio?month=${month}`)
+      .then((d) => { if (live) { setData(d); setError(""); } })
+      .catch((e) => { if (live) setError((e as Error).message); });
+    return () => { live = false; };
+  }, [month, get]);
+  const fmt = (n: number) => Math.round(n).toLocaleString();
+  const shift = (delta: number) => { const [y, m] = month.split("-").map(Number); setData(null); setMonth(new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7)); };
+  const state = (u: StrUnit, day: number) => {
+    const t = Date.UTC(+month.slice(0, 4), +month.slice(5, 7) - 1, day);
+    const b = u.bookings.find((x) => new Date(x.checkIn).getTime() <= t && new Date(x.checkOut).getTime() > t);
+    return b ? (b.status === "blocked" ? "#9ca3af" : "var(--primary, #ea580c)") : "transparent";
+  };
+  const td = { padding: "3px 5px", borderBottom: "1px solid var(--border, #e5e7eb)", whiteSpace: "nowrap" as const };
+  return (
+    <Modal title={tl("همه واحدهای اجاره کوتاه‌مدت", "All short-term units")} onClose={onClose}>
+      <div className="domain-actions">
+        <Button onClick={() => shift(-1)}>‹</Button><bdi dir="ltr">{month}</bdi><Button onClick={() => shift(1)}>›</Button>
+      </div>
+      <FormError text={error} />
+      {!data ? (!error && <Loading />) : (
+        <>
+          <div className="domain-fields">
+            {([[tl("اشغال", "Occupancy"), `${data.totals.occupancyPercent}%`], [tl("درآمد خالص رزروها", "Booking income (net of fees)"), fmt(data.totals.income)], [tl("هزینه‌ها", "Expenses"), fmt(data.totals.expenses)], [tl("سهم شما (کارمزد مدیریت)", "Your management fee"), fmt(data.totals.managementFee)], [tl("سهم مالکان", "Owners' share"), fmt(data.totals.ownerShare)]] as const).map(([k, v]) => (
+              <article key={k} className="domain-card"><small>{k}</small><strong><bdi>{v}</bdi></strong></article>
+            ))}
+          </div>
+          <div style={{ overflowX: "auto" }}>
+            <table dir="ltr" style={{ borderCollapse: "collapse", fontSize: 11 }}>
+              <thead><tr><th style={td} />{Array.from({ length: data.daysInMonth }, (_, i) => <th key={i} style={td}>{i + 1}</th>)}</tr></thead>
+              <tbody>{data.units.map((u) => (
+                <tr key={u.id}>
+                  <td style={td}><button type="button" className="text-link" onClick={() => onOpenUnit(u.id)}>{u.title}</button></td>
+                  {Array.from({ length: data.daysInMonth }, (_, i) => <td key={i} onClick={() => onOpenUnit(u.id)} style={{ ...td, minWidth: 16, cursor: "pointer", background: state(u, i + 1) }} />)}
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="fine-print">{tl("رنگی = رزرو، خاکستری = بسته، خالی = آزاد. روی هر ردیف بزنید تا رزرو ثبت کنید.", "Colored = booked, grey = blocked, empty = free. Click a row to add a booking.")}</p>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 12 }}>
+              <thead><tr>{[tl("واحد", "Unit"), tl("مالک", "Owner"), tl("شب", "Nights"), tl("درآمد", "Gross"), tl("کارمزد پلتفرم", "Platform fee"), tl("هزینه‌ها", "Expenses"), tl("سود خالص", "Net profit"), tl("کارمزد شما", "Your fee"), tl("سهم مالک", "Owner share")].map((h) => <th key={h} style={{ ...td, textAlign: "start" }}>{h}</th>)}</tr></thead>
+              <tbody>{data.units.map((u) => (
+                <tr key={u.id}>
+                  <td style={td}>{u.title}{!u.icalConnected ? " ⚠︎" : ""}</td>
+                  <td style={td}>{u.owner?.name || "—"}</td>
+                  <td style={td}>{u.bookedNights} ({u.occupancyPercent}%)</td>
+                  <td style={td}><bdi>{fmt(u.gross)}{u.bookingsWithoutAmount ? " *" : ""}</bdi></td>
+                  <td style={td}><bdi>{fmt(u.platformFees)}</bdi></td>
+                  <td style={td}><bdi>{fmt(u.expenseTotal)}</bdi></td>
+                  <td style={td}><bdi>{fmt(u.netProfit)}</bdi></td>
+                  <td style={td}><bdi>{fmt(u.managementFee)} ({u.feePercent}%)</bdi></td>
+                  <td style={td}><bdi>{fmt(u.ownerShare)}</bdi></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+          <p className="fine-print">{tl("* مبلغ بعضی رزروها وارد نشده و از قیمت شبانه برآورد شده. ⚠︎ = تقویم Airbnb وصل نیست. هزینه‌ها (شارژ، برق، اینترنت، نظافت…) را در حسابداری ← هزینه‌ها با انتخاب ملک ثبت کنید.", "* Some bookings have no amount and were estimated from the nightly price. ⚠︎ = Airbnb calendar not connected. Record expenses (service charge, power, internet, cleaning…) under Accounting → Expenses with the property selected.")}</p>
+        </>
+      )}
+    </Modal>
+  );
+}
+
 function OccupancyCalendar({ propertyId, onClose }: { propertyId: string; onClose: () => void }) {
   const { s, api, get, contacts } = useCrm();
   const { tl } = useApp();
   type Money = { grossAmount: number | null; platformFee: number | null; cleaningFee: number | null; taxAmount: number | null; securityDeposit: number | null; payoutAmount: number | null; currency: string | null; externalRef: string | null; source: string };
-  type Booking = { id: string; checkIn: string; checkOut: string; guestName: string | null; status: string; contact: { id: string; name: string } | null } & Partial<Money>;
+  type Booking = { id: string; checkIn: string; checkOut: string; guestName: string | null; guestPhone?: string | null; status: string; contact: { id: string; name: string } | null } & Partial<Money>;
   const [data, setData] = useState<{ bookings: Booking[]; bookingLink: string | null } | null>(null);
-  const blank = { checkIn: "", checkOut: "", guestName: "", contactId: "", grossAmount: "", cleaningFee: "", platformFee: "", taxAmount: "", securityDeposit: "", payoutAmount: "", externalRef: "" };
+  const [ical, setIcal] = useState("");
+  const [icalSaved, setIcalSaved] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMsg, setSyncMsg] = useState("");
+  const blank = { checkIn: "", checkOut: "", guestName: "", guestPhone: "", contactId: "", grossAmount: "", cleaningFee: "", platformFee: "", taxAmount: "", securityDeposit: "", payoutAmount: "", externalRef: "" };
   const [f, setF] = useState(blank);
   const [money, setMoney] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -426,8 +512,9 @@ function OccupancyCalendar({ propertyId, onClose }: { propertyId: string; onClos
   const [preview, setPreview] = useState<{ platform: string; created: number; updated: number; cancelled: number; skipped: { row: number; reason: string }[]; dryRun: boolean } | null>(null);
   const [importing, setImporting] = useState(false);
   const load = useCallback(async () => {
-    const d = await get<{ bookings: Booking[]; bookingLink: string | null }>(`/api/crm/properties/${propertyId}/bookings`).catch(() => ({ bookings: [], bookingLink: null }));
+    const d = await get<{ bookings: Booking[]; bookingLink: string | null; icalUrl?: string | null }>(`/api/crm/properties/${propertyId}/bookings`).catch(() => ({ bookings: [], bookingLink: null, icalUrl: null }));
     setData({ bookings: d.bookings || [], bookingLink: d.bookingLink || null });
+    setIcal(d.icalUrl || ""); setIcalSaved(!!d.icalUrl);
   }, [propertyId, get]);
   useEffect(() => { void load(); }, [load]);
   const amounts = () => Object.fromEntries((["grossAmount", "cleaningFee", "platformFee", "taxAmount", "securityDeposit", "payoutAmount", "externalRef"] as const).filter((k) => f[k].trim()).map((k) => [k, f[k].trim()]));
@@ -435,10 +522,22 @@ function OccupancyCalendar({ propertyId, onClose }: { propertyId: string; onClos
     if (!f.checkIn || !f.checkOut) { setError(s("Check-in and check-out are required")); return; }
     setSaving(true); setError("");
     try {
-      await api(`/api/crm/properties/${propertyId}/bookings`, { checkIn: f.checkIn, checkOut: f.checkOut, guestName: f.guestName.trim() || undefined, contactId: f.contactId || undefined, ...amounts() });
+      await api(`/api/crm/properties/${propertyId}/bookings`, { checkIn: f.checkIn, checkOut: f.checkOut, guestName: f.guestName.trim() || undefined, guestPhone: f.guestPhone.trim() || undefined, contactId: f.contactId || undefined, ...amounts() });
       setF(blank);
       await load();
     } catch (e) { setError((e as Error).message || s("Failed to save booking")); } finally { setSaving(false); }
+  }
+  async function syncIcal() {
+    if (syncing) return;
+    setSyncing(true); setSyncMsg(""); setError("");
+    try {
+      await api(`/api/crm/properties/${propertyId}`, { icalUrl: ical.trim() }, "PATCH");
+      if (!ical.trim()) { setIcalSaved(false); return; }
+      setIcalSaved(true);
+      const r = await api<{ created: number; updated: number; cancelled: number; skippedConflicts: number }>(`/api/crm/properties/${propertyId}/ical-sync`, {});
+      setSyncMsg(tl(`${r.created} رزرو جدید · ${r.updated} به‌روزرسانی · ${r.cancelled} لغو${r.skippedConflicts ? ` · ${r.skippedConflicts} تداخل با رزرو دستی` : ""}`, `${r.created} new · ${r.updated} updated · ${r.cancelled} cancelled${r.skippedConflicts ? ` · ${r.skippedConflicts} overlap manual bookings` : ""}`));
+      await load();
+    } catch (e) { setError((e as Error).message); } finally { setSyncing(false); }
   }
   async function runImport(dryRun: boolean) {
     if (!csv || importing) return;
@@ -451,7 +550,7 @@ function OccupancyCalendar({ propertyId, onClose }: { propertyId: string; onClos
   }
   const REASONS: Record<string, [string, string]> = { overlap: ["تداخل با رزرو دیگر", "overlaps another booking"], cancelled: ["لغوشده", "cancelled"], dates: ["تاریخ نامعلوم", "unreadable dates"], other_listing: ["آگهی دیگر", "other listing"] };
   const why = (r: string) => (REASONS[r] ? tl(...REASONS[r]) : r.startsWith("type:") ? tl("ردیف واریز یا تعدیل", "payout/adjustment row") : r);
-  const confirmed = data?.bookings.filter((b) => b.status === "confirmed") ?? [];
+  const confirmed = data?.bookings.filter((b) => b.status === "confirmed" || b.status === "blocked") ?? [];
   const num = (v: number | null | undefined) => (v == null ? null : v.toLocaleString());
   const field = (k: keyof typeof blank, fa: string, en: string) => (
     <label key={k}>{tl(fa, en)}<input inputMode="decimal" dir="ltr" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
@@ -459,6 +558,15 @@ function OccupancyCalendar({ propertyId, onClose }: { propertyId: string; onClos
   return (
     <Modal title={s("Occupancy calendar")} onClose={onClose}>
       {data?.bookingLink && <p className="fine-print">{s("Booking platform link (manual check — no instant auto-sync available): ")}<a href={data.bookingLink} target="_blank" rel="noopener noreferrer">{data.bookingLink}</a></p>}
+      <section className="crm-import-box">
+        <strong><Icon name="CalendarDays" size={16} /> {tl("همگام‌سازی تقویم Airbnb", "Sync the Airbnb calendar")}</strong>
+        <p className="fine-print">{tl("در Airbnb: آگهی ← Availability ← Connect calendars ← Export calendar. لینک ‎.ics‎ را اینجا بگذارید. تاریخ‌های رزرو و بسته هر چند ساعت خودکار وارد می‌شوند؛ مبلغ را بعداً با فایل CSV یا دستی اضافه کنید.", "In Airbnb: listing → Availability → Connect calendars → Export calendar. Paste the .ics link here. Booked and blocked dates are pulled in automatically; add amounts later from the CSV or by hand.")}</p>
+        <div className="domain-actions">
+          <input dir="ltr" aria-label="iCal URL" placeholder="https://www.airbnb.com/calendar/ical/….ics?s=…" value={ical} onChange={(e) => { setIcal(e.target.value); setIcalSaved(false); }} />
+          <Button variant="primary" disabled={syncing} onClick={() => void syncIcal()}>{icalSaved ? tl("همگام‌سازی", "Sync now") : tl("ذخیره و همگام‌سازی", "Save & sync")}</Button>
+        </div>
+        {syncMsg && <p className="fine-print" role="status">{syncMsg}</p>}
+      </section>
       <section className="crm-import-box">
         <strong><Icon name="Upload" size={16} /> {tl("ورود رزروها از Airbnb یا Booking.com", "Import bookings from Airbnb or Booking.com")}</strong>
         <p className="fine-print">{tl("فایل CSV «تاریخچهٔ تراکنش‌ها» در Airbnb یا «رزروها» در Booking.com را انتخاب کنید. مبلغ ناخالص، کارمزد پلتفرم، نظافت و مالیات هر رزرو خوانده می‌شود. اول پیش‌نمایش می‌بینید و تا تأیید نکنید چیزی ذخیره نمی‌شود؛ رزرو تکراری به‌روزرسانی می‌شود، نه دوباره ساخته.", "Choose Airbnb's Transaction history CSV or Booking.com's Reservations export. Gross amount, platform fee, cleaning and taxes are read per booking. You see a preview first and nothing is saved until you confirm; a re-imported booking is updated, not duplicated.")}</p>
@@ -479,6 +587,7 @@ function OccupancyCalendar({ propertyId, onClose }: { propertyId: string; onClos
           <label>{s("Check-in")}<input type="date" value={f.checkIn} onChange={(e) => setF({ ...f, checkIn: e.target.value })} /></label>
           <label>{s("Check-out")}<input type="date" value={f.checkOut} onChange={(e) => setF({ ...f, checkOut: e.target.value })} /></label>
           <label>{s("Guest name (optional)")}<input value={f.guestName} onChange={(e) => setF({ ...f, guestName: e.target.value })} /></label>
+          <label>{tl("تلفن مهمان", "Guest phone")}<input type="tel" dir="ltr" value={f.guestPhone} onChange={(e) => setF({ ...f, guestPhone: e.target.value })} /></label>
           <label>{s("No linked contact")}
             <select value={f.contactId} onChange={(e) => setF({ ...f, contactId: e.target.value })}>
               <option value="">{s("No linked contact")}</option>
@@ -504,7 +613,8 @@ function OccupancyCalendar({ propertyId, onClose }: { propertyId: string; onClos
       {!data ? <Loading /> : !confirmed.length ? <p className="fine-print">{s("No bookings yet")}</p> : confirmed.map((b) => (
         <article className="domain-card row-between" key={b.id}>
           <span>
-            <bdi dir="ltr">{b.checkIn.slice(0, 10)} → {b.checkOut.slice(0, 10)}</bdi>{b.guestName ? ` · ${b.guestName}` : b.contact ? ` · ${b.contact.name}` : ""}
+            <bdi dir="ltr">{b.checkIn.slice(0, 10)} → {b.checkOut.slice(0, 10)}</bdi>{b.guestName ? ` · ${b.guestName}` : b.contact ? ` · ${b.contact.name}` : ""}{b.guestPhone ? <> · <bdi dir="ltr">{b.guestPhone}</bdi></> : null}
+            {b.status === "blocked" && <small className="badge">{tl("بسته", "Blocked")}</small>}
             {(b.grossAmount != null || b.payoutAmount != null) && (
               <small className="crm-booking-money">
                 {b.grossAmount != null && <span>{tl("اقامت", "Stay")} <bdi>{num(b.grossAmount)}</bdi></span>}
