@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
 import { Button, Empty, Icon, Modal, download } from "./ui";
+import { PasswordForm } from "./live-admin-users";
 
 /**
  * The design's user profile on aifekr.com: same hero, tabs and summary card,
@@ -166,7 +167,13 @@ export function LiveAdminUserDetail({ id }: { id: string }) {
               )) : <Empty />}
             </div>
           </>}
-          {tab === "profile" && <ProfileForm user={user} tx={tx} put={put} />}
+          {tab === "profile" && <>
+            <ProfileForm user={user} tx={tx} put={put} />
+            <section className="panel">
+              <h2>{tx(["تغییر رمز عبور", "Change password", "Passwort ändern", "Şifreyi değiştir"])}</h2>
+              <PasswordForm id={user.id} tx={tx} />
+            </section>
+          </>}
           {tab === "access" && <AccessForm user={user} tx={tx} put={put} planNames={planNames} modules={modules} locale={i} reloadModules={loadModules} reload={load} />}
           {tab === "payments" && (
             <div className="panel">

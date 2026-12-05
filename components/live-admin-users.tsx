@@ -171,7 +171,7 @@ function AccountModal({ account, tx, n, planName, label, onClose, update }: { ac
   );
 }
 
-function PasswordForm({ id, tx }: { id: string; tx: (c: Tx) => string }) {
+export function PasswordForm({ id, tx }: { id: string; tx: (c: Tx) => string }) {
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [show, setShow] = useState(false);
