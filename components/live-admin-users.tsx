@@ -190,15 +190,33 @@ export function PasswordForm({ id, tx }: { id: string; tx: (c: Tx) => string }) 
     } catch (err) { toast.error((err instanceof Error && err.message) || tx(["تغییر رمز انجام نشد", "Could not change the password", "Passwort konnte nicht geändert werden", "Şifre değiştirilemedi"])); }
     finally { setBusy(false); }
   }
+  const tooShort = pw.length > 0 && pw.length < 8;
+  const mismatch = pw2.length > 0 && pw !== pw2;
   return (
-    <form className="admin-credit-form" onSubmit={submit}>
-      <div className="domain-fields">
-        <label>{tx(["رمز عبور جدید (حداقل ۸ کاراکتر)", "New password (at least 8 characters)", "Neues Passwort (mind. 8 Zeichen)", "Yeni şifre (en az 8 karakter)"])}<input type={show ? "text" : "password"} autoComplete="new-password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
-        <label>{tx(["تکرار رمز عبور", "Repeat password", "Passwort wiederholen", "Şifreyi tekrarla"])}<input type={show ? "text" : "password"} autoComplete="new-password" dir="ltr" value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>
+    <form className="admin-pw-form" onSubmit={submit}>
+      <div className="admin-pw-head">
+        <span className="admin-pw-icon"><Icon name="KeyRound" size={18} /></span>
+        <div>
+          <strong>{tx(["تغییر رمز عبور", "Change password", "Passwort ändern", "Şifreyi değiştir"])}</strong>
+          <small>{tx(["رمز جدید فوراً جایگزین رمز قبلی می‌شود. آن را از راه امن به کاربر بدهید.", "The new password replaces the old one immediately. Share it with the user securely.", "Das neue Passwort ersetzt sofort das alte. Teilen Sie es sicher mit.", "Yeni şifre eskisinin yerini hemen alır. Kullanıcıya güvenli şekilde iletin."])}</small>
+        </div>
       </div>
-      <label className="check-row"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> {tx(["نمایش رمز", "Show password", "Passwort anzeigen", "Şifreyi göster"])}</label>
-      {pw2 && pw !== pw2 && <p className="fine-print">{tx(["دو رمز یکسان نیستند", "The passwords do not match", "Passwörter stimmen nicht überein", "Şifreler eşleşmiyor"])}</p>}
-      <Button type="submit" disabled={busy || !valid}>{tx(["تغییر رمز عبور", "Change password", "Passwort ändern", "Şifreyi değiştir"])}</Button>
+      <div className="admin-pw-grid">
+        <label>
+          <span>{tx(["رمز عبور جدید", "New password", "Neues Passwort", "Yeni şifre"])}</span>
+          <input type={show ? "text" : "password"} autoComplete="new-password" dir="ltr" value={pw} aria-invalid={tooShort} onChange={(e) => setPw(e.target.value)} />
+          <em className={tooShort ? "bad" : ""}>{tx(["حداقل ۸ کاراکتر", "At least 8 characters", "Mindestens 8 Zeichen", "En az 8 karakter"])}{pw ? ` · ${pw.length}` : ""}</em>
+        </label>
+        <label>
+          <span>{tx(["تکرار رمز عبور", "Repeat password", "Passwort wiederholen", "Şifreyi tekrarla"])}</span>
+          <input type={show ? "text" : "password"} autoComplete="new-password" dir="ltr" value={pw2} aria-invalid={mismatch} onChange={(e) => setPw2(e.target.value)} />
+          <em className={mismatch ? "bad" : pw2 && !mismatch ? "ok" : ""}>{mismatch ? tx(["دو رمز یکسان نیستند", "The passwords do not match", "Passwörter stimmen nicht überein", "Şifreler eşleşmiyor"]) : pw2 ? tx(["یکسان است ✓", "Match ✓", "Stimmt überein ✓", "Eşleşiyor ✓"]) : " "}</em>
+        </label>
+      </div>
+      <div className="admin-pw-foot">
+        <label className="check-row"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} /> {tx(["نمایش رمز", "Show password", "Passwort anzeigen", "Şifreyi göster"])}</label>
+        <Button type="submit" variant="primary" disabled={busy || !valid}>{busy ? "…" : tx(["تغییر رمز عبور", "Change password", "Passwort ändern", "Şifreyi değiştir"])}</Button>
+      </div>
     </form>
   );
 }

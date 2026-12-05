@@ -169,10 +169,7 @@ export function LiveAdminUserDetail({ id }: { id: string }) {
           </>}
           {tab === "profile" && <>
             <ProfileForm user={user} tx={tx} put={put} />
-            <section className="panel">
-              <h2>{tx(["تغییر رمز عبور", "Change password", "Passwort ändern", "Şifreyi değiştir"])}</h2>
-              <PasswordForm id={user.id} tx={tx} />
-            </section>
+            <PasswordForm id={user.id} tx={tx} />
           </>}
           {tab === "access" && <AccessForm user={user} tx={tx} put={put} planNames={planNames} modules={modules} locale={i} reloadModules={loadModules} reload={load} />}
           {tab === "payments" && (

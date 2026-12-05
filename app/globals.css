@@ -7182,3 +7182,20 @@ button.panel.stat.selected{border-color:#f97316}
 [data-module=student] .panel{border-radius:20px;border-color:color-mix(in srgb,var(--border) 70%,#f97316 30%);background:linear-gradient(160deg,color-mix(in srgb,var(--surface-1) 90%,#f97316 10%),var(--surface-1) 55%);box-shadow:0 10px 30px -18px #f9731673}
 @media(max-width:767px){[data-module=student] .module-hero{min-height:140px;padding:22px}[data-module=student] .module-hero-art{max-width:100%;opacity:.45}[data-module=student] .module-tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}[data-module=student] .module-tabs a{min-height:66px;font-size:11px;padding:8px 2px;overflow-wrap:anywhere}}
 @media(prefers-reduced-motion:reduce){[data-module=student] .module-tabs a{transition:none}[data-module=student] .module-tabs a:hover{transform:none}}
+
+/* Admin: change-password form (user list modal + user profile) */
+.admin-pw-form{display:grid;gap:16px;margin:16px 0;padding:18px;border-radius:16px;border:1px solid var(--border-strong);background:var(--surface-2)}
+.admin-pw-head{display:flex;align-items:flex-start;gap:12px}
+.admin-pw-head strong{display:block;font-size:15px}
+.admin-pw-head small{display:block;margin-top:4px;color:var(--text-muted);font-size:12px;line-height:1.7}
+.admin-pw-icon{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:color-mix(in srgb,var(--primary,#f97316) 15%,transparent);color:var(--primary,#f97316)}
+.admin-pw-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.admin-pw-grid label{display:grid;gap:6px;min-width:0}
+.admin-pw-grid label>span{font-size:13px;color:var(--text-secondary,var(--text-muted));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.admin-pw-grid input{width:100%;min-width:0}
+.admin-pw-grid input[aria-invalid="true"]{border-color:#ef4444}
+.admin-pw-grid em{font-style:normal;font-size:11px;color:var(--text-muted);min-height:16px}
+.admin-pw-grid em.bad{color:#ef4444}
+.admin-pw-grid em.ok{color:#22c55e}
+.admin-pw-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border)}
+@media (max-width:560px){.admin-pw-grid{grid-template-columns:1fr}.admin-pw-foot .btn{width:100%}}
