@@ -7199,3 +7199,16 @@ button.panel.stat.selected{border-color:#f97316}
 .admin-pw-grid em.ok{color:#22c55e}
 .admin-pw-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:12px;border-top:1px solid var(--border)}
 @media (max-width:560px){.admin-pw-grid{grid-template-columns:1fr}.admin-pw-foot .btn{width:100%}}
+
+/* Accounting mode picker (live-accounting.tsx ModePicker) */
+.acc-mode-picker h2 { margin: 0 0 6px; font-size: 1.25rem; }
+.acc-mode-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 16px 0; }
+.acc-mode-card { display: grid; gap: 6px; justify-items: start; text-align: start; padding: 16px; border-radius: 14px; border: 1.5px solid var(--border, #e5e7eb); background: var(--surface, transparent); color: inherit; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; font: inherit; }
+.acc-mode-card:hover { border-color: var(--primary, #ea580c); transform: translateY(-1px); }
+.acc-mode-card.selected { border-color: var(--primary, #ea580c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary, #ea580c) 22%, transparent); }
+.acc-mode-card svg { color: var(--primary, #ea580c); }
+.acc-mode-card small { opacity: .75; line-height: 1.6; }
+.acc-mode-card em { font-style: normal; color: var(--primary, #ea580c); font-size: .8em; }
+.acc-full-books { margin-top: 16px; }
+.acc-full-books summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.suite-mode-link { opacity: .8; font-size: .85em; }

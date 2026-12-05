@@ -8,6 +8,9 @@ import { fill } from "@/lib/live-app";
 import { citationParts, fmtDate, fmtMonth, fmtNum } from "@/lib/accounting";
 import { useShell } from "./live-shell-context";
 import { Icon } from "./ui";
+import type { AccountingMode } from "@/lib/accounting-modes";
+
+export type ModeState = { mode: AccountingMode | null; baseCurrency: string; suggested: AccountingMode; canChange: boolean };
 
 function useAccountingState() {
   const shell = useShell();
@@ -33,9 +36,15 @@ function useAccountingState() {
     try { await work(); return true; } catch (e) { if ((e as Error).message !== "") toast.error((e as Error).message || s(fallback)); return false; }
   }, [s]);
   const fmt = useCallback((n: number, currency?: string | null) => fmtNum(lang, n, currency), [lang]);
+  const [modeState, setModeState] = useState<ModeState | null>(null);
+  const reloadMode = useCallback(() => {
+    fetch("/api/accounting/workspace-mode", { credentials: "include", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null)).then((d) => setModeState(d)).catch(() => setModeState(null));
+  }, []);
+  useEffect(() => { if (shell?.accountingAccess?.allowed) reloadMode(); }, [shell?.accountingAccess?.allowed, reloadMode]);
   const date = useCallback((d: string | Date, currency?: string | null) => fmtDate(lang, d, currency), [lang]);
   const month = useCallback((d: string | Date, currency?: string | null) => fmtMonth(lang, d, currency), [lang]);
-  return { shell, lang, s, api, get, act, fmt, date, month, ready: !!copy, canWrite: !!shell?.accountingAccess?.allowed && !shell.accountingAccess.restricted };
+  return { shell, lang, s, api, get, act, fmt, date, month, modeState, reloadMode, ready: !!copy, canWrite: !!shell?.accountingAccess?.allowed && !shell.accountingAccess.restricted };
 }
 export type AccountingCtx = ReturnType<typeof useAccountingState>;
 export const AccountingContext = createContext<AccountingCtx | null>(null);

@@ -9,6 +9,7 @@ import { FinanceState, initialFinance, journalTotals } from "@/lib/finance";
 import { GATED_TABS } from "@/lib/crm";
 import { useCrmPulse, useLiveCrm } from "./live-crm-context";
 import { useAccountingPulse, useLiveAccounting } from "./live-accounting-context";
+import { MODE_INFO, viewInMode } from "@/lib/accounting-modes";
 const crmGroups = [
   [
     "فروش و ارتباطات",
@@ -265,7 +266,10 @@ export function BusinessShell({
             fa ? "ناوبری تخصصی ماژول" : "Specialist module navigation"
           }
         >
-          {groups.map(([a, b, ids]) => ids.every((id) => live && GATED_TABS[id] && !live.access[GATED_TABS[id]]) ? null : (
+          {groups.map(([a, b, all]) => {
+            // Accounting shows only the sections of the workspace's chosen mode (Airbnb host, agency…).
+            const ids = !crm && accounting ? all.filter((id) => viewInMode(accounting.modeState?.mode, id)) : all;
+            return !ids.length || ids.every((id) => live && GATED_TABS[id] && !live.access[GATED_TABS[id]]) ? null : (
             <section key={b}>
               <span className="suite-nav-label">{fa ? a : b}</span>
               {ids.map((id) => {
@@ -295,7 +299,15 @@ export function BusinessShell({
                 );
               })}
             </section>
-          ))}
+          );})}
+          {!crm && accounting?.modeState?.mode && (
+            <section>
+              <Link href="/accounting?mode=choose" className="suite-mode-link" onClick={() => setMenu(false)}>
+                <Icon name="SlidersHorizontal" size={17} />
+                <span>{fa ? "حالت: " : "Mode: "}{(() => { const m = MODE_INFO.find((x) => x.id === accounting.modeState?.mode); return m ? (fa ? m.fa : m.en) : ""; })()}</span>
+              </Link>
+            </section>
+          )}
         </nav>
         <button
           className="suite-copilot-launch"

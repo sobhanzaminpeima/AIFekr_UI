@@ -1,6 +1,7 @@
 "use client";
 // The design's accounting workspace, backed by the existing tenant-scoped APIs.
 import { liveMonthText } from "@/lib/live-format";
+import { toast } from "sonner";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Link from "@/components/site-link";
@@ -17,6 +18,7 @@ import { AccountingDocumentForm } from "./accounting-document-form";
 import { BusinessShell } from "./business-shell";
 import { Button, Icon, Modal } from "./ui";
 import { AiShortcuts, BarChart, Donut, KpiGrid, LineChart } from "./accounting-visuals";
+import { MODE_INFO, type AccountingMode } from "@/lib/accounting-modes";
 
 type Row = Record<string, unknown> & { id?: string };
 type Field = {
@@ -363,8 +365,14 @@ function AccountingGate({
   module: ModuleSpec;
   view: ViewSpec;
 }) {
-  const { shell, lang, canWrite } = useAcc();
+  const { shell, lang, canWrite, modeState } = useAcc();
   const fa = lang === "fa";
+  const search = useSearchParams();
+  const pathname = usePathname();
+  const [picking, setPicking] = useState(false);
+  useEffect(() => { if (search.get("mode") === "choose") setPicking(true); }, [search]);
+  // First visit: an owner chooses a mode before seeing the books; members with read-only access never get stuck here.
+  const choosing = !!modeState?.canChange && canWrite && (picking || !modeState.mode);
   if (!shell?.accountingAccess?.allowed)
     return (
       <section className="panel plan-notice">
@@ -387,16 +395,21 @@ function AccountingGate({
             : "Your access to these books is read-only."}
         </p>
       )}
-      <AiShortcuts view={view.id} fa={lang === "fa"} assistantHref="/accounting?tab=assistant" />
-      <AccountingView key={view.id} view={view.id} />
+      {choosing ? <ModePicker onDone={() => { setPicking(false); if (search.get("mode") === "choose") window.history.replaceState(null, "", pathname); }} /> : (
+        <>
+          <AiShortcuts view={view.id} fa={lang === "fa"} assistantHref="/accounting?tab=assistant" />
+          <AccountingView key={view.id} view={view.id} />
+        </>
+      )}
     </BusinessShell>
   );
 }
 
 function AccountingView({ view }: { view: string }) {
-  const { lang } = useAcc();
+  const { lang, modeState } = useAcc();
+  const mode = modeState?.mode;
   const fa = lang === "fa";
-  if (view === "overview") return <><Overview /><Reports /><CashFlow /><Commissions /></>;
+  if (view === "overview") return mode === "str_host" ? <HostHome /> : <><Overview /><Reports /><CashFlow /><Commissions /></>;
   if (["accounts", "ledger-setup"].includes(view))
     return <Accounts setup={view === "ledger-setup"} />;
   if (view === "journal") return <Journal />;
@@ -427,6 +440,116 @@ function AccountingView({ view }: { view: string }) {
         ? "این بخش هنوز متصل نشده است."
         : "This section is not connected yet."}
     </p>
+  );
+}
+
+// ── Accounting modes: pick once, the books show only what this kind of business needs ──
+function ModePicker({ onDone }: { onDone: () => void }) {
+  const { lang, api, modeState, reloadMode } = useAcc();
+  const fa = lang === "fa";
+  const [mode, setMode] = useState<AccountingMode>(modeState?.mode ?? modeState?.suggested ?? "freelancer");
+  const [currency, setCurrency] = useState(modeState?.baseCurrency ?? "IRT");
+  const [saving, setSaving] = useState(false);
+  async function save() {
+    setSaving(true);
+    try { await api(base + "workspace-mode", { mode, baseCurrency: currency }, "PUT"); reloadMode(); onDone(); }
+    catch (e) { if ((e as Error).message) toast.error((e as Error).message); }
+    finally { setSaving(false); }
+  }
+  return (
+    <section className="panel acc-mode-picker">
+      <h2>{fa ? "حسابداری را برای کار خودتان تنظیم کنید" : "Set up the books for your kind of business"}</h2>
+      <p className="crm-empty">{fa ? "فقط بخش‌هایی که لازم دارید نمایش داده می‌شود. همهٔ حالت‌ها روی یک دفتر حسابداری دوبل واقعی کار می‌کنند و هر وقت بخواهید حالت را عوض می‌کنید؛ هیچ اطلاعاتی پاک نمی‌شود." : "Only the sections you need are shown. Every mode runs on the same real double-entry books, and you can switch any time without losing data."}</p>
+      <div className="acc-mode-grid" role="radiogroup">
+        {MODE_INFO.map((m) => (
+          <button key={m.id} type="button" role="radio" aria-checked={mode === m.id} className={`acc-mode-card ${mode === m.id ? "selected" : ""}`} onClick={() => setMode(m.id)}>
+            <Icon name={m.icon} size={24} />
+            <strong>{fa ? m.fa : m.en}{modeState?.suggested === m.id && !modeState?.mode && <em>{fa ? " · پیشنهاد" : " · suggested"}</em>}</strong>
+            <small>{fa ? m.faBody : m.enBody}</small>
+          </button>
+        ))}
+      </div>
+      <div className="domain-actions">
+        <label>{fa ? "ارز اصلی دفتر" : "Main currency"}{" "}
+          <select value={currency} onChange={(e) => setCurrency(e.target.value)}>{["IRT", "GBP", "EUR", "USD", "TRY"].map((c) => <option key={c} value={c}>{c === "IRT" ? (fa ? "تومان" : "Toman") : c}</option>)}</select>
+        </label>
+        <Button variant="primary" disabled={saving} onClick={save}><Icon name="Check" size={15} />{fa ? "شروع با این حالت" : "Start with this mode"}</Button>
+        {modeState?.mode && <Button onClick={onDone}>{fa ? "انصراف" : "Cancel"}</Button>}
+      </div>
+    </section>
+  );
+}
+
+type HostUnit = { id: string; title: string; currency: string | null; bookedNights: number; occupancyPercent: number; gross: number; expenseTotal: number; netProfit: number; managementFee: number; ownerShare: number; owner: { name: string } | null; icalConnected: boolean; bookings: { id: string; checkIn: string; checkOut: string; guestName: string | null; guestPhone: string | null; status: string }[] };
+
+/** Home for the Airbnb-host mode: today, this month's money per unit, and the next step — no ledger words. */
+function HostHome() {
+  const { lang, fmt, get, modeState } = useAcc();
+  const fa = lang === "fa";
+  const [month] = useState(() => new Date().toISOString().slice(0, 7));
+  const [data, setData] = useState<{ units: HostUnit[]; totals: Record<string, number> } | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let live = true;
+    get<{ units: HostUnit[]; totals: Record<string, number> }>(`/api/crm/str-portfolio?month=${month}`)
+      .then((d) => live && setData(d)).catch((e) => live && setError((e as Error).message));
+    return () => { live = false; };
+  }, [get, month]);
+  const cur = modeState?.baseCurrency ?? "IRT";
+  const money = (n: number) => fmt(Math.round(n), cur);
+  const today = new Date().toISOString().slice(0, 10);
+  const day = (d: string) => String(d).slice(0, 10);
+  const moves = (data?.units ?? []).flatMap((u) => u.bookings.filter((b) => b.status === "confirmed").flatMap((b) => [
+    ...(day(b.checkIn) === today ? [{ kind: "in" as const, unit: u.title, b }] : []),
+    ...(day(b.checkOut) === today ? [{ kind: "out" as const, unit: u.title, b }] : []),
+  ]));
+  const empty = (data?.units ?? []).filter((u) => !u.bookings.some((b) => b.status === "confirmed" && day(b.checkIn) <= today && day(b.checkOut) > today));
+  const noSync = (data?.units ?? []).filter((u) => !u.icalConnected).length;
+  return (
+    <>
+      <div className="domain-toolbar acc-toolbar">
+        <span className="acc-toolbar-note"><Icon name="House" size={16} />{fa ? `میزبانی · ${liveMonthText(month, "fa")}` : `Hosting · ${liveMonthText(month, "en")}`}</span>
+        <div className="domain-actions">
+          <Link className="btn primary" href="/crm?tab=properties&assistant=1"><Icon name="Sparkles" size={15} />{fa ? "ثبت با دستیار (متن یا عکس رسید)" : "Record with the assistant"}</Link>
+          <Link className="btn" href="/accounting?tab=owner-statements"><Icon name="FileText" size={15} />{fa ? "صورت‌حساب مالکان" : "Owner statements"}</Link>
+        </div>
+      </div>
+      <Notice error={error} loading={!data && !error} />
+      {data && (
+        <>
+          <KpiGrid items={[
+            { label: fa ? "درآمد رزروهای این ماه" : "Booking income this month", value: money(data.totals.income), icon: "TrendingUp", tone: "green", note: fa ? `اشغال ${data.totals.occupancyPercent}%` : `${data.totals.occupancyPercent}% occupied` },
+            { label: fa ? "هزینه‌های واحدها" : "Unit costs", value: money(data.totals.expenses), icon: "Receipt", tone: "blue", href: "/accounting?tab=expenses" },
+            { label: fa ? "سهم شما (کارمزد مدیریت)" : "Your management fee", value: money(data.totals.managementFee), icon: "Coins", tone: "orange" },
+            { label: fa ? "سهم مالکان" : "Owners' share", value: money(data.totals.ownerShare), icon: "Wallet", tone: "purple", href: "/accounting?tab=owner-statements" },
+          ]} />
+          <div className="acc-chart-grid">
+            <section className="panel">
+              <h3>{fa ? "امروز" : "Today"}</h3>
+              {moves.length ? moves.map((m) => (
+                <p key={m.kind + m.b.id}><b>{m.kind === "in" ? (fa ? "ورود" : "Check-in") : (fa ? "خروج" : "Check-out")}</b> · {m.unit} · {m.b.guestName || (fa ? "مهمان" : "Guest")}{m.b.guestPhone ? <> · <bdi dir="ltr">{m.b.guestPhone}</bdi></> : null}{m.kind === "out" && <small> — {fa ? "نظافت را هماهنگ کنید" : "arrange cleaning"}</small>}</p>
+              )) : <p className="crm-empty">{fa ? "امروز ورود یا خروجی ثبت نشده است." : "No check-ins or check-outs today."}</p>}
+              <p className="crm-empty">{fa ? `${empty.length} واحد امشب خالی است.` : `${empty.length} units are free tonight.`}</p>
+            </section>
+            <section className="panel">
+              <h3>{fa ? "کارهای پیشنهادی" : "Suggested next steps"}</h3>
+              {noSync > 0 && <p>· <Link href="/crm?tab=properties">{fa ? `${noSync} واحد به تقویم Airbnb وصل نیست؛ لینک iCal را اضافه کنید تا رزروها خودکار بیایند.` : `${noSync} units are not linked to the Airbnb calendar; add the iCal link.`}</Link></p>}
+              <p>· <Link href="/crm?tab=properties&assistant=1">{fa ? "قبض‌ها، شارژ ساختمان، نظافت و اینترنت این ماه را با دستیار ثبت کنید." : "Record this month's bills, service charge, cleaning and internet with the assistant."}</Link></p>
+              <p>· <Link href="/accounting?tab=owner-statements">{fa ? "آخر ماه، صورت‌حساب هر مالک را بسازید و بفرستید." : "At month end, build and send each owner's statement."}</Link></p>
+            </section>
+          </div>
+          <section className="panel">
+            <h3>{fa ? "سود هر واحد در این ماه" : "Profit per unit this month"}</h3>
+            <Table rows={data.units.map((u) => ({ id: u.id, unit: u.title, owner: u.owner?.name ?? "—", nights: `${u.bookedNights} (${u.occupancyPercent}%)`, gross: money(u.gross), costs: money(u.expenseTotal), net: money(u.netProfit), fee: money(u.managementFee), ownerShare: money(u.ownerShare) })) as Row[]}
+              columns={[field("unit", "واحد", "Unit"), field("owner", "مالک", "Owner"), field("nights", "شب رزرو", "Nights"), field("gross", "درآمد", "Income"), field("costs", "هزینه", "Costs"), field("net", "سود خالص", "Net"), field("fee", "سهم شما", "Your fee"), field("ownerShare", "سهم مالک", "Owner share")]} />
+          </section>
+        </>
+      )}
+      <details className="panel acc-full-books">
+        <summary>{fa ? "نمای کامل دفتر حسابداری (برای حسابدار)" : "Full ledger view (for your accountant)"}</summary>
+        <Overview />
+      </details>
+    </>
   );
 }
 
@@ -685,7 +808,8 @@ function BiAccess() {
 }
 
 function Overview() {
-  const { lang, fmt, canWrite } = useAcc();
+  const { lang, fmt, canWrite, modeState } = useAcc();
+  const cur = modeState?.baseCurrency ?? "IRT";
   const fa = lang === "fa";
   const { data, error, reload } = useRemote<Dashboard>(base + "dashboard");
   const name = (r: { name: string; nameEn: string | null }) => (!fa && r.nameEn ? r.nameEn : r.name);
@@ -698,7 +822,7 @@ function Overview() {
   return (
     <>
       <div className="domain-toolbar acc-toolbar">
-        <span className="acc-toolbar-note"><Icon name="Coins" size={16} />{fa ? "ارقام دفتر به تومان" : "Ledger figures in Toman"}</span>
+        <span className="acc-toolbar-note"><Icon name="Coins" size={16} />{cur === "IRT" ? (fa ? "ارقام دفتر به تومان" : "Ledger figures in Toman") : (fa ? `ارقام دفتر به ${cur}` : `Ledger figures in ${cur}`)}</span>
         <div className="domain-actions">
           {canWrite && <Link className="btn primary" href="/accounting?tab=expenses"><Icon name="Plus" size={15} />{fa ? "ثبت هزینه" : "Record expense"}</Link>}
           {canWrite && <Link className="btn" href="/accounting?tab=journal"><Icon name="SquarePen" size={15} />{fa ? "سند جدید" : "New journal"}</Link>}
@@ -710,15 +834,15 @@ function Overview() {
         <>
           <KpiGrid
             items={[
-              { label: fa ? "مانده نقد و بانک" : "Cash & bank", value: fmt(data.cashBalance, "IRT"), icon: "Wallet", tone: "orange", href: "/accounting?tab=bank", note: data.bankUnreconciledCount ? (fa ? `${data.bankUnreconciledCount} تراکنش تطبیق‌نشده` : `${data.bankUnreconciledCount} unmatched`) : undefined },
-              { label: fa ? "درآمد این ماه" : "Revenue this month", value: fmt(data.monthRevenue, "IRT"), icon: "TrendingUp", tone: "green" },
-              { label: fa ? "هزینهٔ این ماه" : "Expenses this month", value: fmt(data.monthExpense, "IRT"), icon: "Receipt", tone: "blue", href: "/accounting?tab=expenses" },
-              { label: fa ? "سود خالص این ماه" : "Net profit this month", value: fmt(data.monthNetProfit, "IRT"), icon: "Coins", tone: "purple" },
+              { label: fa ? "مانده نقد و بانک" : "Cash & bank", value: fmt(data.cashBalance, cur), icon: "Wallet", tone: "orange", href: "/accounting?tab=bank", note: data.bankUnreconciledCount ? (fa ? `${data.bankUnreconciledCount} تراکنش تطبیق‌نشده` : `${data.bankUnreconciledCount} unmatched`) : undefined },
+              { label: fa ? "درآمد این ماه" : "Revenue this month", value: fmt(data.monthRevenue, cur), icon: "TrendingUp", tone: "green" },
+              { label: fa ? "هزینهٔ این ماه" : "Expenses this month", value: fmt(data.monthExpense, cur), icon: "Receipt", tone: "blue", href: "/accounting?tab=expenses" },
+              { label: fa ? "سود خالص این ماه" : "Net profit this month", value: fmt(data.monthNetProfit, cur), icon: "Coins", tone: "purple" },
             ]}
           />
           <div className="acc-chips">
-            <Link href="/crm?tab=invoices"><span>{fa ? "مطالبات (طلب از مشتری)" : "Receivables"}</span><b><bdi>{fmt(data.receivablesOutstanding, "IRT")}</bdi></b></Link>
-            <Link href="/accounting?tab=expenses"><span>{fa ? "بدهی به تأمین‌کننده" : "Payables"}</span><b><bdi>{fmt(data.payablesOutstanding, "IRT")}</bdi></b></Link>
+            <Link href="/crm?tab=invoices"><span>{fa ? "مطالبات (طلب از مشتری)" : "Receivables"}</span><b><bdi>{fmt(data.receivablesOutstanding, cur)}</bdi></b></Link>
+            <Link href="/accounting?tab=expenses"><span>{fa ? "بدهی به تأمین‌کننده" : "Payables"}</span><b><bdi>{fmt(data.payablesOutstanding, cur)}</bdi></b></Link>
             {str && (str.activeUnits > 0 || str.pendingStatements > 0) && (
               <Link href="/accounting?tab=owner-statements"><span>{fa ? `اجارهٔ کوتاه‌مدت · ${str.activeUnits} واحد` : `Short-term rentals · ${str.activeUnits} units`}</span><b>{fa ? `${str.pendingStatements} تسویهٔ باز` : `${str.pendingStatements} open statements`}</b></Link>
             )}
@@ -743,7 +867,7 @@ function Overview() {
             </section>
             <section className="panel acc-chart-panel">
               <h3>{fa ? "ترکیب هزینه‌ها" : "Expense mix"}</h3>
-              {donut.length ? <Donut items={donut} total={fmt(data.monthExpense, "IRT")} caption={fa ? "هزینهٔ ماه" : "This month"} /> : <p className="crm-empty">{fa ? "هنوز هزینه‌ای ثبت نشده است." : "No expenses recorded yet."}</p>}
+              {donut.length ? <Donut items={donut} total={fmt(data.monthExpense, cur)} caption={fa ? "هزینهٔ ماه" : "This month"} /> : <p className="crm-empty">{fa ? "هنوز هزینه‌ای ثبت نشده است." : "No expenses recorded yet."}</p>}
             </section>
           </div>
           <section className="panel">
@@ -766,7 +890,7 @@ function Overview() {
 
 /** Profit & loss for any date range, plus a custom account report. Read-only. */
 function Reports() {
-  const { lang, fmt, get, api } = useAcc();
+  const { lang, fmt, get, api, modeState } = useAcc();
   const fa = lang === "fa";
   const first = today().slice(0, 8) + "01";
   const [from, setFrom] = useState(first), [to, setTo] = useState(today());
@@ -796,9 +920,9 @@ function Reports() {
       {pl && (
         <>
           <KpiGrid items={[
-            { label: fa ? "کل درآمد" : "Total revenue", value: fmt(pl.revenueTotal, "IRT"), icon: "TrendingUp", tone: "green" },
-            { label: fa ? "کل هزینه" : "Total expenses", value: fmt(pl.expenseTotal, "IRT"), icon: "Receipt", tone: "blue" },
-            { label: fa ? "سود خالص" : "Net profit", value: fmt(pl.netProfit, "IRT"), icon: "Coins", tone: "purple" },
+            { label: fa ? "کل درآمد" : "Total revenue", value: fmt(pl.revenueTotal, modeState?.baseCurrency ?? "IRT"), icon: "TrendingUp", tone: "green" },
+            { label: fa ? "کل هزینه" : "Total expenses", value: fmt(pl.expenseTotal, modeState?.baseCurrency ?? "IRT"), icon: "Receipt", tone: "blue" },
+            { label: fa ? "سود خالص" : "Net profit", value: fmt(pl.netProfit, modeState?.baseCurrency ?? "IRT"), icon: "Coins", tone: "purple" },
           ]} />
           <div className="acc-two">
             <Table rows={pl.revenueByAccount.map((r) => ({ ...r, name: !fa && r.nameEn ? r.nameEn : r.name }))} columns={[field("code", "کد", "Code"), field("name", "درآمد", "Revenue"), field("amount", "مبلغ", "Amount")]} />

@@ -128,6 +128,8 @@ export function PropertiesView() {
   const [calendarId, setCalendarId] = useState<string | null>(null);
   const [portfolio, setPortfolio] = useState(false);
   const [assistant, setAssistant] = useState(false);
+  // /crm?tab=properties&assistant=1 (from the host home in accounting) opens the assistant directly.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("assistant") === "1") setAssistant(true); }, []);
   const [docsId, setDocsId] = useState<string | null>(null);
   const [view, setView] = useState<"grid" | "table">("grid");
   const [page, setPage] = useState(1);
