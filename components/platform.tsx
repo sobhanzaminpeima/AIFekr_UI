@@ -88,7 +88,7 @@ import { LiveAdminPlay } from "./live-admin-play";
 import { LiveExplore } from "./live-explore";
 import { Live1980s } from "./live-1980s";
 import { LiveLeadForm, LiveProperty, LiveSharedResult } from "./live-links";
-import { LiveOwnerStatement, LiveStudentCard } from "./live-links-2";
+import { LiveInvoiceView, LiveOwnerStatement, LiveStudentCard } from "./live-links-2";
 import { LiveCertificate, LiveOwnerLogin, LiveStartupContact } from "./live-forms";
 import { LiveTool, LiveTryFree } from "./live-tool";
 import { EmptyStateContext } from "./ui";
@@ -208,6 +208,7 @@ function LivePlatform({ path }: { path: string }) {
   if (path === "/share/1980s") return <Live1980s />;
   if (path.startsWith("/share/")) return <LiveSharedResult />;
   if (path.startsWith("/o/")) return <LiveOwnerStatement token={decodeURIComponent(path.split("/")[2])} />;
+  if (/^\/i\/[^/]+$/.test(path)) return <LiveInvoiceView token={decodeURIComponent(path.split("/")[2])} />;
   if (/^\/student\/[^/]+$/.test(path)) return <LiveStudentCard />;
   if (path.startsWith("/f/")) return <LiveLeadForm />;
   if (path.startsWith("/p/")) return <LiveProperty id={decodeURIComponent(path.split("/")[2])} />;
@@ -255,6 +256,7 @@ function PlatformContent({ path }: { path: string }) {
       "/owner/login",
     ].includes(path) ||
     path.startsWith("/o/") ||
+    path.startsWith("/i/") ||
     publicPages.some(
       ([s]) => path === "/" + s || path.startsWith("/" + s + "/"),
     ) ||

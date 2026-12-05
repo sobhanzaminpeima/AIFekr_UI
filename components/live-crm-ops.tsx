@@ -136,73 +136,151 @@ function ProductDetail({ product, onClose }: { product: CrmProduct; onClose: () 
 // ── Invoices ───────────────────────────────────────────────────────────────
 const NEW_LINE: InvoiceItem = { description: "", quantity: 1, unitPrice: 0, taxRate: 0, lineTotal: 0 };
 
+type InvPayment = { id: string; amount: number; paidAt: string; method: string; reference: string | null };
+type Inv = CrmInvoice & { kind?: string; amountPaid?: number; shareToken?: string | null; paymentInstructions?: string | null; payments?: InvPayment[]; contact: CrmInvoice["contact"] & { phone?: string | null; whatsapp?: string | null } };
+const INV_CURRENCIES = ["IRT", "GBP", "EUR", "USD", "TRY", "AED"];
+const PAY_METHODS: [string, string, string][] = [["bank", "انتقال بانکی", "Bank transfer"], ["cash", "نقد", "Cash"], ["card", "کارت", "Card"], ["online", "پرداخت آنلاین", "Online"], ["other", "سایر", "Other"]];
+const STATUS_TEXT: Record<string, [string, string]> = {
+  draft: ["پیش‌نویس", "Draft"], sent: ["ارسال‌شده", "Sent"], partial: ["پرداخت ناقص", "Part paid"], paid: ["پرداخت‌شده", "Paid"],
+  overdue: ["سررسید گذشته", "Overdue"], cancelled: ["لغوشده", "Cancelled"], accepted: ["پذیرفته‌شده", "Accepted"], declined: ["ردشده", "Declined"], converted: ["تبدیل به فاکتور", "Converted"],
+};
+const INSTR_KEY = "aifekr:invoice-payment-instructions";
+const curLabel = (code: string, fa: boolean) => (code === "IRT" ? (fa ? "تومان" : "Toman") : code);
+
 export function InvoicesView() {
-  const { c, s, api, get, contacts } = useCrm();
-  const [invoices, setInvoices] = useState<CrmInvoice[] | null>(null);
+  const { c, s, api, get, contacts, lang } = useCrm();
+  const fa = lang === "fa";
+  const t = (f: string, e: string) => (fa ? f : e);
+  const [invoices, setInvoices] = useState<Inv[] | null>(null);
   const [products, setProducts] = useState<CrmProduct[]>([]);
-  const [editing, setEditing] = useState(false);
+  const [tab, setTab] = useState<"invoice" | "quote">("invoice");
+  const [editing, setEditing] = useState<null | "invoice" | "quote">(null);
   const [contactId, setContactId] = useState("");
   const [items, setItems] = useState<InvoiceItem[]>([NEW_LINE]);
   const [discount, setDiscount] = useState("0");
+  const [currency, setCurrency] = useState(fa ? "IRT" : "USD");
+  const [dueDate, setDueDate] = useState("");
+  const [instructions, setInstructions] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [printing, setPrinting] = useState<CrmInvoice | null>(null);
+  const [printing, setPrinting] = useState<Inv | null>(null);
+  const [paying, setPaying] = useState<Inv | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const load = useCallback(async () => {
     const [inv, prod] = await Promise.all([
-      get<{ invoices: CrmInvoice[] }>("/api/crm/invoices").catch(() => ({ invoices: [] })),
+      get<{ invoices: Inv[] }>("/api/crm/invoices").catch(() => ({ invoices: [] })),
       get<{ products: CrmProduct[] }>("/api/crm/products?activeOnly=1").catch(() => ({ products: [] })),
     ]);
     setInvoices(inv.invoices || []);
     setProducts(prod.products || []);
   }, [get]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { try { setInstructions(localStorage.getItem(INSTR_KEY) || ""); } catch { /* private mode */ } }, []);
   const update = (i: number, patch: Partial<InvoiceItem>) => setItems((prev) => prev.map((it, j) => (j === i ? { ...it, ...patch } : it)));
   const subtotal = items.reduce((sum, it) => sum + it.quantity * it.unitPrice, 0);
   const taxTotal = items.reduce((sum, it) => sum + it.quantity * it.unitPrice * (it.taxRate / 100), 0);
   const total = Math.max(0, subtotal + taxTotal - (Number(discount) || 0));
+  const money = (n: number, code: string) => `${fmtMoney(n)} ${curLabel(code, fa)}`;
+  const balance = (inv: Inv) => Math.max(0, Math.round((inv.total - (inv.amountPaid ?? 0)) * 100) / 100);
+
   async function create() {
     if (!contactId) { setError(c.invoices.errorContactRequired); return; }
     if (items.some((it) => !it.description.trim())) { setError(c.invoices.errorItemDescriptionRequired); return; }
     setSaving(true); setError("");
     try {
-      await api("/api/crm/invoices", { contactId, items, discount: Number(discount) || 0 });
-      setEditing(false); setContactId(""); setItems([NEW_LINE]); setDiscount("0");
+      await api("/api/crm/invoices", { kind: editing, contactId, items, discount: Number(discount) || 0, currency, dueDate: dueDate || undefined, paymentInstructions: instructions });
+      try { localStorage.setItem(INSTR_KEY, instructions); } catch { /* ignore */ }
+      setTab(editing === "quote" ? "quote" : "invoice");
+      setEditing(null); setContactId(""); setItems([NEW_LINE]); setDiscount("0"); setDueDate("");
       await load();
     } catch (e) { setError((e as Error).message || c.invoices.errorGeneric); } finally { setSaving(false); }
   }
-  async function setInvoiceStatus(id: string, next: string) {
+  async function run(work: () => Promise<{ ledgerWarning?: string | null } | unknown>, done?: string) {
     try {
-      const d = await api<{ ledgerWarning?: string }>(`/api/crm/invoices/${id}`, { status: next }, "PUT");
-      if (d.ledgerWarning) toast.error(d.ledgerWarning, { duration: 8000 });
+      const d = (await work()) as { ledgerWarning?: string | null } | undefined;
+      if (d && typeof d === "object" && d.ledgerWarning) toast.error(d.ledgerWarning, { duration: 8000 });
+      else if (done) toast.success(done);
     } catch (e) { toast.error((e as Error).message); }
     await load();
   }
+  const setInvoiceStatus = (id: string, next: string) => run(() => api(`/api/crm/invoices/${id}`, { status: next }, "PUT"));
+  async function shareLink(inv: Inv) {
+    const d = await api<{ path: string }>(`/api/crm/invoices/${inv.id}/share`, {});
+    return `${window.location.origin}${d.path}`;
+  }
+  async function copyLink(inv: Inv) {
+    try { const url = await shareLink(inv); await navigator.clipboard.writeText(url); toast.success(t("لینک مشتری کپی شد", "Customer link copied")); await load(); }
+    catch (e) { toast.error((e as Error).message); }
+  }
+  async function whatsapp(inv: Inv, reminder: boolean) {
+    try {
+      const url = await shareLink(inv);
+      const phone = (inv.contact.whatsapp || inv.contact.phone || "").replace(/[^\d]/g, "");
+      const label = inv.kind === "quote" ? t("پیش‌فاکتور", "quote") : t("فاکتور", "invoice");
+      const text = reminder
+        ? t(`سلام ${inv.contact.name}، یادآوری دوستانه: ماندهٔ ${label} ${inv.invoiceNumber} مبلغ ${money(balance(inv), inv.currency)} است. جزئیات و روش پرداخت: ${url}`, `Hi ${inv.contact.name}, a friendly reminder: ${money(balance(inv), inv.currency)} is still open on ${label} ${inv.invoiceNumber}. Details and how to pay: ${url}`)
+        : t(`سلام ${inv.contact.name}، ${label} ${inv.invoiceNumber} به مبلغ ${money(inv.total, inv.currency)}: ${url}`, `Hi ${inv.contact.name}, here is ${label} ${inv.invoiceNumber} for ${money(inv.total, inv.currency)}: ${url}`);
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+      await load();
+    } catch (e) { toast.error((e as Error).message); }
+  }
+
   if (!invoices) return <Loading />;
   const q = search.trim().toLowerCase();
-  const filtered = invoices.filter((inv) => (!status || inv.status === status) && (!q || inv.invoiceNumber.toLowerCase().includes(q) || inv.contact.name.toLowerCase().includes(q)));
+  const ofTab = invoices.filter((inv) => (inv.kind ?? "invoice") === tab);
+  const filtered = ofTab.filter((inv) => (!status || inv.status === status) && (!q || inv.invoiceNumber.toLowerCase().includes(q) || inv.contact.name.toLowerCase().includes(q)));
+  const openByCur = new Map<string, { open: number; overdue: number; overdueCount: number }>();
+  for (const inv of invoices) {
+    if ((inv.kind ?? "invoice") !== "invoice" || ["draft", "cancelled", "paid"].includes(inv.status)) continue;
+    const row = openByCur.get(inv.currency) ?? { open: 0, overdue: 0, overdueCount: 0 };
+    row.open += balance(inv);
+    if (inv.status === "overdue") { row.overdue += balance(inv); row.overdueCount++; }
+    openByCur.set(inv.currency, row);
+  }
+  const statuses = tab === "quote" ? ["draft", "sent", "accepted", "declined", "converted"] : ["draft", "sent", "partial", "overdue", "paid", "cancelled"];
+
   return (
     <>
+      <div className="inv-tabs" role="tablist">
+        {(["invoice", "quote"] as const).map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "selected" : ""} onClick={() => { setTab(k); setStatus(""); }}>
+            {k === "invoice" ? t("فاکتورها", "Invoices") : t("پیش‌فاکتورها", "Quotes")} <small>{invoices.filter((i) => (i.kind ?? "invoice") === k).length}</small>
+          </button>
+        ))}
+      </div>
+      {tab === "invoice" && openByCur.size > 0 && (
+        <div className="acc-chips">
+          {[...openByCur.entries()].map(([code, r]) => (
+            <span key={code} className="inv-chip"><span>{t("طلب از مشتریان", "Owed to you")}</span><b><bdi>{money(r.open, code)}</bdi></b>{r.overdueCount > 0 && <em>{t(`${r.overdueCount} سررسیدگذشته · ${money(r.overdue, code)}`, `${r.overdueCount} overdue · ${money(r.overdue, code)}`)}</em>}</span>
+          ))}
+        </div>
+      )}
       <div className="domain-toolbar">
-        {invoices.length > 0 && <input aria-label={s("Search (invoice number or customer)")} placeholder={s("Search (invoice number or customer)")} value={search} onChange={(e) => setSearch(e.target.value)} />}
-        {invoices.length > 0 && (
+        {ofTab.length > 0 && <input aria-label={s("Search (invoice number or customer)")} placeholder={s("Search (invoice number or customer)")} value={search} onChange={(e) => setSearch(e.target.value)} />}
+        {ofTab.length > 0 && (
           <select aria-label={s("All statuses")} value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">{s("All statuses")}</option>
-            {Object.keys(c.invoiceStatus).map((v) => <option key={v} value={v}>{c.invoiceStatus[v]}</option>)}
+            {statuses.map((v) => <option key={v} value={v}>{STATUS_TEXT[v][fa ? 0 : 1]}</option>)}
           </select>
         )}
-        <Button variant="primary" onClick={() => setEditing((v) => !v)}><Icon name="Plus" size={16} />{c.invoices.new}</Button>
+        <Button variant="primary" onClick={() => setEditing(editing === "invoice" ? null : "invoice")}><Icon name="Plus" size={16} />{t("فاکتور جدید", "New invoice")}</Button>
+        <Button onClick={() => setEditing(editing === "quote" ? null : "quote")}><Icon name="FileText" size={16} />{t("پیش‌فاکتور جدید", "New quote")}</Button>
       </div>
       {editing && (
         <section className="panel invoice-editor">
-          <div className="row-between"><span className="eyebrow orange-text">AIFekr / INVOICE</span></div>
-          <label>{c.invoices.selectContact}
-            <select value={contactId} onChange={(e) => setContactId(e.target.value)}>
-              <option value="">{c.invoices.selectContact}</option>
-              {contacts.map((ct) => <option key={ct.id} value={ct.id}>{ct.name}</option>)}
-            </select>
-          </label>
+          <div className="row-between"><span className="eyebrow orange-text">{editing === "quote" ? t("پیش‌فاکتور", "QUOTE") : t("فاکتور فروش", "INVOICE")}</span></div>
+          <div className="inv-editor-head">
+            <label>{c.invoices.selectContact}
+              <select value={contactId} onChange={(e) => setContactId(e.target.value)}>
+                <option value="">{c.invoices.selectContact}</option>
+                {contacts.map((ct) => <option key={ct.id} value={ct.id}>{ct.name}</option>)}
+              </select>
+            </label>
+            <label>{t("ارز", "Currency")}<select value={currency} onChange={(e) => setCurrency(e.target.value)}>{INV_CURRENCIES.map((k) => <option key={k} value={k}>{curLabel(k, fa)}</option>)}</select></label>
+            <label>{editing === "quote" ? t("اعتبار تا", "Valid until") : t("سررسید پرداخت", "Due date")}<input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} /></label>
+          </div>
           {items.map((it, i) => (
             <div className="invoice-line crm-invoice-line" key={i}>
               <label>{c.invoices.fromCatalog}
@@ -212,39 +290,97 @@ export function InvoicesView() {
                 </select>
               </label>
               <label>{c.invoices.itemDescription}<input value={it.description} onChange={(e) => update(i, { description: e.target.value })} /></label>
-              <label>{c.invoices.qty}<input type="number" value={it.quantity} onChange={(e) => update(i, { quantity: Number(e.target.value) || 1 })} /></label>
-              <label>{c.invoices.unitPrice}<input type="number" value={it.unitPrice} onChange={(e) => update(i, { unitPrice: Number(e.target.value) || 0 })} /></label>
-              <Button label={c.common.delete} onClick={() => setItems((prev) => prev.filter((_, j) => j !== i))}><Icon name="Trash2" size={16} /></Button>
+              <label>{c.invoices.qty}<input type="number" min={0} value={it.quantity} onChange={(e) => update(i, { quantity: Number(e.target.value) || 1 })} /></label>
+              <label>{c.invoices.unitPrice}<input type="number" min={0} value={it.unitPrice} onChange={(e) => update(i, { unitPrice: Number(e.target.value) || 0 })} /></label>
+              <label>{t("مالیات ٪", "Tax %")}<input type="number" min={0} max={100} value={it.taxRate} onChange={(e) => update(i, { taxRate: Number(e.target.value) || 0 })} /></label>
+              {items.length > 1 && <Button label={c.common.delete} onClick={() => setItems((prev) => prev.filter((_, j) => j !== i))}><Icon name="Trash2" size={15} /></Button>}
             </div>
           ))}
           <Button onClick={() => setItems((prev) => [...prev, NEW_LINE])}><Icon name="Plus" size={16} />{c.invoices.addItem}</Button>
-          <label>{c.invoices.discount.replace(/[:：]\s*$/, "")}<input type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} /></label>
-          <div className="invoice-total"><span>{c.invoices.total.replace(/[:：]\s*$/, "")}</span><strong>{fmtMoney(total)}</strong></div>
+          <label>{c.invoices.discount.replace(/[:：]\s*$/, "")}<input type="number" min={0} value={discount} onChange={(e) => setDiscount(e.target.value)} /></label>
+          <label>{t("روش پرداخت برای مشتری (شماره حساب، IBAN، کارت…)", "How to pay (bank account, IBAN, card…)")}<textarea rows={2} value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder={t("روی صفحهٔ مشتری نمایش داده می‌شود", "Shown on the customer's page")} /></label>
+          <div className="invoice-total"><span>{c.invoices.total.replace(/[:：]\s*$/, "")}</span><strong>{money(total, currency)}</strong></div>
           <FormError text={error} />
-          <div className="flex-wrap"><Button variant="primary" disabled={saving} onClick={create}>{c.invoices.createInvoice}</Button></div>
+          <div className="flex-wrap"><Button variant="primary" disabled={saving} onClick={create}>{editing === "quote" ? t("ساخت پیش‌فاکتور", "Create quote") : c.invoices.createInvoice}</Button><Button onClick={() => setEditing(null)}>{t("انصراف", "Cancel")}</Button></div>
         </section>
       )}
-      {!invoices.length ? <EmptyText text={c.invoices.empty} /> : !filtered.length ? <EmptyText text={s("No invoices match your search")} /> : (
-        <section className="panel">
-          {filtered.map((inv) => (
-            <article className="domain-card row-between" key={inv.id}>
-              <div>
-                <h3>{inv.invoiceNumber} — {inv.contact.name}</h3>
-                <strong>{fmtMoney(inv.total)} {c.invoices.currency}</strong>
-              </div>
-              <div className="domain-actions">
-                <span className={"badge crm-status-" + inv.status}>{c.invoiceStatus[inv.status] || c.invoiceStatus.draft}</span>
-                {inv.status === "draft" && <Button onClick={() => setInvoiceStatus(inv.id, "sent")}>{c.invoices.send}</Button>}
-                {inv.status !== "paid" && inv.status !== "cancelled" && <Button onClick={() => setInvoiceStatus(inv.id, "paid")}>{c.invoices.markPaid}</Button>}
-                <Button label={c.invoices.print.printPdf} onClick={() => setPrinting(inv)}><Icon name="Printer" size={15} /></Button>
-                <Button label={c.common.delete} onClick={() => act(() => api(`/api/crm/invoices/${inv.id}`, undefined, "DELETE"), load)}><Icon name="Trash2" size={15} /></Button>
-              </div>
-            </article>
-          ))}
+      {!ofTab.length ? <EmptyText text={tab === "quote" ? t("هنوز پیش‌فاکتوری ساخته نشده. پیش‌فاکتور به ثبت حسابداری نمی‌رود و بعد از تأیید مشتری با یک کلیک فاکتور می‌شود.", "No quotes yet. A quote never touches the books and becomes an invoice in one click once accepted.") : c.invoices.empty} /> : !filtered.length ? <EmptyText text={s("No invoices match your search")} /> : (
+        <section className="domain-list">
+          {filtered.map((inv) => {
+            const isQuote = inv.kind === "quote";
+            const paid = inv.amountPaid ?? 0;
+            const pct = inv.total > 0 ? Math.min(100, Math.round((paid / inv.total) * 100)) : 0;
+            const live = !["draft", "cancelled", "converted", "declined"].includes(inv.status);
+            return (
+              <article key={inv.id} className={`domain-row inv-row inv-${inv.status}`}>
+                <div className="inv-main">
+                  <div><strong><bdi>{inv.invoiceNumber}</bdi></strong> · {inv.contact.name}</div>
+                  <small>{fa ? toJalali(inv.issueDate) : new Date(inv.issueDate).toLocaleDateString()}{inv.dueDate ? ` · ${isQuote ? t("اعتبار تا", "valid until") : t("سررسید", "due")} ${fa ? toJalali(inv.dueDate) : new Date(inv.dueDate).toLocaleDateString()}` : ""}</small>
+                  <strong className="inv-amount"><bdi>{money(inv.total, inv.currency)}</bdi></strong>
+                  {!isQuote && live && (
+                    <div className="inv-progress" title={`${pct}%`}><i style={{ width: `${pct}%` }} /><small>{paid > 0 ? t(`پرداخت‌شده ${money(paid, inv.currency)} · مانده ${money(balance(inv), inv.currency)}`, `Paid ${money(paid, inv.currency)} · open ${money(balance(inv), inv.currency)}`) : t("هنوز پرداختی ثبت نشده", "No payment yet")}</small></div>
+                  )}
+                </div>
+                <div className="domain-actions">
+                  <span className={"badge crm-status-" + inv.status}>{(STATUS_TEXT[inv.status] ?? STATUS_TEXT.draft)[fa ? 0 : 1]}</span>
+                  {inv.status === "draft" && <Button onClick={() => setInvoiceStatus(inv.id, "sent")}>{isQuote ? t("ارسال پیش‌فاکتور", "Mark sent") : c.invoices.send}</Button>}
+                  {!isQuote && live && inv.status !== "paid" && <Button variant="primary" onClick={() => setPaying(inv)}><Icon name="Wallet" size={15} />{t("ثبت دریافت", "Record payment")}</Button>}
+                  {isQuote && ["draft", "sent", "accepted"].includes(inv.status) && <Button variant="primary" onClick={() => run(() => api(`/api/crm/invoices/${inv.id}/convert`, {}), t("فاکتور ساخته شد؛ در تب فاکتورها است", "Invoice created; see the Invoices tab"))}><Icon name="Check" size={15} />{t("تبدیل به فاکتور", "Convert to invoice")}</Button>}
+                  {isQuote && inv.status === "sent" && <Button onClick={() => setInvoiceStatus(inv.id, "declined")}>{t("رد شد", "Declined")}</Button>}
+                  {inv.status !== "draft" && !["cancelled", "converted"].includes(inv.status) && <Button label={t("کپی لینک مشتری", "Copy customer link")} onClick={() => copyLink(inv)}><Icon name="Link2" size={15} /></Button>}
+                  {inv.status !== "draft" && !["cancelled", "converted", "paid"].includes(inv.status) && <Button label="WhatsApp" onClick={() => whatsapp(inv, inv.status === "overdue" || inv.status === "partial")}><Icon name="MessageCircle" size={15} />{inv.status === "overdue" ? t("یادآوری", "Remind") : ""}</Button>}
+                  <Button label={c.invoices.print.printPdf} onClick={() => setPrinting(inv)}><Icon name="Printer" size={15} /></Button>
+                  {(inv.payments?.length ?? 0) > 0 && <Button label={t("سابقهٔ پرداخت", "Payment history")} onClick={() => setOpen(open === inv.id ? null : inv.id)}><Icon name="History" size={15} /></Button>}
+                  {!isQuote && live && paid === 0 && <Button label={t("لغو فاکتور", "Cancel invoice")} onClick={() => { if (window.confirm(t("فاکتور لغو شود؟ ثبت درآمد آن در حسابداری برگشت می‌خورد.", "Cancel this invoice? Its revenue entry will be reversed in the books."))) void setInvoiceStatus(inv.id, "cancelled"); }}><Icon name="Ban" size={15} /></Button>}
+                  {(inv.status === "draft" || (isQuote && inv.status !== "converted")) && <Button label={c.common.delete} onClick={() => { if (window.confirm(t("حذف شود؟", "Delete?"))) void run(() => api(`/api/crm/invoices/${inv.id}`, undefined, "DELETE")); }}><Icon name="Trash2" size={15} /></Button>}
+                </div>
+                {open === inv.id && (
+                  <ul className="inv-payments">
+                    {inv.payments!.map((p) => <li key={p.id}><bdi>{money(p.amount, inv.currency)}</bdi> · {(PAY_METHODS.find((m) => m[0] === p.method) ?? PAY_METHODS[4])[fa ? 1 : 2]} · {fa ? toJalali(p.paidAt) : new Date(p.paidAt).toLocaleDateString()}{p.reference ? ` · ${p.reference}` : ""}</li>)}
+                  </ul>
+                )}
+              </article>
+            );
+          })}
         </section>
       )}
       {printing && <InvoicePrint invoice={printing} onClose={() => setPrinting(null)} />}
+      {paying && <PaymentForm invoice={paying} owed={balance(paying)} money={money} onClose={() => setPaying(null)} onSaved={async () => { setPaying(null); await load(); }} />}
     </>
+  );
+}
+
+function PaymentForm({ invoice, owed, money, onClose, onSaved }: { invoice: Inv; owed: number; money: (n: number, c: string) => string; onClose: () => void; onSaved: () => void }) {
+  const { api, lang } = useCrm();
+  const fa = lang === "fa";
+  const t = (f: string, e: string) => (fa ? f : e);
+  const [amount, setAmount] = useState(String(owed));
+  const [method, setMethod] = useState("bank");
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [reference, setReference] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save() {
+    setBusy(true); setError("");
+    try {
+      const d = await api<{ ledgerWarning?: string | null; status: string }>(`/api/crm/invoices/${invoice.id}/payments`, { amount: Number(amount), method, paidAt: date, reference });
+      if (d.ledgerWarning) toast.error(d.ledgerWarning, { duration: 8000 });
+      else toast.success(d.status === "paid" ? t("فاکتور کامل تسویه شد", "Invoice fully paid") : t("دریافت ثبت شد", "Payment recorded"));
+      onSaved();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <Modal title={t(`ثبت دریافت — ${invoice.invoiceNumber}`, `Record payment — ${invoice.invoiceNumber}`)} onClose={onClose}>
+      <p className="fine-print">{t(`ماندهٔ قابل دریافت: ${money(owed, invoice.currency)}. بخشی از مبلغ را هم می‌توانید ثبت کنید. ثبت در حسابداری (صندوق/بانک و طلب از مشتری) خودکار است.`, `Still owed: ${money(owed, invoice.currency)}. You can record part of it. The books (cash/bank and receivables) update automatically.`)}</p>
+      <div className="inv-editor-head">
+        <label>{t("مبلغ دریافتی", "Amount received")}<input type="number" min={0} max={owed} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
+        <label>{t("روش", "Method")}<select value={method} onChange={(e) => setMethod(e.target.value)}>{PAY_METHODS.map(([v, f, e]) => <option key={v} value={v}>{fa ? f : e}</option>)}</select></label>
+        <label>{t("تاریخ", "Date")}<input type="date" value={date} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setDate(e.target.value)} /></label>
+        <label>{t("شماره پیگیری (اختیاری)", "Reference (optional)")}<input value={reference} onChange={(e) => setReference(e.target.value)} /></label>
+      </div>
+      <FormError text={error} />
+      <div className="flex-wrap"><Button variant="primary" disabled={busy || !(Number(amount) > 0)} onClick={save}><Icon name="Check" size={15} />{t("ثبت دریافت", "Save payment")}</Button></div>
+    </Modal>
   );
 }
 

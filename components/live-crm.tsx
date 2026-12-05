@@ -578,6 +578,30 @@ function NewContactModal({ onClose, onCreated }: { onClose: () => void; onCreate
 }
 
 type ContactTab = "profile" | "deals" | "tasks" | "activity" | "notesFiles";
+/** The customer's money at a glance: billed, paid, still owed (per currency) — only once they have invoices. */
+function ContactMoney({ id }: { id: string }) {
+  const { get, lang } = useCrm();
+  const fa = lang === "fa";
+  const [d, setD] = useState<{ balances: { currency: string; invoiced: number; paid: number; outstanding: number; overdue: number; overdueCount: number }[]; lastPayment: { amount: number; paidAt: string; currency: string } | null } | null>(null);
+  useEffect(() => { let live = true; get<NonNullable<typeof d>>(`/api/crm/contacts/${id}/finance`).then((x) => live && setD(x)).catch(() => {}); return () => { live = false; }; }, [get, id]);
+  if (!d?.balances.length) return null;
+  const cur = (c: string) => (c === "IRT" ? (fa ? "تومان" : "Toman") : c);
+  const n = (v: number) => v.toLocaleString(fa ? "fa-IR" : "en-US", { maximumFractionDigits: 2 });
+  return (
+    <div className="contact-money">
+      {d.balances.map((b) => (
+        <div key={b.currency} className="contact-money-row">
+          <span><small>{fa ? "صورت‌حساب‌شده" : "Billed"}</small><b><bdi>{n(b.invoiced)} {cur(b.currency)}</bdi></b></span>
+          <span><small>{fa ? "پرداخت‌شده" : "Paid"}</small><b><bdi>{n(b.paid)}</bdi></b></span>
+          <span className={b.outstanding > 0 ? "owes" : ""}><small>{fa ? "بدهی فعلی" : "Owes now"}</small><b><bdi>{n(b.outstanding)}</bdi></b></span>
+          {b.overdueCount > 0 && <span className="late"><small>{fa ? "سررسیدگذشته" : "Overdue"}</small><b><bdi>{n(b.overdue)}</bdi></b></span>}
+        </div>
+      ))}
+      {d.lastPayment && <small className="fine-print">{fa ? "آخرین پرداخت" : "Last payment"}: <bdi>{n(d.lastPayment.amount)} {cur(d.lastPayment.currency)}</bdi> · {new Date(d.lastPayment.paidAt).toLocaleDateString(fa ? "fa-IR" : "en-US")} · <a href="/crm?tab=invoices">{fa ? "فاکتورها" : "Invoices"}</a></small>}
+    </div>
+  );
+}
+
 function ContactDetailModal({ id, onClose }: { id: string; onClose: () => void }) {
   const { c, s, lang, api, get, team } = useCrm();
   const [contact, setContact] = useState<ContactDetail | null>(null);
@@ -631,6 +655,7 @@ function ContactDetailModal({ id, onClose }: { id: string; onClose: () => void }
         {contact.whatsapp && <Button onClick={() => setWhatsapp(whatsapp === null ? "" : null)}><Icon name="MessageCircle" size={15} />{c.contactDetail.sendWhatsapp}</Button>}
         {contact.telegram && <Button onClick={openTelegram}><Icon name="Send" size={15} />{c.contactDetail.openTelegram}</Button>}
       </div>
+      <ContactMoney id={contact.id} />
       {whatsapp !== null && contact.whatsapp && (
         <div className="domain-toolbar">
           <input aria-label={c.contactDetail.whatsappMessagePlaceholder} placeholder={c.contactDetail.whatsappMessagePlaceholder} value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />

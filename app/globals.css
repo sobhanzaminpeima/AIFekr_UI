@@ -7212,3 +7212,45 @@ button.panel.stat.selected{border-color:#f97316}
 .acc-full-books { margin-top: 16px; }
 .acc-full-books summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .suite-mode-link { opacity: .8; font-size: .85em; }
+
+/* Invoices & quotes (live-crm-ops.tsx InvoicesView) */
+.inv-tabs { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--border, #e5e7eb); }
+.inv-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 14px; font: inherit; font-weight: 600; color: inherit; opacity: .65; cursor: pointer; }
+.inv-tabs button.selected { opacity: 1; border-color: var(--primary, #ea580c); color: var(--primary, #ea580c); }
+.inv-tabs small { opacity: .7; font-weight: 400; margin-inline-start: 4px; }
+.inv-chip { display: inline-grid; gap: 2px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--border, #e5e7eb); }
+.inv-chip span { font-size: .8em; opacity: .7; } .inv-chip em { font-style: normal; font-size: .8em; color: #dc2626; }
+.inv-editor-head { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.inv-row { display: grid; gap: 8px; }
+.inv-main { display: grid; gap: 3px; }
+.inv-main small { opacity: .7; }
+.inv-amount { font-size: 1.1em; }
+.inv-progress { position: relative; height: 6px; border-radius: 99px; background: color-mix(in srgb, currentColor 10%, transparent); margin-top: 4px; max-width: 420px; }
+.inv-progress i { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 99px; background: #16a34a; }
+.inv-progress small { display: block; padding-top: 9px; font-size: .78em; }
+.inv-overdue { border-inline-start: 3px solid #dc2626; }
+.inv-partial { border-inline-start: 3px solid #f59e0b; }
+.inv-paid { border-inline-start: 3px solid #16a34a; }
+.inv-payments { margin: 0; padding-inline-start: 18px; font-size: .85em; opacity: .85; }
+.crm-status-partial { background: #fef3c7; color: #92400e; }
+.crm-status-overdue { background: #fee2e2; color: #991b1b; }
+.crm-status-accepted, .crm-status-converted { background: #dcfce7; color: #166534; }
+.crm-status-declined { background: #f3f4f6; color: #6b7280; }
+/* Contact money strip (live-crm.tsx ContactMoney) */
+.contact-money { display: grid; gap: 6px; margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--primary, #ea580c) 6%, transparent); }
+.contact-money-row { display: flex; flex-wrap: wrap; gap: 18px; }
+.contact-money-row span { display: grid; } .contact-money-row small { opacity: .7; font-size: .78em; }
+.contact-money-row .owes b { color: #b45309; } .contact-money-row .late b { color: #dc2626; }
+/* Customer's public invoice page (live-links-2.tsx LiveInvoiceView) */
+.inv-public .statement-head { align-items: flex-start; }
+.inv-public-logo { width: 56px; height: 56px; object-fit: contain; border-radius: 12px; }
+.inv-public-status { margin-inline-start: auto; }
+.inv-public-status.is-paid { background: #dcfce7; color: #166534; }
+.inv-public-status.overdue { background: #fee2e2; color: #991b1b; }
+.inv-public-lines { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: .92em; }
+.inv-public-lines th, .inv-public-lines td { padding: 8px 6px; border-bottom: 1px solid var(--border, #e5e7eb); text-align: start; }
+.inv-public-pay { margin: 16px 0; padding: 14px; border-radius: 12px; border: 1px dashed var(--primary, #ea580c); }
+.inv-public-pay h2 { margin: 0 0 6px; font-size: 1rem; }
+.inv-public-foot { display: flex; gap: 16px; align-items: center; margin: 18px 0; }
+.inv-public-foot img { border-radius: 8px; background: #fff; padding: 4px; }
+@media print { .inv-public-foot .btn { display: none; } .link-page { background: #fff !important; } }
