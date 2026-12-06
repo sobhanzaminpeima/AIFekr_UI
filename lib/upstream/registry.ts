@@ -405,6 +405,8 @@ export const modules: ModuleSpec[] = [
         "AccountingExpense",
         { source: src("/accounting/expenses"), models: ["AccountingVendor"] },
       ),
+      v("inventory", "انبار و کالا", "Stock & products", "records", "StockMovement", { models: ["CrmProduct"] }),
+      v("purchases", "خرید و تأمین‌کنندگان", "Purchases & suppliers", "records", "PurchaseOrder", { models: ["AccountingVendor"] }),
       v(
         "bank",
         "بانک و تطبیق",

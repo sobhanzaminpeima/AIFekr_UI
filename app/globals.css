@@ -7254,3 +7254,28 @@ button.panel.stat.selected{border-color:#f97316}
 .inv-public-foot { display: flex; gap: 16px; align-items: center; margin: 18px 0; }
 .inv-public-foot img { border-radius: 8px; background: #fff; padding: 4px; }
 @media print { .inv-public-foot .btn { display: none; } .link-page { background: #fff !important; } }
+
+/* Finance phase 3: stock & purchasing */
+.stock-view .acc-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.stock-chip-btn { background: none; font: inherit; color: inherit; cursor: pointer; text-align: start; }
+.stock-chip-btn.selected { border-color: var(--primary, #ea580c); box-shadow: 0 0 0 1px var(--primary, #ea580c) inset; }
+a.inv-chip { color: inherit; text-decoration: none; }
+.stock-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; }
+.stock-qty { display: grid; justify-items: center; min-width: 64px; }
+.stock-qty b { font-size: 1.35em; line-height: 1.1; }
+.stock-qty small { opacity: .65; font-size: .78em; }
+.stock-low { border-inline-start: 3px solid #f59e0b; }
+.stock-negative { border-inline-start: 3px solid #dc2626; }
+.stock-badge-low { background: #fef3c7; color: #92400e; }
+.stock-badge-neg { background: #fee2e2; color: #991b1b; }
+.stock-in { color: #15803d; } .stock-out { color: #b91c1c; }
+.stock-empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 28px 16px; border: 1px dashed var(--border, #e5e7eb); border-radius: 14px; }
+.stock-empty h3 { margin: 0; } .stock-empty p { max-width: 520px; margin: 0; opacity: .8; }
+.stock-recent { margin-top: 14px; } .stock-recent summary { cursor: pointer; font-weight: 600; }
+.stock-recent ul { margin: 8px 0 0; padding-inline-start: 18px; display: grid; gap: 4px; font-size: .9em; }
+.stock-recent small { opacity: .6; }
+.po-ordered { border-inline-start: 3px solid #2563eb; } .po-received { border-inline-start: 3px solid #16a34a; } .po-cancelled { opacity: .6; }
+.po-badge-ordered { background: #dbeafe; color: #1e40af; } .po-badge-received { background: #dcfce7; color: #166534; } .po-badge-cancelled { background: #f3f4f6; color: #4b5563; }
+.po-receive-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.po-receive-list small { opacity: .65; }
+@media (max-width: 640px) { .stock-row { grid-template-columns: minmax(0, 1fr) auto; } .stock-row .domain-actions { grid-column: 1 / -1; } }

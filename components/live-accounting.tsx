@@ -19,6 +19,7 @@ import { BusinessShell } from "./business-shell";
 import { Button, Icon, Modal } from "./ui";
 import { AiShortcuts, BarChart, Donut, KpiGrid, LineChart } from "./accounting-visuals";
 import { MODE_INFO, type AccountingMode } from "@/lib/accounting-modes";
+import { InventoryView, PurchasesView } from "./live-inventory";
 
 type Row = Record<string, unknown> & { id?: string };
 type Field = {
@@ -414,6 +415,8 @@ function AccountingView({ view }: { view: string }) {
     return <Accounts setup={view === "ledger-setup"} />;
   if (view === "journal") return <Journal />;
   if (view === "expenses") return <Expenses />;
+  if (view === "inventory") return <InventoryView />;
+  if (view === "purchases") return <PurchasesView />;
   if (view === "bank") return <Bank />;
   if (view === "payroll") return <Payroll />;
   if (view === "budgets") return <Budgets />;

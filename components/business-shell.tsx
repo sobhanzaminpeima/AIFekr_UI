@@ -37,7 +37,7 @@ const financeGroups = [
   [
     "دریافت و پرداخت",
     "Cash & payments",
-    ["expenses", "bank", "payroll", "owner-statements"],
+    ["expenses", "purchases", "inventory", "bank", "payroll", "owner-statements"],
   ],
   [
     "کنترل و گزارش",
@@ -75,6 +75,8 @@ const icons: Record<string, string> = {
   accounts: "ListChecks",
   "ledger-setup": "SlidersHorizontal",
   expenses: "Wallet",
+  inventory: "Package",
+  purchases: "ShoppingCart",
   bank: "Landmark",
   payroll: "Users",
   "owner-statements": "Receipt",

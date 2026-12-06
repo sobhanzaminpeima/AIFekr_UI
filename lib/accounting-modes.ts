@@ -12,14 +12,14 @@ export const MODE_INFO: { id: AccountingMode; icon: string; fa: string; en: stri
   { id: "professional", icon: "BookOpen", fa: "حرفه‌ای (همه بخش‌ها)", en: "Professional (everything)", faBody: "برای حسابدار: کدینگ، اسناد، دفتر کل، تراز و همه گزارش‌ها.", enBody: "For accountants: chart of accounts, journals, ledger and every report." },
 ];
 
-const ALL = ["overview", "journal", "accounts", "ledger-setup", "expenses", "bank", "payroll", "owner-statements", "budgets", "tax", "close-period", "automation", "assistant"];
+const ALL = ["overview", "journal", "accounts", "ledger-setup", "expenses", "purchases", "inventory", "bank", "payroll", "owner-statements", "budgets", "tax", "close-period", "automation", "assistant"];
 
 export const MODE_VIEWS: Record<AccountingMode, string[]> = {
   str_host: ["overview", "expenses", "owner-statements", "bank", "assistant"],
   real_estate: ["overview", "expenses", "owner-statements", "bank", "tax", "journal", "assistant"],
   freelancer: ["overview", "expenses", "bank", "tax", "assistant"],
-  service: ["overview", "expenses", "bank", "payroll", "budgets", "tax", "journal", "accounts", "assistant"],
-  retail: ["overview", "expenses", "bank", "payroll", "budgets", "tax", "close-period", "journal", "accounts", "assistant"],
+  service: ["overview", "expenses", "purchases", "bank", "payroll", "budgets", "tax", "journal", "accounts", "assistant"],
+  retail: ["overview", "expenses", "purchases", "inventory", "bank", "payroll", "budgets", "tax", "close-period", "journal", "accounts", "assistant"],
   professional: ALL,
 };
 
