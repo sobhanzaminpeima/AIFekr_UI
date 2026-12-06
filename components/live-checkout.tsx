@@ -142,7 +142,7 @@ export function LiveCheckout({ id }: { id: string }) {
       <Link className="pay-back" href={history}><Icon name="ArrowRight" size={16} />{t(["همهٔ پرداخت‌ها و فعال‌سازی", "All payments & activation", "Alle Zahlungen und Aktivierung", "Tüm ödemeler ve etkinleştirme"])}</Link>
       <header className="pay-head">
         <h1>{payment?.gateway === "blupay" ? t(["پرداخت با تتر", "USDT payment", "USDT-Zahlung", "USDT ödemesi"]) : t(["پرداخت بانکی", "Bank transfer", "Banküberweisung", "Banka havalesi"])}</h1>
-        <p>{t(["اطلاعات حساب، مبلغ و رسید؛ همه در یک‌جا.", "Account details, amount and receipt. All in one place.", "Kontodaten, Betrag und Beleg. Alles an einem Ort.", "Hesap bilgileri, tutar ve dekont. Hepsi bir arada."])}</p>
+        <p>{payment?.gateway === "blupay" ? t(["پرداخت با تتر یا ارز دیجیتال؛ بعد از تأیید شبکه، پکیج خودکار فعال می‌شود.", "Pay with USDT or crypto. Your package activates automatically once the network confirms.", "Mit USDT oder Krypto zahlen. Dein Paket wird nach der Netzwerkbestätigung automatisch aktiviert.", "USDT veya kripto ile öde. Ağ onayından sonra paketin otomatik etkinleşir."]) : t(["اطلاعات حساب، مبلغ و رسید؛ همه در یک‌جا.", "Account details, amount and receipt. All in one place.", "Kontodaten, Betrag und Beleg. Alles an einem Ort.", "Hesap bilgileri, tutar ve dekont. Hepsi bir arada."])}</p>
       </header>
       {payment?.gateway !== "blupay" && <ol className="pay-steps" aria-label={t(["مراحل پرداخت", "Payment steps", "Zahlungsschritte", "Ödeme adımları"])}>
         {steps.map((label, i) => {
