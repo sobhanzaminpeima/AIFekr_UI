@@ -407,6 +407,10 @@ export const modules: ModuleSpec[] = [
       ),
       v("inventory", "انبار و کالا", "Stock & products", "records", "StockMovement", { models: ["CrmProduct"] }),
       v("purchases", "خرید و تأمین‌کنندگان", "Purchases & suppliers", "records", "PurchaseOrder", { models: ["AccountingVendor"] }),
+      v("cheques", "چک‌ها", "Cheques", "records", "AccountingCheque", { models: [] }),
+      v("assets", "دارایی‌های ثابت", "Fixed assets", "records", "AccountingFixedAsset", { models: [] }),
+      v("branches", "گزارش شعب", "Branch report", "records", "BusinessWorkspace", { models: [] }),
+      v("import", "ورود از هلو / سپیدار", "Import (Holoo / Sepidar)", "records", "AccountingAccount", { models: [] }),
       v(
         "bank",
         "بانک و تطبیق",

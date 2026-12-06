@@ -20,6 +20,7 @@ import { Button, Icon, Modal } from "./ui";
 import { AiShortcuts, BarChart, Donut, KpiGrid, LineChart } from "./accounting-visuals";
 import { MODE_INFO, type AccountingMode } from "@/lib/accounting-modes";
 import { InventoryView, PurchasesView } from "./live-inventory";
+import { AssetsView, BranchesView, ChequesView, ImportView, TaxPackPicker } from "./live-finance-more";
 
 type Row = Record<string, unknown> & { id?: string };
 type Field = {
@@ -417,6 +418,10 @@ function AccountingView({ view }: { view: string }) {
   if (view === "expenses") return <Expenses />;
   if (view === "inventory") return <InventoryView />;
   if (view === "purchases") return <PurchasesView />;
+  if (view === "cheques") return <ChequesView />;
+  if (view === "assets") return <AssetsView />;
+  if (view === "branches") return <BranchesView />;
+  if (view === "import") return <ImportView />;
   if (view === "bank") return <Bank />;
   if (view === "payroll") return <Payroll />;
   if (view === "budgets") return <Budgets />;
@@ -1564,6 +1569,7 @@ function Tax() {
   }>(base + "reports/vat");
   return (
     <>
+      <TaxPackPicker onDone={rates.reload} />
       <section className="panel">
         <Create
           title={fa ? "نرخ مالیات جدید" : "New tax rate"}

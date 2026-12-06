@@ -37,12 +37,12 @@ const financeGroups = [
   [
     "دریافت و پرداخت",
     "Cash & payments",
-    ["expenses", "purchases", "inventory", "bank", "payroll", "owner-statements"],
+    ["expenses", "purchases", "inventory", "cheques", "assets", "bank", "payroll", "owner-statements"],
   ],
   [
     "کنترل و گزارش",
     "Control & reporting",
-    ["budgets", "tax", "close-period", "automation"],
+    ["budgets", "tax", "branches", "close-period", "import", "automation"],
   ],
   ["همکار هوشمند", "Intelligent assistant", ["assistant"]],
 ] as const;
@@ -77,6 +77,10 @@ const icons: Record<string, string> = {
   expenses: "Wallet",
   inventory: "Package",
   purchases: "ShoppingCart",
+  cheques: "FileCheck",
+  assets: "Armchair",
+  branches: "Building2",
+  import: "Upload",
   bank: "Landmark",
   payroll: "Users",
   "owner-statements": "Receipt",
