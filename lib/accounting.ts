@@ -59,11 +59,14 @@ export function amountLocale(lang: Locale, currency?: string | null) {
   if (lang === "fa" && (currency == null || IRANIAN.has(currency))) return "fa-IR";
   return lang === "de" ? "de-DE" : "en-US";
 }
-export const fmtNum = (lang: Locale, n: number, currency?: string | null) => Math.round(n).toLocaleString(amountLocale(lang, currency));
+/** Toman/Rial have no minor unit; every other currency keeps its pence/cents (12.50 GBP must not read 13). */
+const wholeOnly = (currency?: string | null) => !currency || currency === "IRT" || currency === "IRR";
+export const fmtNum = (lang: Locale, n: number, currency?: string | null) =>
+  wholeOnly(currency) ? Math.round(n).toLocaleString(amountLocale(lang, currency)) : (Math.round(n * 100) / 100).toLocaleString(amountLocale(lang, currency), { maximumFractionDigits: 2 });
 export const fmtDate = (lang: Locale, d: string | Date, currency?: string | null) => new Date(d).toLocaleDateString(amountLocale(lang, currency));
 export const fmtMonth = (lang: Locale, d: string | Date, currency?: string | null) => new Date(d).toLocaleDateString(amountLocale(lang, currency), { year: "numeric", month: "long" });
 /** The owner-statement amounts: digits follow the statement's currency only. */
-export const fmtStatement = (n: number, currency?: string) => Math.round(n).toLocaleString(currency === "IRT" || currency === "IRR" ? "fa-IR" : "en-US");
+export const fmtStatement = (n: number, currency?: string) => wholeOnly(currency) ? Math.round(n).toLocaleString(currency ? "fa-IR" : "en-US") : (Math.round(n * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 /** A ledger account's name for a reader; the account's own (Persian) name when untranslated. */
 export function accountName(account: { name: string; nameEn?: string | null; nameDe?: string | null; nameTr?: string | null }, lang: Locale) {
