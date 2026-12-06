@@ -44,7 +44,7 @@ export function LivePlans() {
   const [error, setError] = useState("");
   const [quote, setQuote] = useState<Quote | null>(null);
   // The buyer's payment routes, decided by the main site (lib/payment/routing): currency and gateway.
-  const [routes, setRoutes] = useState<{ options: { currency: string; gateway: string }[]; preferred: string | null } | null>(null);
+  const [routes, setRoutes] = useState<{ options: { currency: string; gateway: string }[]; preferred: string | null; usdt?: boolean } | null>(null);
   const [payCurrency, setPayCurrency] = useState<string | null>(null);
   useEffect(() => {
     fetch("/api/payment/options", { credentials: "include", cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
@@ -121,12 +121,12 @@ export function LivePlans() {
     } catch (e) { setError(e instanceof Error ? e.message : tx("خطا", "Error")); }
     finally { setBusy(""); }
   }
-  async function pay() {
+  async function pay(method?: "usdt") {
     if (!quote) return;
-    setBusy("pay"); setError("");
+    setBusy(method || "pay"); setError("");
     try {
       const purchasedVideo = videoSku(quote.planCode);
-      const r = await fetch("/api/payment/create", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: quote.planCode, period: quote.period, currency: quote.currency === "IRT" ? "IRR" : quote.currency, quoteId: quote.id, selectStudentAccount: group === "STUDENT", returnPath: purchasedVideo ? videoWorkspacePath(purchasedVideo) : new URLSearchParams(location.search).get("returnTo") || undefined }) });
+      const r = await fetch("/api/payment/create", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: quote.planCode, period: quote.period, currency: quote.currency === "IRT" ? "IRR" : quote.currency, quoteId: quote.id, method, selectStudentAccount: group === "STUDENT", returnPath: purchasedVideo ? videoWorkspacePath(purchasedVideo) : new URLSearchParams(location.search).get("returnTo") || undefined }) });
       const b = await r.json().catch(() => ({}));
       if (b.error === "FITNESS_ONBOARDING_REQUIRED") { location.href = "/fitness?tab=profile"; return; }
       if (!r.ok || !b.paymentUrl) throw Error(b.error ? readable(String(b.error)) : tx("شروع پرداخت ممکن نشد", "Could not start the payment"));
@@ -146,6 +146,7 @@ export function LivePlans() {
           <strong className="plan-price">{money(quote.amountMinor, quote.currency)}</strong>
           <p>{tx("پس از پرداخت به کارخانه ویدیو بازمی‌گردید.", "After payment, you’ll return to Video Factory.")}</p>
           <Button variant="primary" disabled={busy === "pay"} onClick={() => void pay()}>{busy === "pay" ? "…" : tx("پرداخت با زرین‌پال", "Pay with Zarinpal")}</Button>
+          {routes?.usdt && <Button disabled={!!busy} onClick={() => void pay("usdt")}>{busy === "usdt" ? "…" : tx("پرداخت با تتر (USDT)", "Pay with USDT (crypto)")}</Button>}
         </> : !error && <p role="status">{tx("در حال دریافت قیمت…", "Loading price…")}</p>}
       {error && <><p role="alert">{error}</p><Button onClick={() => setQuoteRevision(i => i + 1)}>{tx("دریافت دوباره قیمت", "Refresh price")}</Button></>}
     </article></section>;
@@ -210,6 +211,7 @@ export function LivePlans() {
           <p className="muted">{tx("این مبلغ تا ۱۵ دقیقه ثابت می‌ماند.", "This price is held for 15 minutes.")}</p>
           <p className="muted">{quote.currency === "IRT" ? tx("پرداخت با درگاه زرین‌پال.", "Payment with Zarinpal.") : tx("پرداخت با انتقال بانکی و ارسال رسید.", "Payment by bank transfer and receipt upload.")}</p>
           <Button variant="primary" className="full" disabled={busy === "pay"} onClick={() => void pay()}>{busy === "pay" ? "…" : tx("پرداخت", "Pay")}</Button>
+          {routes?.usdt && <Button className="full" disabled={!!busy} onClick={() => void pay("usdt")}>{busy === "usdt" ? "…" : tx("پرداخت با تتر (USDT)", "Pay with USDT (crypto)")}</Button>}
         </Modal>
       )}
     </section>

@@ -5,7 +5,7 @@ import { useShell } from "./live-shell-context";
 import { Button, Icon } from "./ui";
 import { useLiveData, liveRows } from "./live-module-kit";
 
-type Payment = { id: string; plan: string; status: string; periodMonths: number; transferCurrency: string; transferMinor: number; bankSnapshot: string; receiptAt: string | null; reviewNote: string | null; entitlementSnapshot: string };
+type Payment = { id: string; plan: string; status: string; gateway?: string; periodMonths: number; transferCurrency: string; transferMinor: number; bankSnapshot: string; receiptAt: string | null; reviewNote: string | null; entitlementSnapshot: string };
 type Four = readonly [string, string, string, string];
 const LANGS = ["fa", "en", "de", "tr"] as const;
 
@@ -31,6 +31,7 @@ export function LiveCheckout({ id }: { id: string }) {
   const [preview, setPreview] = useState("");
   const [copied, setCopied] = useState("");
   const [transferred, setTransferred] = useState(false);
+  const [crypto, setCrypto] = useState(false);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const request = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -67,6 +68,21 @@ export function LiveCheckout({ id }: { id: string }) {
     return () => { window.clearInterval(interval); document.removeEventListener("visibilitychange", refresh); };
   }, [payment?.status, load]);
 
+  /** Pays this order with USDT on BluPay's page; the order activates when BluPay confirms the payment. */
+  async function payUsdt() {
+    if (crypto) return;
+    setCrypto(true); setError("");
+    try {
+      const response = await fetch("/api/payment/" + encodeURIComponent(id) + "/blupay", { method: "POST", credentials: "include" });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.paymentUrl) throw Error(body.error || "");
+      location.href = body.paymentUrl;
+    } catch (e) {
+      setError((e instanceof Error && e.message) || t(["پرداخت با تتر فعلاً ممکن نیست.", "USDT payment is unavailable right now.", "USDT-Zahlung derzeit nicht verfügbar.", "USDT ödemesi şu anda kullanılamıyor."]));
+      setCrypto(false);
+    }
+  }
+
   function acknowledge() {
     setTransferred(true);
     try { localStorage.setItem("aifekr-transfer-" + id, "1"); } catch {}
@@ -100,7 +116,10 @@ export function LiveCheckout({ id }: { id: string }) {
     } finally { setBusy(false); }
   }
 
-  const bank = bankOf(payment?.bankSnapshot ?? null);
+  const usdt = payment?.gateway === "blupay";
+  let usdtUrl = "";
+  try { usdtUrl = usdt ? String(JSON.parse(payment?.bankSnapshot || "{}").paymentUrl || "") : ""; } catch {}
+  const bank = usdt ? null : bankOf(payment?.bankSnapshot ?? null);
   const approved = payment?.status === "SUCCESS";
   const rejected = payment?.status === "REJECTED";
   const pendingReview = payment?.status === "PENDING" && !!payment.receiptAt;
@@ -122,18 +141,33 @@ export function LiveCheckout({ id }: { id: string }) {
     <div className="pay-page">
       <Link className="pay-back" href={history}><Icon name="ArrowRight" size={16} />{t(["همهٔ پرداخت‌ها و فعال‌سازی", "All payments & activation", "Alle Zahlungen und Aktivierung", "Tüm ödemeler ve etkinleştirme"])}</Link>
       <header className="pay-head">
-        <h1>{t(["پرداخت بانکی", "Bank transfer", "Banküberweisung", "Banka havalesi"])}</h1>
+        <h1>{payment?.gateway === "blupay" ? t(["پرداخت با تتر", "USDT payment", "USDT-Zahlung", "USDT ödemesi"]) : t(["پرداخت بانکی", "Bank transfer", "Banküberweisung", "Banka havalesi"])}</h1>
         <p>{t(["اطلاعات حساب، مبلغ و رسید؛ همه در یک‌جا.", "Account details, amount and receipt. All in one place.", "Kontodaten, Betrag und Beleg. Alles an einem Ort.", "Hesap bilgileri, tutar ve dekont. Hepsi bir arada."])}</p>
       </header>
-      <ol className="pay-steps" aria-label={t(["مراحل پرداخت", "Payment steps", "Zahlungsschritte", "Ödeme adımları"])}>
+      {payment?.gateway !== "blupay" && <ol className="pay-steps" aria-label={t(["مراحل پرداخت", "Payment steps", "Zahlungsschritte", "Ödeme adımları"])}>
         {steps.map((label, i) => {
           const done = approved || i < step;
           return <li key={label} className={done ? "done" : i === step ? "now" : ""} aria-current={!done && i === step ? "step" : undefined}><span>{done ? <Icon name="Check" size={14} /> : (i + 1).toLocaleString(lang)}</span>{label}</li>;
         })}
-      </ol>
+      </ol>}
       {error && <div className="pay-alert" role="alert">{error}{!payment && <Button onClick={() => void load()}>{t(["تلاش مجدد", "Retry", "Erneut versuchen", "Tekrar dene"])}</Button>}</div>}
       {loading && !payment && <p role="status">{t(["در حال بارگذاری…", "Loading…", "Wird geladen…", "Yükleniyor…"])}</p>}
-      {payment && (
+      {payment && usdt && (
+        <section className="pay-summary" aria-live="polite">
+          <small>{t(["پرداخت با تتر (USDT)", "USDT payment", "USDT-Zahlung", "USDT ödemesi"])}</small>
+          <h2><bdi>{planName}</bdi></h2>
+          <div className={"pay-status" + (approved ? " ok" : payment.status === "FAILED" ? " bad" : "")} role="status">
+            <Icon name={approved ? "CircleCheck" : payment.status === "FAILED" ? "CircleX" : "Clock3"} size={30} />
+            <h3>{approved ? t(["پرداخت تأیید شد و پکیج فعال است.", "Payment confirmed. Your package is active.", "Zahlung bestätigt. Dein Paket ist aktiv.", "Ödeme onaylandı. Paketin etkin."]) : payment.status === "FAILED" ? t(["مهلت این فاکتور تمام شد یا لغو شد.", "This invoice expired or was cancelled.", "Diese Rechnung ist abgelaufen oder storniert.", "Bu fatura süresi doldu veya iptal edildi."]) : t(["منتظر تأیید شبکه؛ بعد از پرداخت، این صفحه خودکار به‌روز می‌شود.", "Waiting for network confirmation. This page updates automatically after you pay.", "Warte auf Netzwerkbestätigung. Diese Seite aktualisiert sich automatisch.", "Ağ onayı bekleniyor. Ödemeden sonra bu sayfa otomatik güncellenir."])}</h3>
+            {payment.reviewNote && <p><bdi>{payment.reviewNote}</bdi></p>}
+            {payment.status === "PENDING" && usdtUrl && <a className="btn primary full" href={usdtUrl}>{t(["رفتن به صفحهٔ پرداخت تتر", "Open the USDT payment page", "USDT-Zahlungsseite öffnen", "USDT ödeme sayfasını aç"])}</a>}
+            {approved && <Link className="btn primary full" href={fitness ? "/fitness" : student ? "/student" : "/home"}>{t(["ورود به پنل", "Open workspace", "Arbeitsbereich öffnen", "Panele git"])}</Link>}
+            {payment.status === "FAILED" && <Link className="btn" href="/plans">{t(["سفارش دوباره", "Order again", "Erneut bestellen", "Tekrar sipariş ver"])}</Link>}
+            {payment.status === "PENDING" && <Button disabled={loading} onClick={() => void load()}>{t(["بررسی وضعیت", "Refresh status", "Status aktualisieren", "Durumu yenile"])}</Button>}
+          </div>
+        </section>
+      )}
+      {payment && !usdt && (
         <div className="pay-grid">
           <section aria-label={t(["اطلاعات انتقال", "Transfer details", "Überweisungsdaten", "Havale bilgileri"])}>
             {bank ? (
@@ -152,6 +186,7 @@ export function LiveCheckout({ id }: { id: string }) {
             </div>
             <span className="sr-only" role="status">{copied && t(["کپی شد", "Copied", "Kopiert", "Kopyalandı"])}</span>
             <p className="pay-note"><Icon name="ShieldCheck" size={18} />{t(["مبلغ دقیق را منتقل کنید. اشتراک فقط پس از بررسی و تأیید ادمین فعال می‌شود.", "Transfer the exact amount. Your subscription activates only after admin approval.", "Überweisen Sie den genauen Betrag. Aktivierung erst nach Admin-Freigabe.", "Tam tutarı havale edin. Abonelik yalnızca yönetici onayından sonra etkinleşir."])}</p>
+            {canUpload && !transferred && <Button className="full" disabled={crypto} onClick={() => void payUsdt()}>{crypto ? "…" : t(["به‌جای حواله، با تتر (USDT) پرداخت کن", "Pay with USDT (crypto) instead", "Stattdessen mit USDT (Krypto) zahlen", "Bunun yerine USDT (kripto) ile öde"])}</Button>}
             {canUpload && !transferred && <Button variant="primary" className="full" onClick={acknowledge}>{t(["انتقال را انجام دادم؛ ارسال رسید", "I transferred the amount · upload receipt", "Überwiesen · Beleg hochladen", "Havale yaptım · dekont yükle"])}</Button>}
           </section>
           <section className="pay-summary">

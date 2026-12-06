@@ -56,10 +56,10 @@ export function LiveCredits({ fitness = false }: { fitness?: boolean }) {
     if (q === "failed") toast.error(s["Payment failed"]);
   }, [s, fitness]);
 
-  async function buy(tierId: string) {
+  async function buy(tierId: string, method?: "usdt") {
     setBuying(tierId);
     try {
-      const res = await fetch("/api/credits/purchase", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ tierId, currency: locale === "fa" ? "IRR" : locale === "tr" ? "TRY" : "USD", context: fitness ? "FITNESS" : undefined }) });
+      const res = await fetch("/api/credits/purchase", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ tierId, currency: locale === "fa" ? "IRR" : locale === "tr" ? "TRY" : "USD", context: fitness ? "FITNESS" : undefined, method }) });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       location.href = data.paymentUrl;
@@ -145,7 +145,7 @@ export function LiveCredits({ fitness = false }: { fitness?: boolean }) {
           })}
         </div>
       )}
-      {confirm&&<Modal title={locale==='fa'?'بررسی خرید کردیت':'Review credit purchase'} onClose={()=>{if(!buying)setConfirm(null)}}><h3>{n(confirm.creditsAmount)} {s['credits']}</h3><p>{price(confirm.priceToman)}</p><p>{locale==='fa'?'پرداخت با زرین‌پال؛ این خرید، اشتراک شما را تمدید نمی‌کند.':'Bank transfer and receipt upload. Buying credits does not renew your subscription.'}</p><Button variant="primary" disabled={!!buying||(locale!=='fa'&&(!rates?.usdToToman||locale==='tr'&&!rates.usdToTry))} onClick={()=>void buy(confirm.id)}>{buying?'…':s['Buy']}</Button></Modal>}
+      {confirm&&<Modal title={locale==='fa'?'بررسی خرید کردیت':'Review credit purchase'} onClose={()=>{if(!buying)setConfirm(null)}}><h3>{n(confirm.creditsAmount)} {s['credits']}</h3><p>{price(confirm.priceToman)}</p><p>{locale==='fa'?'پرداخت با زرین‌پال؛ این خرید، اشتراک شما را تمدید نمی‌کند.':'Bank transfer and receipt upload. Buying credits does not renew your subscription.'}</p><Button variant="primary" disabled={!!buying||(locale!=='fa'&&(!rates?.usdToToman||locale==='tr'&&!rates.usdToTry))} onClick={()=>void buy(confirm.id)}>{buying?'…':s['Buy']}</Button><Button disabled={!!buying} onClick={()=>void buy(confirm.id,'usdt')}>{locale==='fa'?'پرداخت با تتر (USDT)':'Pay with USDT (crypto)'}</Button></Modal>}
       <section className="panel">
         <h2>{s["Credit purchases"]}</h2>
         {!purchases.length ? <p className="muted">{s["No transactions yet."]}</p> : purchases.map((p) => (
