@@ -27,8 +27,9 @@ import {
   periodDiscount,
 } from "@/lib/billing";
 import { useSearchParams } from "next/navigation";
-export function Plans() {
-  return useSite() ? <LivePlans /> : <DemoPlans />;
+/** `embedded`: shown inside another page (the home page), so its title is an h2, not a second h1. */
+export function Plans({ embedded = false }: { embedded?: boolean } = {}) {
+  return useSite() ? <LivePlans embedded={embedded} /> : <DemoPlans />;
 }
 function DemoPlans() {
   const { fa, t, n, price, tl } = useApp();

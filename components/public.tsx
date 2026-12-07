@@ -58,7 +58,7 @@ export function Landing() {
           )}
         </h1>
         <p>
-          {tl("از یک گفتگوی ساده تا خلق تصویر، رشد کسب‌وکار و یادگیری؛ دنیای هوش مصنوعی، به زبان تو.", "From a simple conversation to creating something extraordinary. Your business, your learning, your world. All in one thoughtful space.")}
+          {tl("ای آی فکر یک پلتفرم هوش مصنوعی فارسی است: چت با چند مدل هوش مصنوعی، ساخت تصویر، صدا و ویدیو، CRM و حسابداری برای کسب‌وکارها، ابزارهای املاک و ابزار مطالعه برای دانشجوها. با سهمیهٔ رایگان روزانه شروع کنید؛ ابزارهای AI با اعتبار کار می‌کنند.", "AIFekr is a Persian-first AI platform: chat with several AI models, create images, voice and video, run a CRM and accounting for your business, plus real-estate and study tools. Start with a free daily allowance; AI tools run on credits.")}
         </p>
         <div className="hero-actions">
           <Link href="/register" className="btn primary large">
@@ -372,7 +372,7 @@ export function Landing() {
         </div>}
       </section>
       <section className="public-section" id="pricing">
-        <Plans />
+        <Plans embedded />
       </section>
       <section className="public-section security-strip">
         <Icon name="ShieldCheck" size={35} />

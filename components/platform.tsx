@@ -84,6 +84,7 @@ import { LiveAdminReCatalog } from "./live-admin-re-catalog";
 import { LiveAdminConnect } from "./live-admin-connect";
 import { LiveAgentSite, LiveSharedListing } from "./live-agent-site";
 import { LiveSeoIntelligenceAdmin } from "./live-admin-seo-intel";
+import { LiveAiVisibility } from "./live-admin-ai-visibility";
 import { LiveAdminPlay } from "./live-admin-play";
 import { LiveExplore } from "./live-explore";
 import { Live1980s } from "./live-1980s";
@@ -182,6 +183,7 @@ function LivePlatform({ path }: { path: string }) {
         : path === "/admin/real-estate-catalog" ? <div className="admin-live-page"><LiveAdminReCatalog /></div>
         : path === "/admin/connect" ? <div className="admin-live-page"><LiveAdminConnect /></div>
         : path === "/admin/seo-intelligence" ? <div className="admin-live-page"><LiveSeoIntelligenceAdmin /></div>
+        : path === "/admin/ai-visibility" ? <div className="admin-live-page"><LiveAiVisibility /></div>
         : path === "/admin/play" ? <div className="admin-live-page"><LiveAdminPlay /></div>
         : /^\/admin\/customer-growth\/[^/]+$/.test(path) ? <div className="admin-live-page"><LiveGrowthCustomer key={path} id={decodeURIComponent(path.split("/")[3])} /></div>
         : path === "/admin/invites/manage" ? <div className="admin-live-page"><LiveInviteRegister /></div>
