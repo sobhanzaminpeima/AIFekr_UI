@@ -21,6 +21,7 @@ import { AiShortcuts, BarChart, Donut, KpiGrid, LineChart } from "./accounting-v
 import { MODE_INFO, type AccountingMode } from "@/lib/accounting-modes";
 import { InventoryView, PurchasesView } from "./live-inventory";
 import { AssetsView, BranchesView, ChequesView, ImportView, TaxPackPicker } from "./live-finance-more";
+import { VoiceAccounting } from "./live-voice-accounting";
 
 type Row = Record<string, unknown> & { id?: string };
 type Field = {
@@ -431,6 +432,7 @@ function AccountingView({ view }: { view: string }) {
   if (view === "assistant")
     return (
       <>
+        <VoiceAccounting />
         <Assistant />
         <FinancialIntelligence />
       </>
