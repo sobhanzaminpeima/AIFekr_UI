@@ -19,6 +19,7 @@ type Draft = {
     contacts: { id: string; name: string }[];
     invoices: { id: string; number: string; left: number; currency: string }[];
     accounts: { code: string; name: string }[];
+    properties?: { id: string; title: string }[];
   };
   answer?: string | null;
 };
@@ -37,11 +38,11 @@ const LABELS: Record<string, [string, string]> = {
   amount: ["مبلغ", "Amount"], currency: ["ارز", "Currency"], date: ["تاریخ", "Date"],
   accountCode: ["حساب", "Account"], vendorId: ["تأمین‌کننده", "Vendor"], invoiceId: ["فاکتور", "Invoice"],
   partyName: ["طرف حساب", "Party"], chequeNumber: ["شماره چک", "Cheque no."], dueDate: ["سررسید", "Due date"],
-  bankName: ["بانک", "Bank"], description: ["شرح", "Description"],
+  bankName: ["بانک", "Bank"], propertyId: ["ملک / واحد", "Property / unit"], description: ["شرح", "Description"],
 };
 const FIELDS_BY_INTENT: Record<string, string[]> = {
-  expense: ["amount", "currency", "date", "accountCode", "vendorId", "description"],
-  supplier_payment: ["amount", "currency", "date", "accountCode", "vendorId", "description"],
+  expense: ["amount", "currency", "date", "accountCode", "propertyId", "vendorId", "description"],
+  supplier_payment: ["amount", "currency", "date", "accountCode", "propertyId", "vendorId", "description"],
   customer_payment: ["amount", "currency", "date", "invoiceId", "description"],
   cheque_received: ["amount", "currency", "date", "partyName", "chequeNumber", "dueDate", "bankName", "description"],
   cheque_issued: ["amount", "currency", "date", "partyName", "chequeNumber", "dueDate", "bankName", "description"],
@@ -161,6 +162,7 @@ export function VoiceAccounting() {
                 {t(LABELS[k])}{miss ? (fa ? " (لازم)" : " (required)") : ""}
                 {k === "currency" ? <select {...common} onChange={(e) => set(k, e.target.value)}><option value="">—</option>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select>
                   : k === "accountCode" ? <select {...common} onChange={(e) => set(k, e.target.value)}><option value="">—</option>{draft.candidates.accounts.map((a) => <option key={a.code} value={a.code}>{a.code} · {a.name}</option>)}</select>
+                  : k === "propertyId" ? <select {...common} onChange={(e) => set(k, e.target.value)}><option value="">{fa ? "— بدون ملک (هزینهٔ عمومی)" : "— none (general cost)"}</option>{(draft.candidates.properties || []).map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select>
                   : k === "vendorId" ? <select {...common} onChange={(e) => set(k, e.target.value)}><option value="">—</option>{draft.candidates.vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select>
                   : k === "invoiceId" ? <select {...common} onChange={(e) => set(k, e.target.value)}><option value="">—</option>{draft.candidates.invoices.map((i) => <option key={i.id} value={i.id}>{i.number} · {i.left} {i.currency}</option>)}</select>
                   : <input {...common} type={k === "amount" ? "number" : ["date", "dueDate"].includes(k) ? "date" : "text"} onChange={(e) => set(k, e.target.value)} />}
