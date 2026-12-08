@@ -60,7 +60,7 @@ export function FeatureAnnouncement({ path }: { path: string }) {
         <p>{say("body")}</p>
         <p className="feature-announce-free"><Icon name="Gift" size={15} /> {say("free")}</p>
         <div className="feature-announce-actions">
-          <Link href="/live" className="btn primary" onClick={dismiss}><Icon name="AudioLines" size={17} /> {say("go")}</Link>
+          <Link href="/chat?live=1" className="btn primary" onClick={dismiss}><Icon name="AudioLines" size={17} /> {say("go")}</Link>
           <button className="btn" onClick={dismiss}>{say("later")}</button>
         </div>
       </div>

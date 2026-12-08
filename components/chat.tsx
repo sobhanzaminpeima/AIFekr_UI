@@ -21,7 +21,8 @@ export function Chat({ persona }: { persona?: string }) {
   const live = lc.enabled;
   useEffect(()=>{try{const raw=sessionStorage.getItem('aifekr-edit-draft');if(!raw)return;const draft=JSON.parse(raw);if(location.pathname==='/chat/'+draft.id&&typeof draft.text==='string'){setPrompt(draft.text);sessionStorage.removeItem('aifekr-edit-draft');}}catch{}},[]);
   const [templatesOpen, setTemplatesOpen] = useState(false);
-  const [liveOpen, setLiveOpen] = useState(false);
+  // AIFekr Live lives in the chat: ?live=1 (home card, announcement) opens it on arrival.
+  const [liveOpen, setLiveOpen] = useState(() => query.get("live") === "1");
   const referenceRef = useRef<HTMLInputElement>(null);
   const [prompt, setPrompt] = useState(query.get("prompt") || "");
   const [messages, setMessages] = useState<Message[]>([]);

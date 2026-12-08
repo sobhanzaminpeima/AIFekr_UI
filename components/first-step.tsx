@@ -38,7 +38,7 @@ export function FirstStep({ isNew, credits }: { isNew: boolean; credits: number 
   const go = (moduleId: string) => growthEvent("onboarding_step_completed", { moduleId, metadata: { step: "home_first_step" } });
   const items = [
     { href: "/voice-studio", icon: "AudioLines", title: say("voice"), note: say("voiceNote"), id: "voice-studio" },
-    { href: "/live", icon: "Mic", title: say("live"), note: say("liveNote"), id: "live" },
+    { href: "/chat?live=1", icon: "Mic", title: say("live"), note: say("liveNote"), id: "live" },
     { href: "/chat", icon: "MessagesSquare", title: say("chat"), note: say("chatNote"), id: "chat" },
   ];
   return (

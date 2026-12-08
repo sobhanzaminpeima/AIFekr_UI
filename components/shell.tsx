@@ -17,7 +17,6 @@ import { uniqueSidebarTools } from "@/lib/sidebar-navigation";
 const nav: [string, TranslationKey, string][] = [
   ["/home", "home", "LayoutDashboard"],
   ["/chat", "chat", "MessagesSquare"],
-  ["/live", "live", "AudioLines"],
   ["/create", "create", "Sparkles"],
   ["/business", "business", "BriefcaseBusiness"],
   ["/seo", "seo", "Search"],
@@ -122,7 +121,7 @@ export function Shell({
     sidebarItems.splice(at + 1, 0, {href:"/academy",label:tl("آکادمی و دوره‌ها","Academy & courses"),icon:"BookOpen"});
   }
   const navGroups = [
-    { label: tl("فضای کار", "Workspace"), paths: ["/home", "/chat", "/live"] },
+    { label: tl("فضای کار", "Workspace"), paths: ["/home", "/chat"] },
     { label: tl("تولید محتوا", "Content creation"), paths: ["/create", "/video-factory"] },
     { label: tl("کسب‌وکار", "Business"), paths: ["/business", "/accounting", "/seo"] },
     { label: tl("یادگیری و سلامت", "Learning & health"), paths: ["/learn", "/academy", "/fit/dashboard"] },

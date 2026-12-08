@@ -138,7 +138,7 @@ export function Dashboard() {
   if (Boolean(live)) {
     const shortcuts = [
       ["/chat", "MessageCircle", "orange", "گفتگو", "Chat", "پرسش، ایده‌پردازی و حل مسئله", "Ask, brainstorm and solve"],
-      ["/live", "AudioLines", "purple", "AIFekr Live", "AIFekr Live", "گفتگوی صوتی با هوش مصنوعی", "Talk to AI"],
+      ["/chat?live=1", "AudioLines", "purple", "AIFekr Live", "AIFekr Live", "گفتگوی صوتی با هوش مصنوعی", "Talk to AI"],
       ["/create", "Sparkles", "pink", "استودیو خلاقیت", "Creative studio", "تولید تصویر، ویدیو و موسیقی", "Create images, video and music"],
       ["/crm", "BriefcaseBusiness", "purple", "CRM", "CRM", "مدیریت مشتریان و فروش", "Manage customers and sales"],
       ...(live?.access.hideBusiness ? [] : [["/accounting", "Receipt", "green", "حسابداری و مالی", "Accounting", "درآمد، هزینه، بانک و تسویه با مالک", "Income, expenses, bank and owner statements"]]),
