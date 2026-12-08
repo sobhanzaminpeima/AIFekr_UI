@@ -559,7 +559,7 @@ function StrPortfolio({ onClose, onOpenUnit }: { onClose: () => void; onOpenUnit
       .catch((e) => { if (live) setError((e as Error).message); });
     return () => { live = false; };
   }, [month, get]);
-  const fmt = (n: number) => Math.round(n).toLocaleString();
+  const fmt = (n: number) => Math.round(n).toLocaleString((typeof document === "undefined" || document.documentElement.lang === "fa") ? "fa-IR" : "en-US");
   const shift = (delta: number) => { const [y, m] = month.split("-").map(Number); setData(null); setMonth(new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7)); };
   const state = (u: StrUnit, day: number) => {
     const t = Date.UTC(+month.slice(0, 4), +month.slice(5, 7) - 1, day);
@@ -676,7 +676,7 @@ function OccupancyCalendar({ propertyId, onClose }: { propertyId: string; onClos
   const REASONS: Record<string, [string, string]> = { overlap: ["تداخل با رزرو دیگر", "overlaps another booking"], cancelled: ["لغوشده", "cancelled"], dates: ["تاریخ نامعلوم", "unreadable dates"], other_listing: ["آگهی دیگر", "other listing"] };
   const why = (r: string) => (REASONS[r] ? tl(...REASONS[r]) : r.startsWith("type:") ? tl("ردیف واریز یا تعدیل", "payout/adjustment row") : r);
   const confirmed = data?.bookings.filter((b) => b.status === "confirmed" || b.status === "blocked") ?? [];
-  const num = (v: number | null | undefined) => (v == null ? null : v.toLocaleString());
+  const num = (v: number | null | undefined) => (v == null ? null : v.toLocaleString((typeof document === "undefined" || document.documentElement.lang === "fa") ? "fa-IR" : "en-US"));
   const field = (k: keyof typeof blank, fa: string, en: string) => (
     <label key={k}>{tl(fa, en)}<input inputMode="decimal" dir="ltr" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
   );
@@ -940,10 +940,11 @@ function PropertyDetail({ property, onClose, onChanged }: { property: PropertyRo
             [s("Property type: "), L("PROPERTY_TYPE_LABEL", property.propertyType)],
             [s("Price: "), shortTerm ? (property.nightlyPrice ? `${fmtPrice(property.nightlyPrice, property.currency)} / ${s("night")}` : "—") : fmtPrice(property.price, property.currency)],
             ...(shortTerm && property.bookingLink ? [[s("Booking link: "), property.bookingLink]] : []),
-            [s("Address: "), property.address + (property.city ? `، ${property.city}` : "")],
+            [s("Address: "), property.address + (property.city ? `${/[؀-ۿ]/.test(property.address) ? "،" : ","} ${property.city}` : "")],
             ...(details ? [[s("Details: "), details]] : []),
             ...(property.description ? [[s("Description: "), property.description]] : []),
           ] as [string, string][]).map(([a, b]) => <div key={a}><dt>{a.replace(/:\s*$/, "")}</dt><dd>{b.startsWith("http") ? <a href={b} target="_blank" rel="noopener noreferrer">{b}</a> : b}</dd></div>)}
+          {property.description && <TranslateText text={property.description} />}
         </dl>
       )}
       <section className="crm-subsection">
@@ -1446,5 +1447,32 @@ function CommissionSplits({ agents }: { agents: PerformanceRow[] }) {
         ))}</tbody>
       </table>
     </section>
+  );
+}
+
+/** For text written in Persian shown on a non-Persian page: one click translates it for display (nothing is saved). */
+function TranslateText({ text }: { text: string }) {
+  const [out, setOut] = useState(""), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const lang = typeof document === "undefined" ? "fa" : document.documentElement.lang || "fa";
+  if (lang === "fa" || !/[؀-ۿ]/.test(text)) return null;
+  const label = lang === "de" ? ["Übersetzen", "Übersetzung"] : lang === "tr" ? ["Çevir", "Çeviri"] : ["Translate", "Translation"];
+  return (
+    <div>
+      <dt>{label[1]}</dt>
+      <dd>
+        {out ? <span style={{ whiteSpace: "pre-wrap" }}>{out}</span> : (
+          <button type="button" className="link-button" disabled={busy} onClick={async () => {
+            setBusy(true); setErr("");
+            try {
+              const r = await fetch("/api/ai/translate", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, target: lang }) });
+              const d = await r.json().catch(() => ({}));
+              if (!r.ok) throw Error(d.error || "Translation failed");
+              setOut(d.translated);
+            } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+          }}>{busy ? "…" : label[0]}</button>
+        )}
+        {err && <small role="alert"> {err}</small>}
+      </dd>
+    </div>
   );
 }

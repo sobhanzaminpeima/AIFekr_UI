@@ -146,7 +146,7 @@ function UpgradeBanner() {
       .catch(() => setPlans([]));
   }, []);
   const fa = lang === "fa";
-  const money = (minor: number, currency: string) => currency === "IRT" ? `${minor.toLocaleString("fa-IR")} تومان` : new Intl.NumberFormat(lang, { style: "currency", currency }).format(minor / 100);
+  const money = (minor: number, currency: string) => currency === "IRT" ? (lang === "fa" ? `${minor.toLocaleString("fa-IR")} تومان` : `${minor.toLocaleString("en-US")} Toman`) : new Intl.NumberFormat(lang, { style: "currency", currency }).format(minor / 100);
   return (
     <div className="panel crm-upgrade">
       <div><strong>{c.upgrade.banner}</strong><p>{c.upgrade.bannerSub}</p></div>

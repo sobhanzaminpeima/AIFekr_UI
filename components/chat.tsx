@@ -218,11 +218,11 @@ export function Chat({ persona }: { persona?: string }) {
           {messages.map((m, i) => (
             <article key={i} className={`message ${m.role}`}>
               <span className={m.role === "assistant" ? "ai-avatar" : "avatar"}>
-                {m.role === "assistant" ? "✦" : "س"}
+                {m.role === "assistant" ? "✦" : fa ? "س" : "Y"}
               </span>
               <div>
                 <strong>
-                  {m.role === "assistant" ? "ای آی فکر" : fa ? "شما" : "You"}
+                  {m.role === "assistant" ? (fa ? "ای آی فکر" : "AIFekr") : fa ? "شما" : "You"}
                 </strong>
                 <div className="message-text">
                   {m.text || (
@@ -477,7 +477,7 @@ function LiveMessageView({ m, i, lc, onEdit, onShare }: { m: LiveMessage; i: num
     <article className={`message ${m.role}`}>
       <span className={m.role === "assistant" ? "ai-avatar" : "avatar"}>{m.role === "assistant" ? "✦" : "✎"}</span>
       <div>
-        <strong>{m.role === "assistant" ? "ای آی فکر" : lc.lang === "fa" ? "شما" : "You"}</strong>
+        <strong>{m.role === "assistant" ? (lc.lang === "fa" ? "ای آی فکر" : "AIFekr") : lc.lang === "fa" ? "شما" : "You"}</strong>
         {m.documents?.map((d, x) => <details key={x} className="doc-attachment"><summary>📎 {d.name}</summary><p>{d.text.slice(0, 2000)}</p></details>)}
         {m.role === "assistant" ? (
           m.media ? <MediaResult media={m.media} lc={lc} /> : (

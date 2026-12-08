@@ -132,7 +132,9 @@ export const INDUSTRIES = ["real-estate", "construction", "clinic", "restaurant"
 export function localizedName(item: { name: string; nameEn: string | null; nameDe: string | null }, lang: Locale): string {
   return lang === "en" ? (item.nameEn || item.name) : lang === "de" ? (item.nameDe || item.name) : item.name;
 }
-export const fmtMoney = (n: number) => new Intl.NumberFormat("fa-IR").format(n);
+/** The page's language (set on <html lang>): numbers and dates follow it instead of always being Persian. */
+const pageLang = () => (typeof document !== "undefined" && document.documentElement.lang) || "fa";
+export const fmtMoney = (n: number, lang?: string) => formatNumber(n, lang ?? pageLang());
 export function formatNumber(n: number, lang?: string): string {
   const locale = lang === "en" ? "en-US" : lang === "de" ? "de-DE" : lang === "tr" ? "tr-TR" : "fa-IR";
   return new Intl.NumberFormat(locale).format(n);
@@ -146,7 +148,12 @@ export function compactAmount(n: number, lang: Locale): string {
   if (Math.abs(billions) >= 1) return `${formatNumber(Math.round(billions * 10) / 10, lang)} ${pick(lang, "میلیارد", "B", "Mrd.", "B")}`;
   return `${formatNumber(Math.round(v / 100_000) / 10, lang)} ${pick(lang, "میلیون", "M", "Mio.", "M")}`;
 }
-export const toJalali = (date: Date | string) => new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "long", day: "numeric", calendar: "persian" }).format(new Date(date));
+export const toJalali = (date: Date | string, lang?: string) => {
+  const l = lang ?? pageLang();
+  return l === "fa"
+    ? new Intl.DateTimeFormat("fa-IR", { year: "numeric", month: "long", day: "numeric", calendar: "persian" }).format(new Date(date))
+    : new Intl.DateTimeFormat(l === "de" ? "de-DE" : l === "tr" ? "tr-TR" : "en-US", { year: "numeric", month: "long", day: "numeric" }).format(new Date(date));
+};
 export const dateLocale = (lang: Locale) => (lang === "fa" ? "fa-IR" : lang === "de" ? "de-DE" : lang === "tr" ? "tr-TR" : "en-US");
 
 export const CURRENCIES: { value: string; fa?: true; symbol: string }[] = [
