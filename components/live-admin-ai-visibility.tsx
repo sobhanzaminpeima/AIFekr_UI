@@ -18,7 +18,12 @@ type Report = {
   crawlers: { available: boolean; files: number; bots: Bot[]; days: string[] };
   referrals: { days: number; listVersion: string; hosts: string[]; sources: Source[]; topLanding: { path: string; visits: number }[] };
   indexNow: { at: string; urls?: number; status?: number; ok?: boolean; meaning?: string; attempts?: number }[];
+  searchConsole?: Gsc;
 };
+type GscRow = { key: string; clicks: number; impressions: number; ctr: number; position: number };
+type Gsc = { status: "ok"; siteUrl: string; start: string; end: string; totals: { clicks: number; impressions: number; ctr: number; position: number }; queries: GscRow[]; pages: GscRow[] }
+  | { status: "other_site"; siteUrl: string }
+  | { status: "not_connected" | "no_site" | "reconnect" | "unavailable" | "error" };
 
 const PURPOSE: Record<string, Tx> = {
   search: ["جست‌وجو", "Search", "Suche", "Arama"],
@@ -85,6 +90,8 @@ export function LiveAiVisibility() {
         <div className="panel stat"><span>{tx(["بازدید ربات‌های AI (لاگ)", "AI crawler hits (log)", "KI-Crawler-Zugriffe (Log)", "AI tarayıcı istekleri (log)"])}</span><strong>{data.crawlers.available ? n(ai.reduce((s, b) => s + b.hits, 0)) : "—"}</strong></div>
       </div>
 
+      <SearchConsole gsc={data.searchConsole} tx={tx} n={n} />
+
       <section className="panel">
         <h2>{tx(["ورود از دستیارهای هوش مصنوعی", "Arrivals from AI assistants", "Zugänge von KI-Assistenten", "AI asistanlarından gelenler"])}</h2>
         <p className="fine-print">{tx([
@@ -145,5 +152,56 @@ export function LiveAiVisibility() {
           : <p>{tx(["هنوز ارسالی انجام نشده.", "Nothing submitted yet.", "Noch nichts gesendet.", "Henüz gönderim yok."])}</p>}
       </section>
     </div>
+  );
+}
+
+function SearchConsole({ gsc, tx, n }: { gsc?: Gsc; tx: (c: Tx) => string; n: (v: number) => string }) {
+  const [tab, setTab] = useState<"queries" | "pages">("queries");
+  const title = tx(["کلمه‌هایی که در گوگل سرچ می‌کنند", "What people search on Google", "Wonach bei Google gesucht wird", "Google'da ne aranıyor"]);
+  if (!gsc || gsc.status !== "ok") {
+    const msg: Record<string, Tx> = {
+      not_connected: ["حساب Google Search Console شما وصل نیست. در ابزار سئو (/seo) آن را وصل کنید.", "Your Google Search Console account is not connected. Connect it in the SEO tool (/seo).", "Ihr Google Search Console-Konto ist nicht verbunden. Im SEO-Tool (/seo) verbinden.", "Google Search Console hesabınız bağlı değil. SEO aracında (/seo) bağlayın."],
+      no_site: ["Search Console وصل است ولی سایتی انتخاب نشده. در ابزار سئو (/seo) سایت aifekr.com را انتخاب کنید.", "Search Console is connected but no site is selected. Choose aifekr.com in the SEO tool (/seo).", "Search Console ist verbunden, aber keine Website gewählt. Wählen Sie aifekr.com im SEO-Tool (/seo).", "Search Console bağlı ama site seçilmedi. SEO aracında (/seo) aifekr.com'u seçin."],
+      other_site: ["سایت انتخاب‌شده در Search Console شما aifekr.com نیست. در ابزار سئو (/seo) aifekr.com را انتخاب کنید.", "The site selected in your Search Console is not aifekr.com. Choose aifekr.com in the SEO tool (/seo).", "Die gewählte Website ist nicht aifekr.com. Im SEO-Tool (/seo) aifekr.com wählen.", "Seçili site aifekr.com değil. SEO aracında (/seo) aifekr.com'u seçin."],
+      reconnect: ["دسترسی Google منقضی شده؛ در ابزار سئو (/seo) دوباره وصل کنید.", "Google access expired; reconnect in the SEO tool (/seo).", "Google-Zugriff abgelaufen; im SEO-Tool (/seo) neu verbinden.", "Google erişimi sona erdi; SEO aracında (/seo) yeniden bağlayın."],
+      unavailable: ["سرویس Search Console گوگل الان در دسترس نیست؛ بعداً دوباره نگاه کنید.", "Google's Search Console service is unavailable right now; check again later.", "Der Search Console-Dienst ist gerade nicht erreichbar.", "Search Console hizmeti şu anda kullanılamıyor."],
+      error: ["دریافت داده از Search Console انجام نشد.", "Could not load Search Console data.", "Search Console-Daten konnten nicht geladen werden.", "Search Console verileri alınamadı."],
+    };
+    return (
+      <section className="panel">
+        <h2>{title}</h2>
+        <p>{tx(msg[gsc?.status ?? "error"] ?? msg.error)}</p>
+        <a className="btn" href="/seo">{tx(["رفتن به ابزار سئو", "Open the SEO tool", "SEO-Tool öffnen", "SEO aracını aç"])}</a>
+      </section>
+    );
+  }
+  const rows = tab === "queries" ? gsc.queries : gsc.pages;
+  const pct = (v: number) => `${v.toFixed(1)}%`;
+  return (
+    <section className="panel">
+      <div className="row-between">
+        <h2>{title}</h2>
+        <div className="chips" role="group">
+          <button className={tab === "queries" ? "selected" : ""} aria-pressed={tab === "queries"} onClick={() => setTab("queries")}>{tx(["کلمه‌ها", "Queries", "Suchanfragen", "Sorgular"])}</button>
+          <button className={tab === "pages" ? "selected" : ""} aria-pressed={tab === "pages"} onClick={() => setTab("pages")}>{tx(["صفحه‌ها", "Pages", "Seiten", "Sayfalar"])}</button>
+        </div>
+      </div>
+      <p className="fine-print" dir="ltr">{gsc.siteUrl} · {gsc.start} → {gsc.end}</p>
+      <div className="stats-grid">
+        <div className="panel stat"><span>{tx(["کلیک", "Clicks", "Klicks", "Tıklama"])}</span><strong>{n(gsc.totals.clicks)}</strong></div>
+        <div className="panel stat"><span>{tx(["نمایش در نتایج", "Impressions", "Impressionen", "Gösterim"])}</span><strong>{n(gsc.totals.impressions)}</strong></div>
+        <div className="panel stat"><span>{tx(["نرخ کلیک", "CTR", "CTR", "TO"])}</span><strong dir="ltr">{pct(gsc.totals.ctr)}</strong></div>
+        <div className="panel stat"><span>{tx(["میانگین جایگاه", "Avg. position", "Ø Position", "Ort. sıra"])}</span><strong>{gsc.totals.position ? gsc.totals.position.toFixed(1) : "—"}</strong></div>
+      </div>
+      {rows.length ? (
+        <table className="domain-table">
+          <thead><tr><th>{tab === "queries" ? tx(["عبارت جست‌وجو", "Search query", "Suchanfrage", "Arama sorgusu"]) : tx(["صفحه", "Page", "Seite", "Sayfa"])}</th><th>{tx(["کلیک", "Clicks", "Klicks", "Tıklama"])}</th><th>{tx(["نمایش", "Impressions", "Impressionen", "Gösterim"])}</th><th>CTR</th><th>{tx(["جایگاه", "Position", "Position", "Sıra"])}</th></tr></thead>
+          <tbody>{rows.map(r => (
+            <tr key={r.key}><td dir="auto">{tab === "pages" ? r.key.replace(/^https?:\/\/(www\.)?aifekr\.com/, "") || "/" : r.key}</td><td>{n(r.clicks)}</td><td>{n(r.impressions)}</td><td dir="ltr">{pct(r.ctr)}</td><td>{r.position.toFixed(1)}</td></tr>
+          ))}</tbody>
+        </table>
+      ) : <p>{tx(["در این بازه داده‌ای نیست.", "No data in this period.", "Keine Daten in diesem Zeitraum.", "Bu dönemde veri yok."])}</p>}
+      <p className="fine-print">{tx(["از Google Search Console حساب خودتان؛ داده حدود ۲ روز تأخیر دارد. گوگل عبارت‌های کم‌تکرار را برای حفظ حریم خصوصی نشان نمی‌دهد.", "From your own Google Search Console; data lags about 2 days. Google hides rare queries for privacy.", "Aus Ihrer Google Search Console; ca. 2 Tage Verzögerung. Seltene Anfragen blendet Google aus.", "Kendi Google Search Console'unuzdan; veri yaklaşık 2 gün gecikmeli. Google nadir sorguları gizler."])}</p>
+    </section>
   );
 }
