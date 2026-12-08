@@ -12,6 +12,7 @@ import type { ModuleSpec, ViewSpec } from "@/lib/upstream/registry";
 import {
   GATED_TABS, INDUSTRIES, LEAD_SOURCES, REAL_ESTATE_MODULE_KEYS, compactAmount, dateLocale, fmtDuration, fmtMoney, localizedName, toJalali,
   type Activity, type AutomationRule, type Contact, type ContactDetail, type CrmCopy, type CrmDocument, type CrmNote, type Deal, type Pipeline, type Task, type TeamMember, type ViewingRow, type VoiceAnalytics,
+  dealAmount, defaultCurrencyForLang,
 } from "@/lib/crm";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
@@ -246,19 +247,20 @@ function BoardView() {
         <div className="crm-pipeline" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(220px, 1fr))` }} tabIndex={0} role="region" aria-label={c.tabs.board}>
           {stages.map((stage) => {
             const list = filtered.filter((d) => d.stageId === stage.id);
-            const total = list.reduce((sum, d) => sum + d.value, 0);
+            // One total per currency: pounds and Toman are never added together.
+            const totals = Object.entries(list.reduce<Record<string, number>>((acc, d) => { const k = d.currency || "IRT"; acc[k] = (acc[k] || 0) + d.value; return acc; }, {})).filter(([, v]) => v > 0);
             return (
               <section className="panel" key={stage.id} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const id = e.dataTransfer.getData("dealId"); const deal = deals.find((d) => d.id === id); if (deal) void move(deal, stage.id); }}>
                 <h3>
                   <span>{stage.isWon && <Icon name="CheckCircle2" size={14} />}{stage.isLost && <Icon name="Circle" size={14} />} {localizedName(stage, lang)}</span>
                   <span className="badge">{n(list.length)}</span>
                 </h3>
-                {total > 0 && <p className="crm-stage-total">{compactAmount(total, lang)} {c.board.currency}</p>}
+                {totals.length > 0 && <p className="crm-stage-total">{totals.map(([cur, v]) => dealAmount(v, cur, lang, compactAmount)).join(" · ")}</p>}
                 {list.map((d) => (
                   <article draggable onDragStart={(e) => e.dataTransfer.setData("dealId", d.id)} className="domain-card" key={d.id}>
                     <button className="text-link crm-deal-title" dir="auto" onClick={() => setDealId(d.id)}>{d.title}</button>
                     {d.contact?.name && <p className="crm-deal-contact" dir="auto"><Icon name="User" size={13} /> {d.contact.name}</p>}
-                    {d.value > 0 && <strong className="crm-deal-value">{compactAmount(d.value, lang)}</strong>}
+                    {d.value > 0 && <strong className="crm-deal-value">{dealAmount(d.value, d.currency, lang, compactAmount)}</strong>}
                     <select className="crm-deal-stage" aria-label={s("Stage") + " " + d.title} value={d.stageId} onChange={(e) => move(d, e.target.value)}>
                       {stages.map((st) => <option key={st.id} value={st.id}>{localizedName(st, lang)}</option>)}
                     </select>
@@ -288,7 +290,7 @@ const NOTE_CATEGORY: Record<string, [string, string]> = {
 function NewDealModal({ pipeline, onClose, onCreated }: { pipeline: Pipeline; onClose: () => void; onCreated: () => void }) {
   const { c, s, lang, api, contacts, loadContacts } = useCrm();
   const stages = [...pipeline.stages].sort((a, b) => a.order - b.order);
-  const [f, setF] = useState({ contactId: "", title: "", value: "", stageId: stages[0]?.id ?? "", expectedCloseDate: "" });
+  const [f, setF] = useState({ contactId: "", title: "", value: "", currency: defaultCurrencyForLang(lang), stageId: stages[0]?.id ?? "", expectedCloseDate: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   // A deal needs a contact; a new account has none, so one can be added right here (production 2026-11-09: a dead end).
@@ -308,7 +310,7 @@ function NewDealModal({ pipeline, onClose, onCreated }: { pipeline: Pipeline; on
     if (!f.contactId || !f.title.trim()) { setError(c.newDealModal.errorRequired); return; }
     setSaving(true); setError("");
     try {
-      await api("/api/crm/deals", { contactId: f.contactId, pipelineId: pipeline.id, stageId: f.stageId, title: f.title.trim(), value: Number(f.value) || 0, expectedCloseDate: f.expectedCloseDate || undefined });
+      await api("/api/crm/deals", { contactId: f.contactId, pipelineId: pipeline.id, stageId: f.stageId, title: f.title.trim(), value: Number(f.value) || 0, currency: f.currency, expectedCloseDate: f.expectedCloseDate || undefined });
       onCreated();
     } catch (e) { setError((e as Error).message || c.newDealModal.errorGeneric); } finally { setSaving(false); }
   }
@@ -332,6 +334,11 @@ function NewDealModal({ pipeline, onClose, onCreated }: { pipeline: Pipeline; on
           )}
           <label>{c.newDealModal.titlePlaceholder}<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={c.newDealModal.titlePlaceholder} /></label>
           <label>{c.newDealModal.valuePlaceholder}<input type="number" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} placeholder={c.newDealModal.valuePlaceholder} /></label>
+          <label>{t4("واحد پول", "Currency", "Währung", "Para birimi")}
+            <select value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })}>
+              {["IRT", "USD", "EUR", "GBP", "TRY", "AED"].map((cur) => <option key={cur} value={cur}>{cur === "IRT" ? (lang === "fa" ? "تومان" : "Toman") : cur}</option>)}
+            </select>
+          </label>
           <label>{s("Stage")}
             <select value={f.stageId} onChange={(e) => setF({ ...f, stageId: e.target.value })}>
               {stages.map((st) => <option key={st.id} value={st.id}>{localizedName(st, lang)}</option>)}

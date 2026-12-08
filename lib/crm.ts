@@ -7,7 +7,7 @@ export interface Stage { id: string; name: string; nameEn: string | null; nameDe
 export interface Pipeline { id: string; name: string; nameEn: string | null; nameDe: string | null; industrySlug: string | null; isDefault: boolean; stages: Stage[] }
 export interface DealContact { id: string; name: string; phone: string | null; company: string | null }
 export interface Deal {
-  id: string; title: string; value: number; stageId: string; pipelineId: string;
+  id: string; title: string; value: number; currency?: string; stageId: string; pipelineId: string;
   status: string; contactId: string; contact: DealContact; expectedCloseDate: string | null; ownerId: string | null;
   wonAt?: string | null;
   commissionRate?: number | null; commissionAmount?: number | null; commissionPaymentStatus?: string;
@@ -168,6 +168,12 @@ export function fmtPrice(n: number, currency: string): string {
   const formatted = new Intl.NumberFormat(opt?.fa ? "fa-IR" : "en-US").format(n);
   if (!opt) return formatted;
   return opt.fa ? `${formatted} ${opt.symbol}` : `${opt.symbol}${formatted}`;
+}
+/** A deal amount in its own currency: Toman in the compact "1.2 million" form people say, others with their symbol. */
+export function dealAmount(n: number, currency: string | undefined, lang: Locale, compact: (v: number, l: Locale) => string): string {
+  const cur = currency || "IRT";
+  if (cur === "IRT" || cur === "IRR") return `${compact(n, lang)} ${lang === "fa" ? (cur === "IRT" ? "تومان" : "ریال") : cur === "IRT" ? "Toman" : "Rial"}`;
+  return fmtPrice(n, cur);
 }
 export const fmtDuration = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 export const isoDate = (d: Date) => d.toISOString().slice(0, 10);
