@@ -24,6 +24,18 @@ The sitemap includes the upstream pages and every registered module view. Schema
 
 For an isolated browser test run, set `PLAYWRIGHT_PORT` to an unused port before `npm test` so an older preview server is not reused.
 
+## Recent updates (December 2026)
+
+- **Search and AI visibility.**
+  - The admin page `/admin/ai-visibility` shows AI referrals, crawler hits and the robots policy, and has an IndexNow button.
+  - It also lists Google Search Console queries and pages.
+  - The home page has an answer-first hero and a single H1.
+- **Live in chat.** Live opens from the chat composer and no longer has its own sidebar entry.
+- **Accounting.** The redesign adds KPI cards, charts, P&L and custom reports, mode-based menus and a voice accounting panel. New screens cover invoices, quotes and payments, stock and purchasing, cheques, fixed assets and tax packs.
+- **Real estate.** Portal home, lead import, the developer catalog and showcase, Smart Import review, the agent landing site, the inbox, automations, the commission ledger, the Business Doctor briefing, Airbnb iCal sync and the host assistant.
+- **CRM.** Deals in their own currency with totals per currency, a wider pipeline board, and numbers and dates that follow the page language.
+- **Payments and admin.** USDT (BluPay) checkout, a change-password form for admins, the AIFekr Connect page, and connected AI apps in Settings.
+
 ## Customer and admin routes
 
 The Gaming Shorts pilot is available in source at `/video-factory?service=gaming`, with a separate queue under `/admin/users/requests` and a draft landing at `/campaigns/gaming-shorts/index.html`. It supports resumable source uploads and private delivery of three clips, covers, subtitles and publishing metadata. The offer stays closed while its price and public sample await approval.
