@@ -79,7 +79,12 @@ const SILENCE_MS = 1500, MAX_RECORD_MS = 60000, SPEECH_LEVEL = 0.04;
 const SILENT_WAV = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YSADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==";
 const audioExt = (type: string) => (/mp4|m4a|aac/.test(type) ? "mp4" : /ogg/.test(type) ? "ogg" : /mpeg|mp3/.test(type) ? "mp3" : /wav/.test(type) ? "wav" : "webm");
 
-export function LiveTalk() {
+/**
+ * Standalone on /live, or inside the chat (conversationId + onClose): there it speaks in the
+ * chat's own conversation, so every spoken line lands in the same thread as typed messages.
+ */
+export function LiveTalk({ conversationId: chatConversation = null, onClose }: { conversationId?: string | null; onClose?: (conversationId: string | null) => void } = {}) {
+  const embedded = !!onClose;
   const { locale, n } = useApp();
   const live = useShell();
   const say = (key: keyof typeof COPY) => COPY[key][Math.max(0, LOCALES.indexOf(locale as (typeof LOCALES)[number]))];
@@ -87,8 +92,8 @@ export function LiveTalk() {
   const [failed, setFailed] = useState(false);
   const [voiceKey, setVoiceKey] = useState("fika");
   // The saved conversation being continued (null: a new one starts with the next turn or call).
-  const [conversationId, setConversationId] = useState<string | null>(null);
-  const conversationRef = useRef<string | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(chatConversation);
+  const conversationRef = useRef<string | null>(chatConversation);
   const [saved, setSaved] = useState<Saved[] | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [state, setState] = useState<State>("idle");
@@ -340,8 +345,9 @@ export function LiveTalk() {
   const mmss = (sec: number) => `${n(Math.floor(sec / 60))}:${String(sec % 60).padStart(2, "0").replace(/\d/g, (x) => n(Number(x)))}`;
   const status = liveMode ? (realtime.phase === "connecting" ? say("connecting") : realtime.phase === "live" ? `${say("inCall")} · ${mmss(elapsed)}` : say("liveIdle")) : boot.enabled ? say(state) : say("unavailable");
   return (
-    <section className="live-talk" data-state={liveMode ? (realtime.phase === "live" ? "speaking" : realtime.phase === "connecting" ? "thinking" : "idle") : state}>
+    <section className={embedded ? "live-talk live-talk-embedded" : "live-talk"} data-state={liveMode ? (realtime.phase === "live" ? "speaking" : realtime.phase === "connecting" ? "thinking" : "idle") : state}>
       <header className="live-talk-head">
+        {embedded && <button type="button" className="icon-btn live-talk-close" onClick={() => { stopRecording(true); player.current?.pause(); if (realtime.phase !== "idle") void realtime.end(); onClose!(conversationRef.current); }} aria-label={locale === "fa" ? "بازگشت به چت" : "Back to chat"} title={locale === "fa" ? "بازگشت به چت" : "Back to chat"}><Icon name="X" size={18} /></button>}
         <div>
           <h1><span className="reference-live-mark" aria-hidden="true">✦</span> {say("title")}</h1>
           <p>{say("intro")}</p>
@@ -391,7 +397,7 @@ export function LiveTalk() {
         {!liveMode && <button className="live-ctl" onClick={onPause} disabled={state === "idle" || state === "paused"} aria-label={say("pause")} title={say("pause")}><Icon name="Pause" size={20} /></button>}
       </div>
 
-      <div className="live-talk-history">
+      {!embedded && <div className="live-talk-history">
         <button className="text-link" onClick={() => { setShowHistory((v) => !v); if (!saved) void loadHistory(); }} aria-expanded={showHistory}>
           <Icon name="History" size={15} /> {say("history")}{saved?.length ? ` (${n(saved.length)})` : ""}
         </button>
@@ -409,7 +415,7 @@ export function LiveTalk() {
             ))}
           </ul>
         )}
-      </div>
+      </div>}
 
       {turns.length > 0 && (
         <div className="live-talk-transcript">

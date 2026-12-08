@@ -9,6 +9,7 @@ import * as api from "@/lib/api/client";
 import { toast } from "sonner";
 import { ActionCard, Answer, dataSourceLabel, MediaResult, MediaSettings, PromptBoxCard, TemplateGallery, useLiveChat, type LiveMessage } from "./live-chat";
 import { composerShouldReset } from "@/lib/chat-composer";
+import { LiveTalk } from "./live-talk";
 type Message = { role: "user" | "assistant"; text: string };
 export function Chat({ persona }: { persona?: string }) {
   const { t, fa, n, spend, topup } = useApp();
@@ -20,6 +21,7 @@ export function Chat({ persona }: { persona?: string }) {
   const live = lc.enabled;
   useEffect(()=>{try{const raw=sessionStorage.getItem('aifekr-edit-draft');if(!raw)return;const draft=JSON.parse(raw);if(location.pathname==='/chat/'+draft.id&&typeof draft.text==='string'){setPrompt(draft.text);sessionStorage.removeItem('aifekr-edit-draft');}}catch{}},[]);
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [liveOpen, setLiveOpen] = useState(false);
   const referenceRef = useRef<HTMLInputElement>(null);
   const [prompt, setPrompt] = useState(query.get("prompt") || "");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -346,6 +348,11 @@ export function Chat({ persona }: { persona?: string }) {
           />
           <div className="composer-bottom">
             <div>
+              {live && lc.mediaType === "chat" && (
+                <button type="button" className="icon-btn" onClick={() => setLiveOpen(true)} aria-label={fa ? "گفتگوی صوتی زنده" : "Live voice conversation"} title={fa ? "گفتگوی صوتی زنده (AIFekr Live)" : "Live voice conversation (AIFekr Live)"}>
+                  <Icon name="AudioLines" size={19} />
+                </button>
+              )}
               <input
                 hidden
                 type="file"
@@ -441,6 +448,16 @@ export function Chat({ persona }: { persona?: string }) {
           </div>
         </form>
         {live && <MediaSettings lc={lc} onTemplates={() => setTemplatesOpen(true)} />}
+        {liveOpen && live && (
+          <div className="live-in-chat" role="dialog" aria-modal="true" aria-label="AIFekr Live">
+            <LiveTalk conversationId={lc.conversationId} onClose={(id) => {
+              setLiveOpen(false);
+              // The spoken lines were saved in this conversation: show them in the thread.
+              if (id && id === lc.conversationId) lc.reload(id);
+              else if (id) router.push(`/chat/${id}`);
+            }} />
+          </div>
+        )}
         <p className="composer-note">
           {live ? lc.chat!.t.disclaimer : fa
             ? "ای آی فکر ممکن است اشتباه کند. اطلاعات مهم را بررسی کن. پاسخ‌ها در این نسخه آزمایشی هستند."

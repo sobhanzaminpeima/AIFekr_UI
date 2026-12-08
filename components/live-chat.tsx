@@ -295,7 +295,7 @@ export function useLiveChat(conversationFromPath: string | null) {
     mediaType, setMediaType, streaming, generating, activeProvider, send, branchFrom, generate, stop: () => abort.current?.abort(), mediaCost: tools.mediaCost,
     documents, setDocuments, documentBusy, attachDocument, sourceImages, setSourceImages, uploading: tools.uploading, uploadReference: tools.uploadReference, refLimit: tools.refLimit,
     translate: tools.translate, templates: tools.templates, pickTemplate: tools.pickTemplate, settings, setSettings, imageProviders: tools.imageProviders, videoProviders: tools.videoProviders, puterReady: tools.puterReady,
-    listening, toggleVoice, speakingId, toggleSpeak,
+    listening, toggleVoice, speakingId, toggleSpeak, reload: load,
   };
 }
 export type LiveChat = ReturnType<typeof useLiveChat>;
