@@ -9,7 +9,7 @@ import {Icon} from './ui';
 const groups=[
  {id:'people',fa:'کاربران و سازمان‌ها',en:'People & organizations',icon:'Users',roots:['users','admins','companies','customer-growth','sms']},
  {id:'finance',fa:'مالی و اشتراک‌ها',en:'Billing & subscriptions',icon:'Wallet',roots:['financial','packages','subscriptions','credit-tiers','billing','revenue','affiliate','referrals','invites','payment-providers']},
- {id:'business',fa:'کسب‌وکار و فروش',en:'Business & sales',icon:'BriefcaseBusiness',roots:['crm','startup-inquiries','seo-intelligence','lead-connectors','industry-packs','categories']},
+ {id:'business',fa:'کسب‌وکار و فروش',en:'Business & sales',icon:'BriefcaseBusiness',roots:['crm','startup-inquiries','seo-intelligence','ai-visibility','lead-connectors','industry-packs','categories']},
  {id:'ai',fa:'هوش مصنوعی و مصرف',en:'AI & usage',icon:'BrainCircuit',roots:['llm','models','provider-fallback','usage','analytics','prompts','ai-chat','chats']},
  {id:'learning',fa:'آموزش، فیتنس و بازی',en:'Learning, fitness & games',icon:'GraduationCap',roots:['student','academy','ai-courses','fitness','play','games']},
  {id:'content',fa:'تولید محتوا و تماس',en:'Content & calls',icon:'Clapperboard',roots:['video-factory','voice-studio','voice-agent','generated-websites','public-share','moderation']},

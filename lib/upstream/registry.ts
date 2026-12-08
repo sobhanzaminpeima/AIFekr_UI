@@ -1755,6 +1755,13 @@ export const adminDefinitions: [string, string, string, string, string[]?][] = [
     ["VoiceAgent", "VoiceCallLog", "VoiceAppointment"],
   ],
   [
+    "ai-visibility",
+    "دیده‌شدن در جست‌وجو و AI",
+    "Search & AI visibility",
+    "overview",
+    ["GrowthTouch", "AuditLog"],
+  ],
+  [
     "seo-intelligence",
     "تعرفه و پژوهش سئو",
     "SEO intelligence operations",

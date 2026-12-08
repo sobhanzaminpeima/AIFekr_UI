@@ -28,7 +28,7 @@ function money(locale: Locale, minor: number, currency: string) {
 }
 
 /** Published packages at the site's real prices; choosing one continues on /choose-plan. */
-export function LivePlans() {
+export function LivePlans({ embedded = false }: { embedded?: boolean } = {}) {
   const { locale, n } = useApp();
   const data = site(useSite());
   const [group, setGroup] = useState("CHAT_STARTER");
@@ -41,7 +41,9 @@ export function LivePlans() {
     <div className="plans-page">
       <div className="center-heading">
         <span className="eyebrow orange-text">{pick(locale, "پکیج‌ها و قیمت", "PLANS & PRICING", "PAKETE & PREISE", "PAKETLER VE FİYATLAR")}</span>
-        <h1>{pick(locale, "فضای بیشتر، برای فکرهای بزرگ‌تر.", "More room for your big ideas.", "Mehr Raum für große Ideen.", "Büyük fikirlerin için daha fazla alan.")}</h1>
+        {embedded
+          ? <h2>{pick(locale, "فضای بیشتر، برای فکرهای بزرگ‌تر.", "More room for your big ideas.", "Mehr Raum für große Ideen.", "Büyük fikirlerin için daha fazla alan.")}</h2>
+          : <h1>{pick(locale, "پکیج‌ها و قیمت‌های AIFekr", "AIFekr plans and prices", "AIFekr Pakete und Preise", "AIFekr paketleri ve fiyatları")}</h1>}
         <p>{pick(locale, "یک دسته را انتخاب کن، امکانات و قیمت را ببین و شروع کن. خرید یک‌باره است و تمدید خودکار ندارد.", "Choose a category, review the price and start. Purchases are one-time with no automatic renewal.", "Kategorie wählen, Preis ansehen und starten. Einmaliger Kauf ohne automatische Verlängerung.", "Bir kategori seçin, fiyatı inceleyin ve başlayın. Tek seferlik satın alma, otomatik yenileme yok.")}</p>
         <div className="chips" role="group" aria-label={pick(locale, "دستهٔ پکیج", "Package category", "Paketkategorie", "Paket kategorisi")}>
           {categories.map(category => <button key={category.code} className={group === category.code ? "selected" : ""} aria-pressed={group === category.code} onClick={() => setGroup(category.code)}>{category.label}</button>)}
