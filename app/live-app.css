@@ -1142,3 +1142,15 @@ a.acc-kpi:hover{transform:translateY(-2px)}
 .domain-table td,.domain-table th{padding:12px 10px}
 .domain-table tbody tr:hover{background:#ffffff05}
 @media(max-width:767px){.domain-toolbar{gap:8px}.domain-toolbar>*{flex:1 1 auto}}
+
+/* Sales pipeline board: readable cards whatever the language of the deal titles. */
+.crm-pipeline{overflow-x:auto;gap:14px;align-items:start;padding-bottom:8px;scroll-snap-type:x proximity}
+.crm-pipeline>section.panel{min-width:0;display:flex;flex-direction:column;gap:10px;scroll-snap-align:start}
+.crm-pipeline>section.panel>h3{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;font-size:15px;line-height:1.4}
+.crm-pipeline>section.panel>h3>span:first-child{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+.crm-pipeline .domain-card{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:12px;min-width:0;overflow:hidden;cursor:grab;text-align:start}
+.crm-pipeline .domain-card:active{cursor:grabbing}
+.crm-deal-title{display:block;width:100%;white-space:normal;overflow-wrap:anywhere;text-align:start;font-weight:600;font-size:13.5px;line-height:1.45;unicode-bidi:plaintext}
+.crm-deal-contact{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--text-muted);overflow-wrap:anywhere;unicode-bidi:plaintext}
+.crm-deal-value{font-size:15px;font-variant-numeric:tabular-nums}
+.crm-deal-stage{width:100%;min-width:0;max-width:100%;font-size:12.5px;padding:6px 10px;border-radius:10px}

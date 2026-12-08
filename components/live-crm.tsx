@@ -243,7 +243,7 @@ function BoardView() {
       </div>
       {pipelines.length === 1 && pipeline && <h2 className="crm-pipeline-name">{localizedName(pipeline, lang)}</h2>}
       {!deals ? <Loading /> : (
-        <div className="crm-pipeline" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(158px, 1fr))` }} tabIndex={0} role="region" aria-label={c.tabs.board}>
+        <div className="crm-pipeline" style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(220px, 1fr))` }} tabIndex={0} role="region" aria-label={c.tabs.board}>
           {stages.map((stage) => {
             const list = filtered.filter((d) => d.stageId === stage.id);
             const total = list.reduce((sum, d) => sum + d.value, 0);
@@ -256,10 +256,10 @@ function BoardView() {
                 {total > 0 && <p className="crm-stage-total">{compactAmount(total, lang)} {c.board.currency}</p>}
                 {list.map((d) => (
                   <article draggable onDragStart={(e) => e.dataTransfer.setData("dealId", d.id)} className="domain-card" key={d.id}>
-                    <button className="text-link" onClick={() => setDealId(d.id)}>{d.title}</button>
-                    <p>{d.contact?.name}</p>
-                    {d.value > 0 && <strong>{compactAmount(d.value, lang)}</strong>}
-                    <select aria-label={s("Stage") + " " + d.title} value={d.stageId} onChange={(e) => move(d, e.target.value)}>
+                    <button className="text-link crm-deal-title" dir="auto" onClick={() => setDealId(d.id)}>{d.title}</button>
+                    {d.contact?.name && <p className="crm-deal-contact" dir="auto"><Icon name="User" size={13} /> {d.contact.name}</p>}
+                    {d.value > 0 && <strong className="crm-deal-value">{compactAmount(d.value, lang)}</strong>}
+                    <select className="crm-deal-stage" aria-label={s("Stage") + " " + d.title} value={d.stageId} onChange={(e) => move(d, e.target.value)}>
                       {stages.map((st) => <option key={st.id} value={st.id}>{localizedName(st, lang)}</option>)}
                     </select>
                   </article>
