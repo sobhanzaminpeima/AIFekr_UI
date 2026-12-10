@@ -754,10 +754,19 @@ function SearchConsole() {
         <>
           <p role="status">{gscStateText(r.data, fa)}</p>
           <a href={API + "gsc/connect"}>
-            {fa ? "اتصال حساب گوگل" : "Connect Google account"}
+            {r.data.connected
+              ? fa ? "تغییر حساب گوگل" : "Switch Google account"
+              : fa ? "اتصال حساب گوگل" : "Connect Google account"}
           </a>
           {!!r.data.connected && (
             <>
+              <LiveForm
+                title={fa ? "قطع اتصال Search Console" : "Disconnect Search Console"}
+                url={API + "gsc/status"}
+                method="DELETE"
+                caution={fa ? "اتصال این حساب گوگل و سایت انتخاب‌شده حذف می‌شود و دسترسی AIFekr از گوگل هم پس گرفته می‌شود. بعد می‌توانید با حساب دیگری وصل شوید." : "This removes the Google account connection and selected site, and revokes AIFekr's access at Google. You can then connect another account."}
+                onDone={() => { setSites(null); setReport(null); r.reload(); }}
+              />
               <LiveForm
                 title={fa ? "دریافت سایت‌های مجاز" : "Load authorized sites"}
                 url={API + "gsc/sites"}
