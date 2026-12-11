@@ -36,6 +36,9 @@ export function Chat({ persona }: { persona?: string }) {
       ? modelCost
       : ({ image: 12, video: 45, music: 20, voice: 8 }[mode] ?? 2);
   const liveBusy = lc.streaming || lc.generating;
+  // Video generation in chat is switched off until a video API is available again (code kept).
+  // Turn it back on with NEXT_PUBLIC_CHAT_VIDEO=1 at build time.
+  const videoOn = process.env.NEXT_PUBLIC_CHAT_VIDEO === "1";
   const chooseMode = (key: string) => { setMode(key); if (live) lc.setMediaType(key === "image" || key === "video" || key === "music" ? key : "chat"); };
   function liveSubmit() {
     if (lc.mediaType === "chat") void lc.send(prompt);
@@ -66,7 +69,7 @@ export function Chat({ persona }: { persona?: string }) {
     }
     lastQuery.current = query.toString();
     const start = query.get("mode");
-    if (live && (start === "image" || start === "video" || start === "music")) { setMode(start); lc.setMediaType(start); }
+    if (live && (start === "image" || (start === "video" && videoOn) || start === "music")) { setMode(start); lc.setMediaType(start); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, live]);
   useEffect(() => {
@@ -283,7 +286,7 @@ export function Chat({ persona }: { persona?: string }) {
       )}
       <div className="chat-composer-wrap">
         <div className="chips mode-chips">
-          {(["all", "image", "video", "music", "voice"] as const).map((key) => (
+          {(["all", "image", "video", "music", "voice"] as const).filter((key) => key !== "video" || videoOn).map((key) => (
             <button
               key={key}
               className={mode === key ? "selected" : ""}
