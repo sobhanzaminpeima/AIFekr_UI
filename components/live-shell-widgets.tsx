@@ -452,6 +452,33 @@ function TrialBanner() {
   );
 }
 
+/**
+ * Credits are about to run out (or have): say so on every page with a direct way to buy,
+ * instead of only inside Voice Studio. Below one voice clip (50 credits) counts as low.
+ * Hidden on billing pages and for the rest of the session once closed.
+ */
+const LOW_CREDITS = 50;
+function LowCreditsBanner({ path }: { path: string }) {
+  const { user } = useShell()!;
+  const { tl, n } = useApp();
+  const credits = useLiveCredits(user.credits ?? 0);
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => { setHidden(sessionStorage.getItem("aifekr:low-credits-closed") === "1"); }, []);
+  const billing = ["/credits", "/plans", "/pricing", "/checkout", "/payments", "/choose-plan"].some((p) => path === p || path.startsWith(p + "/"));
+  if (hidden || billing || credits >= LOW_CREDITS) return null;
+  const out = credits <= 0;
+  return (
+    <div className={`notice-banner ${out ? "danger" : ""}`} role="status">
+      <Icon name="Sparkles" size={15} />
+      <span>{out
+        ? tl("کردیتت تمام شده. برای ادامهٔ ساخت صدا، چت و تصویر کردیت بخر.", "You're out of credits. Buy credits to keep making voices, chats and images.")
+        : tl(`فقط ${n(credits)} کردیت مانده؛ کمتر از یک صدای کامل.`, `Only ${credits} credits left, less than one full voice clip.`)}</span>
+      <Link href="/credits">{tl("خرید کردیت", "Buy credits")}</Link>
+      <button type="button" className="text-link" aria-label={tl("بستن", "Close")} onClick={() => { sessionStorage.setItem("aifekr:low-credits-closed", "1"); setHidden(true); }}><Icon name="X" size={14} /></button>
+    </div>
+  );
+}
+
 function PendingPayments({ path }: { path: string }) {
   const { user, copy } = useShell()!;
   const { fa, tl } = useApp();
@@ -488,6 +515,7 @@ export function LiveFrame({ path, children }: { path: string; children: React.Re
     <>
       <SessionWatchdog />
       <TrialBanner />
+      <LowCreditsBanner path={path} />
       <PendingPayments path={path} />
       {expired ? (
         <>

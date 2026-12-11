@@ -102,7 +102,7 @@ function OrDivider({ label }: { label: string }) {
 }
 
 /** The number tab only logs in accounts that already have a number (sign-up by number is off for now). */
-const TAB_PHONE: Record<string, string> = { fa: "ورود با شماره (حساب‌های قبلی)", en: "Mobile login (existing accounts)", de: "Mobil-Login (bestehende Konten)", tr: "Numarayla giriş (mevcut hesaplar)" };
+const TAB_PHONE: Record<string, string> = { fa: "ورود با شماره موبایل", en: "Mobile number", de: "Handynummer", tr: "Cep telefonu" };
 function countryName(c: { code: string; name: string }, lang: string) {
   if (lang !== "tr" || !/^[A-Z]{2}$/.test(c.code)) return c.name;
   try { return new Intl.DisplayNames(["tr"], { type: "region" }).of(c.code) ?? c.name; } catch { return c.name; }

@@ -34,7 +34,6 @@ export function Landing() {
   const go = (target: string) => (live ? location.assign(href(target)) : router.push(target));
   return (
     <>
-      <GamingShortsBanner landing />
       <section className="landing-hero">
         <div className="landing-glow" />
         <Link href="/guides/getting-started" className="launch-badge">
@@ -58,12 +57,16 @@ export function Landing() {
           )}
         </h1>
         <p>
-          {tl("ای آی فکر یک پلتفرم هوش مصنوعی فارسی است: چت با چند مدل هوش مصنوعی، ساخت تصویر، صدا و ویدیو، CRM و حسابداری برای کسب‌وکارها، ابزارهای املاک و ابزار مطالعه برای دانشجوها. با سهمیهٔ رایگان روزانه شروع کنید؛ ابزارهای AI با اعتبار کار می‌کنند.", "AIFekr is a Persian-first AI platform: chat with several AI models, create images, voice and video, run a CRM and accounting for your business, plus real-estate and study tools. Start with a free daily allowance; AI tools run on credits.")}
+          {tl("متن فارسی‌ات را در چند ثانیه به صدای طبیعی تبدیل کن و با هوش مصنوعی فارسی گفتگو کن. تصویر، موسیقی، CRM و ابزار مطالعه هم در همین‌جاست. رایگان شروع کن؛ هر وقت بیشتر خواستی، کردیت بخر.", "Turn Persian text into a natural voice in seconds and chat with a Persian-first AI. Images, music, CRM and study tools live here too. Start free; buy credits when you need more.")}
         </p>
         <div className="hero-actions">
           <Link href="/register" className="btn primary large">
             {t("start")}
             <Icon name="ArrowUpLeft" size={20} className="directional" />
+          </Link>
+          <Link href="/voice-studio" className="btn large">
+            <Icon name="AudioLines" size={20} />
+            {tl("ساخت اولین صدا", "Make your first voice")}
           </Link>
           <Button className="large" onClick={() => setDemo(true)}>
             <Icon name="CirclePlay" size={20} />
@@ -159,6 +162,7 @@ export function Landing() {
           <span key={s}>✦ {tl(s, s)}</span>
         ))}
       </div>
+      <GamingShortsBanner landing />
       <section className="public-section" id="worlds">
         <div className="center-heading">
           <span className="eyebrow orange-text">
@@ -179,25 +183,29 @@ export function Landing() {
               "Think it through",
               "MessagesSquare",
               "orange",
+              "سؤال بپرس، متن بنویس و ایده‌ها را با هوش مصنوعی فارسی مرتب کن.",
+              "Ask, write and sort out ideas with a Persian-first AI.",
             ],
-            ["create", "خلق کن", "Make something", "Sparkles", "purple"],
+            ["create", "خلق کن", "Make something", "Sparkles", "purple", "صدای طبیعی، تصویر و موسیقی از چند خط متن.", "Natural voice, images and music from a few lines of text."],
             [
               "business",
               "کسب‌وکارت را رشد بده",
               "Build your business",
               "BriefcaseBusiness",
               "amber",
+              "مشتری‌ها، فروش و حساب‌ها را یک‌جا مدیریت کن.",
+              "Customers, sales and books in one place.",
             ],
-            ["learn", "یاد بگیر", "Stay curious", "GraduationCap", "blue"],
-            ["fit/dashboard", "قوی‌تر شو", "Feel stronger", "Dumbbell", "lime"],
-          ].map(([url, a, b, icon, color]) => (
+            ["learn", "یاد بگیر", "Stay curious", "GraduationCap", "blue", "برنامهٔ مطالعه، خلاصه و تمرین برای درس‌هایت.", "Study plans, summaries and practice for your courses."],
+            ["fit/dashboard", "قوی‌تر شو", "Feel stronger", "Dumbbell", "lime", "برنامهٔ تمرین، تغذیه و پیگیری پیشرفت.", "Workout plans, nutrition and progress tracking."],
+          ].map(([url, a, b, icon, color, da, db]) => (
             <Link className="panel world-card" href={"/" + url} key={url}>
               <span className={`icon-chip ${color}`}>
                 <Icon name={icon} size={30} />
               </span>
               <h3>{tl(a, b)}</h3>
               <p>
-                {tl("از یک قدم کوچک، به امکان‌های بزرگ برس.", "Small beginnings. Extraordinary possibilities.")}
+                {tl(da, db)}
               </p>
               <Icon name="ArrowUpLeft" size={20} />
             </Link>

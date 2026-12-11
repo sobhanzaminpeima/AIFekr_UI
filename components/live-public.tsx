@@ -2,7 +2,7 @@
 // Live-mode versions of the public pages: same design, real aifekr.com content
 // from the main site (see lib/live.ts). Purchases continue on the site's
 // existing checkout pages.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Mail, MapPin, Phone, Send } from "lucide-react";
 import Link, { useSite } from "./site-link";
 import { useApp } from "./providers";
@@ -31,8 +31,9 @@ function money(locale: Locale, minor: number, currency: string) {
 export function LivePlans({ embedded = false }: { embedded?: boolean } = {}) {
   const { locale, n } = useApp();
   const data = site(useSite());
-  const [group, setGroup] = useState("CHAT_STARTER");
-  const categories=data.packageCategories||[];
+  // Voice is what most people use first, so its credit packs open the page.
+  const [group, setGroup] = useState("CREDITS");
+  const categories=[{ code: "CREDITS", label: pick(locale, "صدا و کردیت", "Voice & credits", "Stimme & Credits", "Ses ve kredi") }, ...(data.packageCategories||[])];
 
   const rows = data.plans.filter((p) => p.category === group);
   // The package itself goes along, so /choose-plan opens with it marked.
@@ -49,7 +50,7 @@ export function LivePlans({ embedded = false }: { embedded?: boolean } = {}) {
           {categories.map(category => <button key={category.code} className={group === category.code ? "selected" : ""} aria-pressed={group === category.code} onClick={() => setGroup(category.code)}>{category.label}</button>)}
         </div>
       </div>
-      <div className="pricing-grid">
+      {group === "CREDITS" ? <CreditPacks /> : <div className="pricing-grid">
         {group === "CHAT_STARTER" && (
           <article className="panel plan-card">
             <span className="icon-chip blue"><Icon name="Feather" size={27} /></span>
@@ -73,10 +74,61 @@ export function LivePlans({ embedded = false }: { embedded?: boolean } = {}) {
             </ul>
           </article>
         ))}
-      </div>
-      {!rows.length && group !== "CHAT_STARTER" && <p className="explorer-empty" role="status">{pick(locale, "پکیج منتشرشده‌ای در این بخش موجود نیست.", "No published package in this category.", "Keine veröffentlichten Pakete in dieser Kategorie.", "Bu kategoride yayınlanmış paket yok.")}</p>}
+      </div>}
+      {!rows.length && group !== "CHAT_STARTER" && group !== "CREDITS" && <p className="explorer-empty" role="status">{pick(locale, "پکیج منتشرشده‌ای در این بخش موجود نیست.", "No published package in this category.", "Keine veröffentlichten Pakete in dieser Kategorie.", "Bu kategoride yayınlanmış paket yok.")}</p>}
       <LiveFAQ />
     </div>
+  );
+}
+
+type CreditTier = { id: string; creditsAmount: number; priceToman: number; discountPercent: number; badge: string | null };
+/**
+ * Credit packs, readable before signing in, each with roughly how many voice clips it makes
+ * (the voice price comes from the live Voice Studio settings). Buying continues on /credits,
+ * which asks a visitor to sign in first.
+ */
+function CreditPacks() {
+  const { locale, n } = useApp();
+  const [state, setState] = useState<{ tiers: CreditTier[]; voice: { credits: number; seconds: number } | null } | null | "error">(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/credits/tiers/public", { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject())).then((d) => live && setState(d)).catch(() => live && setState("error"));
+    return () => { live = false; };
+  }, []);
+  if (state === null) return <p className="explorer-empty" role="status">{pick(locale, "در حال دریافت بسته‌ها…", "Loading packs…", "Pakete werden geladen…", "Paketler yükleniyor…")}</p>;
+  if (state === "error" || !state.tiers.length) return <p className="explorer-empty" role="status">{pick(locale, "بسته‌های کردیت الان در دسترس نیست. بعد از ورود از بخش «کردیت» خرید کنید.", "Credit packs are unavailable right now. Sign in and buy from Credits.", "Credit-Pakete sind gerade nicht verfügbar.", "Kredi paketleri şu anda kullanılamıyor.")}</p>;
+  const voice = state.voice;
+  const best = state.tiers.find((t) => t.badge === "best_value")?.id;
+  return (
+    <>
+      <p className="center-heading" style={{ marginTop: 0 }}>{pick(locale,
+        `کردیت برای همهٔ ابزارها است: صدا، چت، تصویر و موسیقی.${voice ? ` هر صدای تا ${n(voice.seconds)} ثانیه‌ای ${n(voice.credits)} کردیت مصرف می‌کند.` : ""} خرید یک‌باره است و تمدید خودکار ندارد.`,
+        `Credits work across every tool: voice, chat, images and music.${voice ? ` Each voice clip up to ${voice.seconds}s uses ${voice.credits} credits.` : ""} One-time purchase, no auto-renewal.`,
+        `Credits gelten für alle Werkzeuge.${voice ? ` Ein Sprachclip bis ${voice.seconds}s kostet ${voice.credits} Credits.` : ""}`,
+        `Krediler tüm araçlarda geçerlidir.${voice ? ` ${voice.seconds} sn'ye kadar her ses ${voice.credits} kredi kullanır.` : ""}`)}</p>
+      <div className="pricing-grid">
+        {state.tiers.map((t) => {
+          const clips = voice ? Math.floor(t.creditsAmount / voice.credits) : 0;
+          const list = t.discountPercent > 0 ? Math.round(t.priceToman / (1 - t.discountPercent / 100)) : null;
+          return (
+            <article key={t.id} className={`panel plan-card ${t.id === best ? "recommended" : ""}`}>
+              {t.id === best && <span className="recommended-tag">{pick(locale, "به‌صرفه‌ترین", "BEST VALUE", "BESTER WERT", "EN AVANTAJLI")}</span>}
+              <span className="icon-chip orange"><Icon name="AudioLines" size={27} /></span>
+              <h2>{n(t.creditsAmount)} {pick(locale, "کردیت", "credits", "Credits", "kredi")}</h2>
+              {list && <del>{n(list)} {pick(locale, "تومان", "Toman", "Toman", "Toman")}</del>}
+              <strong className="plan-price">{n(t.priceToman)} {pick(locale, "تومان", "Toman", "Toman", "Toman")}</strong>
+              {clips > 0 && <small>{pick(locale, `حدود ${n(clips)} صدای ${n(voice!.seconds)} ثانیه‌ای`, `About ${clips} voice clips of ${voice!.seconds}s`, `Etwa ${clips} Sprachclips à ${voice!.seconds}s`, `Yaklaşık ${clips} adet ${voice!.seconds} sn ses`)}</small>}
+              <Link href="/credits" className={`btn full ${t.id === best ? "primary" : ""}`}>{pick(locale, "خرید کردیت", "Buy credits", "Credits kaufen", "Kredi satın al")}<Icon name="ArrowLeft" size={17} /></Link>
+              <ul>
+                {t.discountPercent > 0 && <li><Icon name="Check" size={16} />{pick(locale, `${n(t.discountPercent)}٪ تخفیف`, `${t.discountPercent}% off`, `${t.discountPercent}% Rabatt`, `%${t.discountPercent} indirim`)}</li>}
+                <li><Icon name="Check" size={16} />{pick(locale, "قابل استفاده در صدا، چت، تصویر و موسیقی", "Use for voice, chat, images and music", "Für Stimme, Chat, Bilder und Musik", "Ses, sohbet, görsel ve müzikte kullanılır")}</li>
+                <li><Icon name="Check" size={16} />{pick(locale, "خرید یک‌باره؛ بدون تمدید خودکار", "One-time purchase; no automatic renewal", "Einmaliger Kauf; keine automatische Verlängerung", "Tek seferlik satın alma; otomatik yenileme yok")}</li>
+              </ul>
+            </article>
+          );
+        })}
+      </div>
+    </>
   );
 }
 
