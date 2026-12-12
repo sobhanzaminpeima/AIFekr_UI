@@ -17,7 +17,7 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REF = os.path.join(ROOT, "design", "reference", "AIFekr-Design.png")
-OUT = os.path.join(ROOT, "public", "command-center")
+OUT = os.path.join(ROOT, "assets", "command-center")
 RAIL = 277
 
 # Native-pixel boxes (x0, y0, x1, y1) of foreground UI to remove.

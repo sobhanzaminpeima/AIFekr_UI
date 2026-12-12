@@ -13,7 +13,11 @@ import { LiveFrame, NotificationBell, useLiveCredits, useLiveProjects } from "./
 import { Command, Modal } from "./ui";
 import { ModuleDirectory } from "./module-directory";
 
-const ROOM = "/command-center/room.webp";
+// Imported, not /public: behind aifekr.com only /_v2/* reaches this app, and
+// bundled assets carry that prefix (public files would 404 there).
+import roomArt from "@/assets/command-center/room.webp";
+import pedestalArt from "@/assets/command-center/pedestal.webp";
+const ROOM = roomArt.src;
 
 export function CommandCenterFrame({ children }: { children: React.ReactNode }) {
   const { tl, locale } = useApp();
@@ -66,7 +70,7 @@ export function CommandCenterFrame({ children }: { children: React.ReactNode }) 
 
   return (
     <LiveFrame path="/home">
-      <div className={`ccx ${collapsed ? "ccx-collapsed" : ""} ${drawer ? "ccx-drawer-open" : ""}`}>
+      <div style={{ ["--cc-pedestal" as string]: `url(${pedestalArt.src})` }} className={`ccx ${collapsed ? "ccx-collapsed" : ""} ${drawer ? "ccx-drawer-open" : ""}`}>
         <a className="skip-link" href="#ccx-main">{tl("رفتن به محتوا", "Skip to content")}</a>
         <aside className="ccx-rail" aria-label={tl("ناوبری اصلی", "Main navigation")}>
           <div className="ccx-rail-top">

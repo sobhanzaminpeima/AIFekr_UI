@@ -306,7 +306,7 @@
 .ccx .tone-violet .cc-tile-icon{background:linear-gradient(135deg,#9b5cff,#5b21b6)}.ccx .tone-green .cc-tile-icon{background:linear-gradient(135deg,#34d399,#047857)}.ccx .tone-orange .cc-tile-icon{background:linear-gradient(135deg,#ff8a32,#c2410c)}
 .ccx .tone-blue .cc-tile-icon{background:linear-gradient(135deg,#60a5fa,#1d4ed8)}.ccx .tone-slate .cc-tile-icon{background:linear-gradient(135deg,#9ca3af,#374151)}.ccx .tone-pink .cc-tile-icon{background:linear-gradient(135deg,#f472b6,#a21caf)}
 .ccx .cc-tile svg{color:#fff}
-.ccx .cc-platform{position:absolute;inset-inline:-8%;inset-block-end:-34px;block-size:90px;background:url(/command-center/pedestal.webp) center/100% 100% no-repeat;border:0;box-shadow:none;z-index:-1;pointer-events:none}
+.ccx .cc-platform{position:absolute;inset-inline:-8%;inset-block-end:-34px;block-size:90px;background:var(--cc-pedestal) center/100% 100% no-repeat;border:0;box-shadow:none;z-index:-1;pointer-events:none}
 .ccx .cc-arrow{inline-size:48px;block-size:48px;border-radius:50%;border:1px solid var(--x-line);background:rgba(20,21,26,.7);color:var(--x-text)}
 [dir=rtl] .ccx .cc-arrow svg{scale:-1 1}
 .ccx .cc-classic{justify-self:center;color:var(--x-muted);font-size:13px;background:none;border:0}

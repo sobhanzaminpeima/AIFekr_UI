@@ -11,6 +11,7 @@ import { useShell } from "./live-shell-context";
 import { useLiveCredits } from "./live-shell-widgets";
 import { Languages, Code2, Plane, Dumbbell, Scale, Megaphone, Briefcase, Brain, PenLine, Stethoscope, AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } from "lucide-react";
 import { AIText } from "./ai-text";
+import orbArt from "@/assets/command-center/orb.webp";
 import { setHomePreference } from "@/lib/command-center";
 import { track } from "@/lib/command-center-telemetry";
 import { VIEWS, VIEW_SCHEMA_VERSION, matchView, parseDescriptor, parseViewData, type CreditsUsage, type CrmContacts, type AccountingSummary, type PropertyList, type VoiceProjects, type ViewDescriptor, type ViewType, type ProposedAction, type ActionState, parseActions, actionOutcome } from "@/lib/command-center-views";
@@ -37,7 +38,7 @@ export function AICore({ state, label }: { state: CoreState; label: string }) {
   return (
     <div className={`cc-core is-${state}`} role="img" aria-label={label}>
       <span className="cc-core-glow" />
-      <img className="cc-core-orb" src="/command-center/orb.webp" alt="" width={480} height={228} decoding="async" />
+      <img className="cc-core-orb" src={orbArt.src} alt="" width={480} height={228} decoding="async" />
       <svg className="cc-core-rings" viewBox="0 0 480 228" aria-hidden="true">
         <ellipse cx="240" cy="150" rx="215" ry="40" /><ellipse cx="240" cy="150" rx="180" ry="30" />
       </svg>
