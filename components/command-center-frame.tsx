@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "@/components/site-link";
-import { BookOpen, Bot, ChevronDown, ChevronRight, Crown, Database, FolderOpen, GraduationCap, Grid2x2, Home, LogOut, Menu, PanelLeftOpen, Play, Search, Settings, Users, Calculator, BarChart3, X, CreditCard, TrendingUp, MessageSquare, Trash2 } from "lucide-react";
+import { BookOpen, Bot, ChevronDown, ChevronRight, Crown, Database, FolderOpen, GraduationCap, Grid2x2, Home, LogOut, Menu, PanelLeftOpen, Play, Search, Settings, Users, Calculator, BarChart3, X, CreditCard, TrendingUp, MessageSquare, Trash2, Plus, MessagesSquare } from "lucide-react";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
 import { LiveFrame, NotificationBell, useLiveCredits, useLiveProjects } from "./live-shell-widgets";
@@ -38,10 +38,21 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
   useEffect(() => { if (localStorage.getItem("aifekr_ccx_collapsed") === "1") setCollapsed(true); }, []);
   useEffect(() => { localStorage.setItem("aifekr_ccx_collapsed", collapsed ? "1" : "0"); }, [collapsed]);
   useEffect(() => { setDrawer(false); }, [path]);
+  // Keep the selected section pill (CRM, Real Estate, Accounting, Fitness…) in view on narrow screens.
+  useEffect(() => {
+    const show = () => document.querySelector<HTMLElement>(".ccx-page :is(.suite-sidebar a.selected, .module-tabs a[aria-current=page], .module-tabs a.selected)")?.scrollIntoView({ block: "nearest", inline: "center" });
+    const t = window.setTimeout(show, 60);
+    const onClick = (e: MouseEvent) => { if ((e.target as HTMLElement).closest?.(".ccx-page :is(.suite-sidebar, .module-tabs)")) window.setTimeout(show, 120); };
+    document.addEventListener("click", onClick);
+    return () => { window.clearTimeout(t); document.removeEventListener("click", onClick); };
+  }, [path]);
   // Recent chats, as in the classic sidebar: follows new/renamed chats; a chat can be deleted (DELETE /api/chat/history/:id).
   const router = useRouter();
   const [recent, setRecent] = useState(shell.conversations ?? []);
-  const [chatsOpen, setChatsOpen] = useState(false);
+  // Conversations are open by default so recent chats are always one glance away.
+  const [chatsOpen, setChatsOpen] = useState(true);
+  const [chatQuery, setChatQuery] = useState("");
+  const newChat = (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); router.push("/chat?new=" + Date.now()); };
   useEffect(() => {
     const onHistory = (e: Event) => {
       const item = (e as CustomEvent<{ id: string; title?: string; updatedAt: string; projectId?: string | null }>).detail;
@@ -61,7 +72,9 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
 
   useEffect(() => {
     const open = () => setDirectory(true);
-    const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); } if (e.key === "Escape") { setMenu(false); setDrawer(false); } };
+    const key = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); } if (e.key === "Escape") { setMenu(false); setDrawer(false); }
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
+      if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); router.push("/chat?new=" + Date.now()); } };
     addEventListener("aifekr:directory", open); addEventListener("keydown", key);
     return () => { removeEventListener("aifekr:directory", open); removeEventListener("keydown", key); };
   }, []);
@@ -119,8 +132,21 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
               {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <X size={18} aria-hidden="true" />}
             </button>
           </div>
+          <Link href="/chat?new=1" onClick={newChat} className="ccx-newchat"><Plus size={20} aria-hidden="true" /><span>{tl("گفتگوی جدید", "New conversation")}</span><kbd aria-hidden="true">N</kbd></Link>
           <nav className="ccx-nav">
             <Link href="/home" className={`ccx-home ${home ? "" : "ccx-home-off"}`} {...cur(home)}><Home size={22} aria-hidden="true" /><span>{tl("خانه", "Home")}</span></Link>
+            <button type="button" className="ccx-item ccx-conv-head" aria-expanded={chatsOpen} aria-controls="ccx-conv" onClick={() => setChatsOpen((o) => !o)} {...cur(path === "/chat" || path.startsWith("/chat/"))}><MessagesSquare size={22} aria-hidden="true" /><span>{tl("گفتگوها", "Conversations")}</span><ChevronDown size={18} aria-hidden="true" className="ccx-chev" /></button>
+            {chatsOpen && (
+              <div id="ccx-conv" className="ccx-conv">
+                {recent.filter((c) => !c.projectId).length > 5 && <input type="search" className="ccx-conv-search" value={chatQuery} onChange={(e) => setChatQuery(e.target.value)} placeholder={tl("جستجوی گفتگو…", "Search chats…")} aria-label={tl("جستجوی گفتگو", "Search chats")} />}
+                <ul className="ccx-sub ccx-chats">
+                  {(() => { const list = recent.filter((c) => !c.projectId && (!chatQuery.trim() || (c.title || "").toLowerCase().includes(chatQuery.trim().toLowerCase()))); return list.length ? list.slice(0, chatQuery ? 30 : 6).map((c) => (
+                    <li key={c.id}><Link href={"/chat/" + c.id} {...cur(path === "/chat/" + c.id)}><MessageSquare size={14} aria-hidden="true" /><span>{c.title || shell.copy.untitledChat}</span></Link><button type="button" className="ccx-del" onClick={() => void removeChat(c.id)} aria-label={tl("پاک کردن گفتگو", "Delete chat")} title={tl("پاک کردن گفتگو", "Delete chat")}><Trash2 size={14} aria-hidden="true" /></button></li>
+                  )) : <li className="ccx-muted">{chatQuery ? tl("گفتگویی پیدا نشد.", "No matching chats.") : tl("هنوز گفتگویی ندارید؛ با «گفتگوی جدید» شروع کنید.", "No chats yet — start with “New conversation”.")}</li>; })()}
+                  <li><Link href="/chat" className="ccx-all">{tl("همهٔ گفتگوها", "All conversations")}</Link></li>
+                </ul>
+              </div>
+            )}
             <button type="button" className="ccx-group-head" aria-expanded={workspaces} aria-controls="ccx-ws" onClick={() => setWorkspaces((w) => !w)}>
               <LayersIcon /><span>{tl("فضاهای کاری", "Workspaces")}</span><ChevronDown size={18} aria-hidden="true" className="ccx-chev" />
             </button>
@@ -137,17 +163,8 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
                 {projects?.length ? projects.slice(0, 8).map((p) => <li key={p.id}><Link href={"/chat?project=" + p.id}>{p.name}</Link></li>) : <li className="ccx-muted">{tl("هنوز پروژه‌ای ندارید.", "No projects yet.")}</li>}
               </ul>
             )}
-            <button type="button" className="ccx-item" aria-expanded={chatsOpen} onClick={() => setChatsOpen((o) => !o)}><MessageSquare size={22} aria-hidden="true" /><span>{tl("گفتگوهای اخیر", "Recent chats")}</span></button>
-            {chatsOpen && (
-              <ul className="ccx-sub ccx-chats">
-                {recent.filter((c) => !c.projectId).length ? recent.filter((c) => !c.projectId).slice(0, 8).map((c) => (
-                  <li key={c.id}><Link href={"/chat/" + c.id} {...cur(path === "/chat/" + c.id)}>{c.title || shell.copy.untitledChat}</Link><button type="button" className="ccx-del" onClick={() => void removeChat(c.id)} aria-label={tl("پاک کردن گفتگو", "Delete chat")} title={tl("پاک کردن گفتگو", "Delete chat")}><Trash2 size={14} aria-hidden="true" /></button></li>
-                )) : <li className="ccx-muted">{tl("هنوز گفتگویی ندارید.", "No chats yet.")}</li>}
-                <li><Link href="/chat">{tl("گفتگوی جدید", "New chat")}</Link></li>
-              </ul>
-            )}
             <span className="ccx-item ccx-unavailable" aria-disabled="true" title={tl("هنوز در دسترس نیست", "Not available yet")}><Database size={22} aria-hidden="true" /><span>{tl("فایل‌ها و دانش", "Files & Knowledge")}</span><em>{tl("به‌زودی", "Soon")}</em></span>
-            <Link href="/organization" className="ccx-item" {...cur(under("/organization"))}><Users size={22} aria-hidden="true" /><span>{tl("تیم", "Team")}</span></Link>
+            <Link href="/organization/onboarding" className="ccx-item" {...cur(under("/organization"))}><Users size={22} aria-hidden="true" /><span>{tl("تیم", "Team")}</span></Link>
             <Link href="/settings" className="ccx-item" {...cur(under("/settings"))}><Settings size={22} aria-hidden="true" /><span>{tl("تنظیمات", "Settings")}</span></Link>
           </nav>
           <Link href="/credits" className="ccx-plan">
@@ -161,6 +178,7 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
           <div className="ccx-room" aria-hidden="true" style={{ backgroundImage: `url(${ROOM})` }} />
           <header className="ccx-top">
             <button type="button" className="ccx-menu" onClick={() => setDrawer(true)} aria-label={tl("منو", "Menu")}><Menu size={22} aria-hidden="true" /></button>
+            <Link href="/chat?new=1" onClick={newChat} className="ccx-newchat-top" aria-label={tl("گفتگوی جدید", "New conversation")}><Plus size={20} aria-hidden="true" /><span>{tl("گفتگوی جدید", "New chat")}</span></Link>
             <div className="ccx-utils">
               <button type="button" className="ccx-round" onClick={() => setPalette(true)} aria-label={tl("جستجو", "Search")} title="Ctrl/⌘ K"><Search size={22} aria-hidden="true" /></button>
               <span className="ccx-bell"><NotificationBell /></span>

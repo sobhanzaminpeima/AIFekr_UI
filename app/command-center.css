@@ -629,3 +629,40 @@
 [data-theme=light] .ccx-bell{display:grid;place-items:center;inline-size:40px;block-size:40px;border-radius:12px;background:rgba(255,255,255,.85);box-shadow:0 2px 10px -4px rgba(60,40,20,.3)}
 [data-theme=light] .ccx .cc-landing .cc-chips button,[data-theme=light] .ccx .cc-more{background:rgba(255,255,255,.88);border-color:rgba(40,30,20,.12);color:#2a2b31;box-shadow:0 4px 14px -8px rgba(80,50,20,.35)}
 [data-theme=light] .ccx-bell button{background:transparent!important;color:#3a3b42;box-shadow:none!important}
+/* Conversations: always-visible "New conversation" and the recent list */
+.ccx-newchat{display:flex;align-items:center;gap:10px;min-block-size:46px;margin:0 2px 12px;padding-inline:14px;border-radius:14px;color:#fff!important;text-decoration:none;font-weight:600;font-size:15.5px;background:linear-gradient(135deg,#ff8a32,#ff6b00);box-shadow:0 10px 26px -12px #ff6b00,inset 0 1px 0 rgba(255,255,255,.25)}
+.ccx-newchat:hover{filter:brightness(1.06)}
+.ccx-newchat:focus-visible,.ccx-newchat-top:focus-visible{outline:2px solid #ffd2ad;outline-offset:2px}
+.ccx-newchat kbd{margin-inline-start:auto;font:inherit;font-size:11px;padding:1px 7px;border-radius:6px;background:rgba(0,0,0,.18);opacity:.85}
+.ccx-conv{display:grid;gap:6px;padding-inline-start:12px;margin-block-end:6px}
+.ccx-conv-search{inline-size:100%;min-block-size:34px;border-radius:10px;border:1px solid var(--x-line);background:rgba(0,0,0,.2);color:var(--x-text);padding:0 10px;font:inherit;font-size:13px}
+.ccx-chats li>a{display:flex;align-items:center;gap:8px}
+.ccx-chats li>a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ccx-chats li>a svg{flex:none;opacity:.6}
+.ccx-chats a[aria-current=page]{color:var(--x-text);background:rgba(255,107,0,.14);border-radius:8px}
+.ccx-all{color:var(--x-hi)!important;font-size:13px}
+.ccx-conv-head[aria-expanded=true] .ccx-chev{rotate:180deg}
+.ccx-newchat-top{display:none;align-items:center;gap:6px;min-block-size:40px;padding:0 14px;border-radius:12px;color:#fff!important;text-decoration:none;font-size:14px;font-weight:600;background:linear-gradient(135deg,#ff8a32,#ff6b00);box-shadow:0 8px 20px -10px #ff6b00}
+.ccx-collapsed .ccx-newchat span,.ccx-collapsed .ccx-newchat kbd,.ccx-collapsed .ccx-conv{display:none}
+.ccx-collapsed .ccx-newchat{justify-content:center;padding:0}
+[data-theme=light] .ccx-conv-search{background:#fff}
+@media (max-width:900px){.ccx-newchat-top{display:inline-flex}.ccx-top{gap:8px}}
+@media (max-width:380px){.ccx-newchat-top span{display:none}.ccx-newchat-top{padding:0 10px}}
+/* Module section menus (CRM, Real Estate, Accounting): full-width pill rail at every size, never the old fixed drawer */
+.ccx-page .suite-sidebar{position:static!important;inset:auto!important;inline-size:100%!important;max-inline-size:100%;min-inline-size:0;block-size:auto!important;max-block-size:none;z-index:auto;box-shadow:none!important;translate:none;transform:none}
+.ccx-page .suite-sidebar nav section{flex:none}
+.ccx-page .suite-menu-overlay{display:none!important}
+[data-theme=light] .ccx-page .suite-intelligence-strip{background:linear-gradient(90deg,#ff6b0012,#fffaf4);border-color:#ff6b0040}
+[data-theme=light] .ccx-page .suite-intelligence-strip :is(p,span){color:#3a3b42}
+[data-theme=light] .ccx-page .suite-heading-symbol{background:radial-gradient(circle at 30% 30%,#ffd9bd,#fff3e8)}
+.ccx-page .module-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 0 14px;max-inline-size:100%}
+.ccx-page .module-tabs::-webkit-scrollbar{display:none}
+.ccx-page .module-tabs a{border-color:transparent;flex:none}
+.ccx-page .module-tabs a:hover{border-color:#ff8a3255;color:var(--x-text)}
+.ccx-page .module-tabs a[aria-current=page],.ccx-page .module-tabs a.selected{border-color:#ff8a32;font-weight:700}
+[data-theme=light] .ccx-page .module-tabs a{color:#4a4c55}
+[data-theme=light] .ccx-page :is(.module-tabs a[aria-current=page],.module-tabs a.selected,.suite-sidebar nav a.selected){color:#fff}
+/* Student / Academy / Fitness inner side menus: same glass card and orange active state */
+.ccx-page :is(.sq-side,.sf-side,.ac-side){background:linear-gradient(180deg,rgba(32,34,42,.72),rgba(18,19,24,.8));border:1px solid var(--x-line);border-radius:20px}
+.ccx-page :is(.sq-nav,.sq-side,.sf-side,.ac-side) :is(a,button)[aria-current=page],.ccx-page :is(.sq-nav,.sq-side,.sf-side,.ac-side) :is(.selected,.active){color:#fff;background:linear-gradient(135deg,#ff8a32,#ff6b00);border-color:transparent}
+[data-theme=light] .ccx-page :is(.sq-side,.sf-side,.ac-side){background:#fffdfa}

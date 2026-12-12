@@ -203,3 +203,23 @@ test("V2 frame on module pages: unified sidebar, active entry, real figures only
     await expect(page.locator(`.ccx-rail a[aria-current="page"][href="${path}"]`)).toBeVisible();
   }
 });
+
+test("conversations: New conversation is always reachable, recent chats listed, mobile entry, no classic shell", async ({ page }) => {
+  await mockApis(page);
+  await page.route(/\/api\/learn\/courses(\?.*)?$/, (r) => r.fulfill({ json: { courses: [], profile: null, majors: [] } }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/learn");
+  const rail = page.locator(".ccx-rail");
+  await expect(rail.locator(".ccx-newchat")).toBeVisible();
+  await expect(rail.locator(".ccx-conv-head")).toHaveAttribute("aria-expanded", "true");
+  await expect(rail.locator(".ccx-chats a.ccx-all")).toHaveAttribute("href", "/chat");
+  await expect(page.locator(".app-shell")).toHaveCount(0);
+  await rail.locator(".ccx-newchat").click();
+  await expect(page).toHaveURL(/\/chat\?new=\d+/);
+  // Mobile: the header button opens a new chat without opening the drawer.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/learn");
+  await expect(page.locator(".ccx-newchat-top")).toBeVisible();
+  await page.locator(".ccx-newchat-top").click();
+  await expect(page).toHaveURL(/\/chat\?new=\d+/);
+});
