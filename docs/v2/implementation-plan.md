@@ -39,8 +39,13 @@ Rollback: unset the env var and restart `aifekr-ui-v2`. No data, migration or ba
    read-only, schema-validated, and links to its classic route. Plan gates stay on the server; the canvas
    shows the denied state with a link to plans. Not covered yet: social, SEO, student, fitness, agents
    (links only), and Voice Studio generation status (needs a per-project request).
-3. **Actions**: reuse the backend orchestrator's proposed actions (`/api/orchestrator/action/:id`) for
-   confirm/cancel in the canvas; drafting only, no sends without confirmation.
+3. **Actions** (done on this branch): the `actions` event the backend orchestrator streams from
+   `/api/chat` is validated (`parseActions`: id pattern, summary ≤ 500 chars, max 5) and shown as a
+   "Proposed action" card. Nothing runs until Confirm (`POST /api/orchestrator/action/:id`) or Cancel
+   (`DELETE`); only the id is sent. The backend already binds the action to its owner, checks expiry
+   (410), re-checks permission (403) and args (422), and moves PENDING→CONFIRMED atomically, so a repeat
+   click returns 409 with the real status, which the card shows (`actionOutcome`). Expired proposals show
+   no buttons. No new action types were added; only what the orchestrator already offers.
 4. **Telemetry** (`v2_home_view`, `intent_submitted`, `canvas_opened`, `classic_mode_selected`) through
    the existing GA bridge with no prompt text.
 5. **Release**: staging/preview build, owner approval, deploy with flag `off`, then `admin`, then cohorts.

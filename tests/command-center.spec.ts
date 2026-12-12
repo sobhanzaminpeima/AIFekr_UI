@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { commandCenterAccess, parseSetting } from "../lib/command-center";
-import { VIEW_SCHEMA_VERSION, matchView, parseDescriptor, parseViewData } from "../lib/command-center-views";
+import { VIEW_SCHEMA_VERSION, actionOutcome, parseActions, matchView, parseDescriptor, parseViewData } from "../lib/command-center-views";
 
 // V2 AI Command Center: rollout gate, view registry and intent matching.
 test("the gate is off unless the server env opts a cohort in", () => {
@@ -77,4 +77,26 @@ test("step 3 views: accounting, properties and voice projects", () => {
   expect(parseViewData("property_list", { properties: [prop] })?.properties[0].price).toBe(4500000000);
   expect(parseViewData("property_list", { properties: [{ ...prop, price: "1e9;drop" }] })).toBeNull();
   expect(parseViewData("voice_projects", { projects: [{ id: "v1", name: "Ad", language: "fa", archivedAt: null, updatedAt: "2026-12-01T00:00:00.000Z" }], credits: 50 })?.projects).toHaveLength(1);
+});
+
+test("proposed actions: only well-formed ids reach the card, at most five", () => {
+  const ok = { id: "act_123", summary: "Create a follow-up task for Test Lead", expiresAt: "2026-12-12T12:00:00.000Z" };
+  expect(parseActions([ok])).toHaveLength(1);
+  expect(parseActions([{ ...ok, id: "../../admin" }, { ...ok, id: "a b" }, { ...ok, summary: "" }, { ...ok, summary: "x".repeat(501) }])).toEqual([]);
+  expect(parseActions([{ ...ok, extra: "<script>" }])[0]).toEqual(ok);
+  expect(parseActions(Array(9).fill(ok))).toHaveLength(5);
+  expect(parseActions("act_123")).toEqual([]);
+});
+
+test("action outcomes follow the server, never assume success", () => {
+  expect(actionOutcome(true, 200)).toBe("executed");
+  expect(actionOutcome(false, 200)).toBe("rejected");
+  expect(actionOutcome(true, 410)).toBe("expired");
+  expect(actionOutcome(true, 403)).toBe("denied");
+  expect(actionOutcome(true, 409, "EXECUTED")).toBe("executed");
+  expect(actionOutcome(true, 409, "REJECTED")).toBe("rejected");
+  expect(actionOutcome(true, 409, "FAILED")).toBe("failed");
+  expect(actionOutcome(true, 502)).toBe("failed");
+  expect(actionOutcome(true, 422)).toBe("failed");
+  expect(actionOutcome(false, 500)).toBe("pending");
 });

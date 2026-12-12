@@ -86,3 +86,21 @@ export function matchView(text: string): ViewType | null {
   if (!ASK_TO_SEE.some((r) => r.test(t))) return null;
   return INTENTS.find((i) => i.patterns.some((p) => p.test(t)))?.type ?? null;
 }
+
+// Actions the backend orchestrator staged during a chat answer. Only the id is
+// ever sent back; the server re-validates owner, expiry, permission and args.
+const proposedAction = z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/), summary: z.string().min(1).max(500), expiresAt: z.string().max(40) });
+export type ProposedAction = z.infer<typeof proposedAction>;
+export function parseActions(raw: unknown): ProposedAction[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, 5).flatMap((a) => { const r = proposedAction.safeParse(a); return r.success ? [r.data] : []; });
+}
+export type ActionState = "pending" | "running" | "executed" | "rejected" | "failed" | "expired" | "denied";
+/** Maps the action route's answer to what the card shows (backend app/api/orchestrator/action/[id]). */
+export function actionOutcome(confirm: boolean, status: number, serverStatus?: string): ActionState {
+  if (status >= 200 && status < 300) return confirm ? "executed" : "rejected";
+  if (status === 410) return "expired";
+  if (status === 403) return "denied";
+  if (status === 409) return serverStatus === "EXECUTED" || serverStatus === "CONFIRMED" ? "executed" : serverStatus === "REJECTED" ? "rejected" : serverStatus === "EXPIRED" ? "expired" : "failed";
+  return confirm ? "failed" : "pending";
+}

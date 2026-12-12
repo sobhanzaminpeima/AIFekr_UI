@@ -28,7 +28,7 @@ async function mockApis(page: Page, opts: { chat?: "ok" | "slow" | "fail"; crm?:
   ] } }));
   await page.route(/\/api\/voice-studio$/, (r) => r.fulfill({ json: { projects: [{ id: "v1", name: "Test ad voice-over", language: "fa", archivedAt: null, updatedAt: "2026-12-10T09:00:00.000Z" }], credits: 1240 } }));
   await page.route("**/api/app/dashboard", (r) => r.fulfill({ json: { firstName: null, recent: [], usage: { days: [0, 0, 0, 0, 0, 0, 0], thisWeek: 0, lastWeek: 0 }, commissionPercent: 0 } }));
-  await page.route(/\/api\/(?!chat$|app\/dashboard$|credits\/|crm\/contacts|crm\/properties|accounting\/dashboard$|voice-studio$).*/, (r) => r.fulfill({ json: {} }));
+  await page.route(/\/api\/(?!chat$|app\/dashboard$|credits\/|crm\/contacts|crm\/properties|accounting\/dashboard$|voice-studio$|orchestrator\/).*/, (r) => r.fulfill({ json: {} }));
 }
 
 test.beforeEach(async ({ page }) => {
@@ -120,3 +120,39 @@ for (const [chip, shot, expectText] of [["Show this month's income and expenses"
     await page.screenshot({ path: `${SHOTS}/canvas-${shot}-mobile.png`, fullPage: true });
   });
 }
+
+test("a proposed action runs only after confirm, once; cancel and expiry change nothing", async ({ page }) => {
+  await mockApis(page);
+  const future = new Date(Date.now() + 600000).toISOString(), past = new Date(Date.now() - 1000).toISOString();
+  const actions = [
+    { id: "act_ok", summary: "Create a follow-up task for Test Lead One tomorrow", expiresAt: future },
+    { id: "act_cancel", summary: "Add a note to Synthetic studio", expiresAt: future },
+    { id: "act_old", summary: "Old proposal", expiresAt: past },
+  ];
+  await page.route("**/api/chat", (r) => r.fulfill({ status: 200, headers: { "content-type": "text/event-stream", "X-Conversation-Id": "conv-actions" },
+    body: ['data: {"text":"I can set that up for you."}', `data: ${JSON.stringify({ actions })}`, "data: [DONE]", ""].join("\n\n") }));
+  const calls: string[] = [];
+  await page.route("**/api/orchestrator/action/**", (r) => {
+    calls.push(`${r.request().method()} ${new URL(r.request().url()).pathname}`);
+    const id = new URL(r.request().url()).pathname.split("/").pop();
+    if (r.request().method() === "DELETE") return r.fulfill({ json: { status: "REJECTED" } });
+    return calls.filter((c) => c.endsWith(id!)).length > 1 ? r.fulfill({ status: 409, json: { error: "already_resolved", status: "EXECUTED" } }) : r.fulfill({ json: { status: "EXECUTED" } });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/home");
+  await page.locator(".cc-composer textarea").fill("Remind me to follow up with Test Lead One");
+  await page.keyboard.press("Enter");
+  const cards = page.locator(".cc-action");
+  await expect(cards).toHaveCount(3);
+  expect(calls).toEqual([]);
+  await expect(cards.nth(2)).toHaveClass(/state-expired/);
+  await expect(cards.nth(2).locator("button")).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/action-proposed-desktop.png`, fullPage: true });
+  await cards.nth(0).locator("button.confirm").click();
+  await expect(cards.nth(0)).toHaveClass(/state-executed/);
+  await cards.nth(1).locator("button:not(.confirm)").click();
+  await expect(cards.nth(1)).toHaveClass(/state-rejected/);
+  expect(calls).toEqual(["POST /api/orchestrator/action/act_ok", "DELETE /api/orchestrator/action/act_cancel"]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: `${SHOTS}/action-resolved-mobile.png`, fullPage: true });
+});

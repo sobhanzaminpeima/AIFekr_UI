@@ -189,3 +189,14 @@
 .cc-prop-foot b{color:var(--orange)}
 .cc-cta{align-self:flex-start;padding:10px 16px;border-radius:999px;background:var(--primary);color:#fff;font-size:14px}
 .cc-list li .cc-list-main{color:var(--text-primary);white-space:normal}
+.cc-action{margin-block-start:10px;padding:12px 14px;border-radius:14px;border:1px solid #f9731666;background:#f973160f;display:flex;flex-direction:column;gap:6px}
+.cc-action p{margin:0;color:var(--text-primary);font-weight:600}
+.cc-action small{color:var(--text-secondary);font-size:12px}
+.cc-action-tag{color:var(--orange)!important;font-weight:600}
+.cc-action.state-executed{border-color:#62cf9466;background:#62cf940f}
+.cc-action.state-failed,.cc-action.state-denied,.cc-action.state-expired{border-color:#f8888866;background:#f888880d}
+.cc-action.state-rejected{opacity:.7}
+.cc-action-buttons{display:flex;gap:8px;margin-block-start:4px}
+.cc-action-buttons button{min-block-size:38px;padding:6px 16px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text-primary);font:inherit;cursor:pointer}
+.cc-action-buttons button.confirm{background:var(--primary);border-color:var(--primary);color:#fff}
+.cc-action-buttons button:disabled{opacity:.5;cursor:wait}

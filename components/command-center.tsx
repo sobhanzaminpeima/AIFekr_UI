@@ -12,7 +12,7 @@ import { useLiveCredits } from "./live-shell-widgets";
 import { AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } from "lucide-react";
 import { AIText } from "./ai-text";
 import { setHomePreference } from "@/lib/command-center";
-import { VIEWS, VIEW_SCHEMA_VERSION, matchView, parseDescriptor, parseViewData, type CreditsUsage, type CrmContacts, type AccountingSummary, type PropertyList, type VoiceProjects, type ViewDescriptor, type ViewType } from "@/lib/command-center-views";
+import { VIEWS, VIEW_SCHEMA_VERSION, matchView, parseDescriptor, parseViewData, type CreditsUsage, type CrmContacts, type AccountingSummary, type PropertyList, type VoiceProjects, type ViewDescriptor, type ViewType, type ProposedAction, type ActionState, parseActions, actionOutcome } from "@/lib/command-center-views";
 
 const ICONS = { AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } as const;
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
@@ -20,7 +20,7 @@ function Icon({ name, size = 20 }: { name: string; size?: number }) {
   return <C size={size} strokeWidth={1.75} aria-hidden="true" />;
 }
 
-type Msg = { id: string; role: "user" | "assistant"; text: string; note?: boolean };
+type Msg = { id: string; role: "user" | "assistant"; text: string; note?: boolean; actions?: ProposedAction[] };
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 export function CommandCenter() {
@@ -93,11 +93,12 @@ export function CommandCenter() {
           if (!line.startsWith("data:")) continue;
           const data = line.slice(5).trim();
           if (data === "[DONE]") { done = true; break; }
-          let ev: { text?: string; reset?: boolean; error?: string };
+          let ev: { text?: string; reset?: boolean; error?: string; actions?: unknown };
           try { ev = JSON.parse(data); } catch { continue; }
           if (ev.error) throw Error(ev.error);
           if (ev.reset) answer = "";
           if (typeof ev.text === "string") answer += ev.text;
+          if (ev.actions !== undefined) { const actions = parseActions(ev.actions); setMessages((p) => p.map((m) => (m.id === answerId ? { ...m, actions } : m))); }
           if (ev.reset || ev.text) { const snap = answer; setMessages((p) => p.map((m) => (m.id === answerId ? { ...m, text: snap } : m))); }
         }
       }
@@ -164,6 +165,7 @@ export function CommandCenter() {
             {messages.map((m) => (
               <li key={m.id} dir="auto" className={`cc-msg ${m.role} ${m.note ? "note" : ""}`}>
                 {m.role === "assistant" && !m.note ? (m.text ? <AIText text={m.text} /> : <span className="cc-typing">{tl("در حال نوشتن…", "Writing…")}</span>) : <p>{m.text}</p>}
+                {m.actions?.map((a) => <ActionCard key={a.id} action={a} />)}
               </li>
             ))}
           </ol>
@@ -460,6 +462,52 @@ function VoiceView({ data }: { data: VoiceProjects }) {
         ))}</ul>
       ) : <div className="cc-empty"><p>{tl("هنوز پروژه صوتی ندارید.", "No voice projects yet.")}</p></div>}
       <Link href="/voice-studio" className="cc-cta">{tl("ساخت صدای جدید در استودیو صدا", "Create a new voice in Voice Studio")}</Link>
+    </div>
+  );
+}
+
+/**
+ * A step the assistant proposed (e.g. create a CRM task). Nothing runs until
+ * the user confirms here; the server checks owner, expiry and permission again
+ * and runs it once (a repeated click answers 409 with the real status).
+ */
+function ActionCard({ action }: { action: ProposedAction }) {
+  const { tl } = useApp();
+  const expired = new Date(action.expiresAt).getTime() < Date.now();
+  const [state, setState] = useState<ActionState>(expired ? "expired" : "pending");
+  const [error, setError] = useState<string | null>(null);
+  async function resolve(confirm: boolean) {
+    if (state !== "pending") return;
+    setState("running"); setError(null);
+    try {
+      const res = await fetch(`/api/orchestrator/action/${encodeURIComponent(action.id)}`, { method: confirm ? "POST" : "DELETE", credentials: "include" });
+      if (res.status === 401) { location.assign("/login?redirect=/home"); return; }
+      const body = await res.json().catch(() => ({}));
+      const next = actionOutcome(confirm, res.status, typeof body.status === "string" ? body.status : undefined);
+      if (next === "failed" || next === "pending") setError(typeof body.error === "string" ? body.error : null);
+      setState(next);
+    } catch { setState(confirm ? "failed" : "pending"); }
+  }
+  const text: Record<ActionState, string> = {
+    pending: tl("این کار فقط با تأیید شما انجام می‌شود.", "This runs only if you confirm."),
+    running: tl("در حال انجام…", "Working…"),
+    executed: tl("انجام شد.", "Done."),
+    rejected: tl("لغو شد؛ کاری انجام نشد.", "Cancelled — nothing was changed."),
+    failed: tl("انجام نشد؛ تغییری ثبت نشد.", "Couldn't be done — nothing was changed."),
+    expired: tl("این درخواست منقضی شده؛ دوباره بخواهید.", "This request expired — ask again."),
+    denied: tl("این کار در دسترسی فعلی شما مجاز نیست.", "Your current access doesn't allow this."),
+  };
+  return (
+    <div className={`cc-action state-${state}`} role="group" aria-label={tl("کار پیشنهادی", "Proposed action")}>
+      <small className="cc-action-tag">{tl("کار پیشنهادی", "Proposed action")}</small>
+      <p dir="auto">{action.summary}</p>
+      <small role="status">{text[state]}{error ? ` (${error})` : ""}</small>
+      {(state === "pending" || state === "running") && (
+        <div className="cc-action-buttons">
+          <button type="button" className="confirm" disabled={state === "running"} onClick={() => void resolve(true)}>{tl("تأیید و انجام", "Confirm")}</button>
+          <button type="button" disabled={state === "running"} onClick={() => void resolve(false)}>{tl("لغو", "Cancel")}</button>
+        </div>
+      )}
     </div>
   );
 }
