@@ -683,3 +683,11 @@
   [data-theme=light] .ccx-tabbar [aria-current=page]{color:#e85d00}
   [data-theme=light] .ccx-tab-ai i{box-shadow:0 0 0 5px #fff,0 12px 28px -8px #ff6b00}
 }
+/* Rail / drawer: scroll vertically only; long chat titles and the search box stay inside */
+.ccx-rail{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ff8a3266 transparent}
+.ccx-rail::-webkit-scrollbar{inline-size:6px}
+.ccx-rail::-webkit-scrollbar-thumb{background:#ff8a3266;border-radius:6px}
+.ccx-conv,.ccx-chats,.ccx-chats li{min-inline-size:0;max-inline-size:100%}
+.ccx-conv-search{box-sizing:border-box;max-inline-size:100%}
+.ccx-chats li{display:flex;align-items:center;gap:4px}
+.ccx-chats li>a{flex:1;min-inline-size:0}
