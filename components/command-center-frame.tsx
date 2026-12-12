@@ -21,6 +21,13 @@ import roomArt from "@/assets/command-center/room.webp";
 import pedestalArt from "@/assets/command-center/pedestal.webp";
 const ROOM = roomArt.src;
 
+// Some plans arrive with their code as the name (e.g. STUDENT_QUARTERLY); show words instead.
+const PLAN_WORDS: Record<string, [string, string]> = { STUDENT: ["دانشجویی", "Student"], MONTHLY: ["ماهانه", "Monthly"], QUARTERLY: ["سه‌ماهه", "Quarterly"], YEARLY: ["سالانه", "Yearly"], ANNUAL: ["سالانه", "Annual"], PRO: ["Pro", "Pro"], PLUS: ["Plus", "Plus"], BASIC: ["پایه", "Basic"], FREE: ["رایگان", "Free"], BUSINESS: ["کسب‌وکار", "Business"], TEAM: ["تیمی", "Team"] };
+function planLabel(name: string, fa: boolean) {
+  if (!/^[A-Z0-9]+(_[A-Z0-9]+)+$/.test(name)) return name;
+  return name.split("_").map((w) => PLAN_WORDS[w]?.[fa ? 0 : 1] ?? w.charAt(0) + w.slice(1).toLowerCase()).join(" · ");
+}
+
 export function CommandCenterFrame({ children, path = "/home" }: { children: React.ReactNode; path?: string }) {
   const { tl, locale } = useApp();
   const shell = useShell()!;
@@ -173,7 +180,7 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
             <Link href="/settings" className="ccx-item" {...cur(under("/settings"))}><Settings size={22} aria-hidden="true" /><span>{tl("تنظیمات", "Settings")}</span></Link>
           </nav>
           <Link href="/credits" className="ccx-plan">
-            <span className="ccx-plan-row"><Crown size={20} aria-hidden="true" /><b>{tl(`AIFekr ${shell.user.planName}`, `AIFekr ${shell.user.planName}`)}</b><ChevronRight size={16} aria-hidden="true" className="ccx-chev-r" /></span>
+            <span className="ccx-plan-row"><Crown size={20} aria-hidden="true" /><b>{tl(`AIFekr ${planLabel(shell.user.planName, true)}`, `AIFekr ${planLabel(shell.user.planName, false)}`)}</b><ChevronRight size={16} aria-hidden="true" className="ccx-chev-r" /></span>
             <span className="ccx-plan-row"><span>{tl(`${fmt(credits)} اعتبار`, `${fmt(credits)} Credits`)}</span><ChevronRight size={16} aria-hidden="true" className="ccx-chev-r" /></span>
             {creditBar !== null && <span className="ccx-bar" role="img" aria-label={tl(`${fmt(creditBar)}٪ از اعتبار ۳۰ روز اخیر باقی مانده`, `${creditBar}% of the last 30 days' credits left`)}><i style={{ inlineSize: `${creditBar}%` }} /></span>}
           </Link>
@@ -193,7 +200,7 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
                 </button>
                 {menu && (
                   <div className="ccx-menu-pop" role="menu">
-                    <p className="ccx-menu-name">{shell.user.name || tl("حساب شما", "Your account")}<small>{shell.user.planName}</small></p>
+                    <p className="ccx-menu-name">{shell.user.name || tl("حساب شما", "Your account")}<small>{planLabel(shell.user.planName, shell.lang === "fa")}</small></p>
                     <Link role="menuitem" href="/settings"><Settings size={16} aria-hidden="true" />{tl("تنظیمات", "Settings")}</Link>
                     <Link role="menuitem" href="/plans"><CreditCard size={16} aria-hidden="true" />{tl("پلن و اشتراک", "Plan & billing")}</Link>
                     <Link role="menuitem" href="/learn"><BookOpen size={16} aria-hidden="true" />{tl("راهنما و آموزش", "Help & learning")}</Link>
