@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { Platform } from "@/components/platform";
@@ -8,6 +8,7 @@ import GrowthTracker from "@/components/growth-tracker";
 import { v2Ready, type SiteData } from "@/lib/live";
 import { v2App, type ShellData } from "@/lib/live-app";
 import { ShellProvider } from "@/components/live-shell-context";
+import { commandCenterAccess, COMMAND_CENTER_ENV, HOME_PREFERENCE_COOKIE } from "@/lib/command-center";
 
 const MAIN = process.env.UI_MAIN_ORIGIN;
 
@@ -88,11 +89,18 @@ export default async function Page({ params }: Props) {
   // Live pages exist only where the main site has the same page (same URL, same SEO).
   if (MAIN && v2Ready(path) && !data?.seo) notFound();
   const shell = await shellData(path);
+  // V2 AI Command Center on /home: server-enforced cohort, default off (lib/command-center.ts).
+  const access = path === "/home" && shell ? commandCenterAccess({
+    setting: process.env[COMMAND_CENTER_ENV],
+    role: shell.user.role,
+    preference: (await cookies()).get(HOME_PREFERENCE_COOKIE)?.value,
+  }) : null;
+  const commandCenter = access?.enabled ? "on" : access?.eligible ? "eligible" : "off";
   return (
     <SiteProvider data={data}>
       <ShellProvider data={shell}>
       {data?.seo?.jsonLd.length ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data.seo.jsonLd).replace(/</g, "\u003c") }} /> : null}
-      <Platform path={path} />
+      <Platform path={path} commandCenter={commandCenter} />
       {data && <GrowthTracker />}
       </ShellProvider>
     </SiteProvider>

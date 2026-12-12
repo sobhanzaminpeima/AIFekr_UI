@@ -1,0 +1,102 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Browser checks for the V2 AI Command Center. Needs a UI server started with
+// UI_MAIN_ORIGIN pointing at tests/fixtures/mock-main.mjs and
+// AIFEKR_COMMAND_CENTER=all (see docs/v2/implementation-plan.md); skipped otherwise.
+// Every same-origin API the page calls is answered here with synthetic data.
+const SHOTS = "screenshots/v2-command-center";
+
+async function mockApis(page: Page, opts: { chat?: "ok" | "slow" | "fail"; crm?: number } = {}) {
+  // The existing "Live" announcement dialog is not part of this test.
+  await page.addInitScript(() => localStorage.setItem("aifekr-announce-live-v1", "1"));
+  await page.route("**/api/credits/costs", (r) => r.fulfill({ json: { costs: { chat: 2 } } }));
+  await page.route("**/api/credits/usage-summary", (r) => r.fulfill({ json: { wallets: { aiCredits: 1240, mediaCredits: 300, voiceMinutes: 12 }, breakdown: [{ type: "voice_studio", count: 14, creditsSpent: 700, estimatedCostUsd: 0 }, { type: "chat", count: 40, creditsSpent: 80, estimatedCostUsd: 0 }], totalCreditsSpent30d: 780, sinceIso: "2026-11-12T00:00:00.000Z" } }));
+  await page.route("**/api/crm/contacts", (r) => opts.crm ? r.fulfill({ status: opts.crm, json: { error: "x" } }) : r.fulfill({ json: { contacts: [
+    { id: "t1", name: "Test Lead One", phone: "+90 555 000 0001", email: null, company: "Example Realty", status: "lead", lastContact: null, totalSpent: 0 },
+    { id: "t2", name: "مشتری آزمایشی", phone: null, email: "demo@example.test", company: null, status: "customer", lastContact: null, totalSpent: 0 },
+  ] } }));
+  await page.route("**/api/chat", async (r) => {
+    if (opts.chat === "fail") return r.fulfill({ status: 402, json: { error: "Not enough credits" } });
+    const body = ['data: {"provider":"test"}', 'data: {"text":"Here is a **synthetic** answer"}', 'data: {"text":" from the test stream."}', "data: [DONE]", ""].join("\n\n");
+    if (opts.chat === "slow") await new Promise((res) => setTimeout(res, 4000));
+    return r.fulfill({ status: 200, headers: { "content-type": "text/event-stream", "X-Conversation-Id": "conv-synthetic" }, body });
+  });
+  await page.route("**/api/app/dashboard", (r) => r.fulfill({ json: { firstName: null, recent: [], usage: { days: [0, 0, 0, 0, 0, 0, 0], thisWeek: 0, lastWeek: 0 }, commissionPercent: 0 } }));
+  await page.route(/\/api\/(?!chat$|app\/dashboard$|credits\/|crm\/contacts).*/, (r) => r.fulfill({ json: {} }));
+}
+
+test.beforeEach(async ({ page }) => {
+  const res = await page.request.get("/home").catch(() => null);
+  test.skip(!res || !(await res.text()).includes("cc-composer"), "Command Center harness not running");
+});
+
+for (const lang of ["fa", "en"] as const) {
+  test(`AI Home renders and opens a real-shaped canvas (${lang})`, async ({ page, context }) => {
+    await context.addCookies([{ name: "lang", value: lang, url: page.url() === "about:blank" ? "http://localhost:" + (process.env.PLAYWRIGHT_PORT || "3100") : page.url() }]);
+    await mockApis(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/home");
+    await expect(page.locator("html")).toHaveAttribute("dir", lang === "fa" ? "rtl" : "ltr");
+    await expect(page.locator(".cc-composer textarea")).toBeVisible();
+    await expect(page.locator(".cc-card strong")).toContainText(lang === "fa" ? "۱٬۲۴۰" : "1,240");
+    await page.screenshot({ path: `${SHOTS}/home-desktop-${lang}.png`, fullPage: true });
+
+    await page.locator(".cc-chips button").first().click();
+    await expect(page.locator(".cc-canvas")).toBeVisible();
+    await expect(page.locator(".cc-stats")).toContainText(lang === "fa" ? "۷۸۰" : "780");
+    await expect(page.locator(".cc-msg.note")).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/canvas-credits-desktop-${lang}.png`, fullPage: true });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator(".cc-switch")).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/canvas-credits-mobile-${lang}.png`, fullPage: true });
+    await page.getByRole("tab").first().click();
+    await expect(page.locator(".cc-canvas")).toBeHidden();
+    await page.goto("/home");
+    await page.screenshot({ path: `${SHOTS}/home-mobile-${lang}.png`, fullPage: true });
+  });
+}
+
+test("chat streams through /api/chat and links to the full conversation", async ({ page }) => {
+  await mockApis(page);
+  await page.goto("/home");
+  await page.locator(".cc-composer textarea").fill("Give me three taglines for a bakery");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cc-msg.assistant")).toContainText("synthetic answer from the test stream");
+  await expect(page.locator(`.cc-meta a[href="/chat/conv-synthetic"]`)).toBeVisible();
+  await expect(page.locator(".cc-canvas")).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/chat-desktop.png`, fullPage: true });
+});
+
+test("errors are shown, not hidden: chat 402 and CRM 403", async ({ page }) => {
+  await mockApis(page, { chat: "fail", crm: 403 });
+  await page.goto("/home");
+  await page.locator(".cc-composer textarea").fill("Hello");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cc-msg.note").last()).toContainText("Not enough credits");
+  await page.locator(".cc-composer textarea").fill("Show my CRM leads");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cc-canvas [role=alert]")).toBeVisible();
+  await expect(page.locator(`.cc-canvas a[href="/plans"]`)).toBeVisible();
+});
+
+test("stop cancels a streaming answer", async ({ page }) => {
+  await mockApis(page, { chat: "slow" });
+  await page.goto("/home");
+  await page.locator(".cc-composer textarea").fill("Long question");
+  await page.keyboard.press("Enter");
+  await page.locator(".cc-send.stop").click();
+  await expect(page.locator(".cc-msg.note").last()).toBeVisible();
+  await expect(page.locator(".cc-send.stop")).toHaveCount(0);
+});
+
+test("classic workspace choice persists and can be undone", async ({ page }) => {
+  await mockApis(page);
+  await page.goto("/home");
+  await page.locator(".cc-classic").click();
+  await expect(page.locator(".cc-offer")).toBeVisible();
+  await expect(page.locator(".cc-composer")).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/classic-with-offer.png` });
+  await page.locator(".cc-offer button").click();
+  await expect(page.locator(".cc-composer")).toBeVisible();
+});

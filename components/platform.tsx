@@ -104,8 +104,10 @@ import {LiveWallet,LiveNotifications} from "./live-account-center";
 import { LiveSettings } from "./live-settings";
 import { LiveOwner } from "./live-owner";
 import { LiveGallery } from "./live-create";
-export function Platform({ path }: { path: string }) {
-  if (useSite()) return <LivePlatform path={path} />;
+import { CommandCenter, CommandCenterOffer } from "./command-center";
+import type { CommandCenterMode } from "@/lib/command-center";
+export function Platform({ path, commandCenter = "off" }: { path: string; commandCenter?: CommandCenterMode }) {
+  if (useSite()) return <LivePlatform path={path} commandCenter={commandCenter} />;
   return (
     <Suspense fallback={<Skeleton />}>
       <PlatformContent path={path} />
@@ -116,7 +118,7 @@ export function Platform({ path }: { path: string }) {
  * aifekr.com pages served by this app (lib/live.ts V2_READY). The server
  * already answered 404 for anything else, so no prototype screen is reachable.
  */
-function LivePlatform({ path }: { path: string }) {
+function LivePlatform({ path, commandCenter }: { path: string; commandCenter: CommandCenterMode }) {
   const { fa, tl } = useApp();
   if(path === "/owner") return <LiveOwner/>;
   // Signed-in pages bring their own frame (sidebar, banners, skip link).
@@ -126,7 +128,7 @@ function LivePlatform({ path }: { path: string }) {
       <a className="skip-link" href="#main">{tl("رفتن به محتوا", "Skip to content")}</a>
       <Shell path={path}>{
         path === "/credits" ? <LiveCredits/> : path === "/wallet" ? <LiveWallet/> : path === "/notifications" ? <LiveNotifications/> : path === "/settings" ? <LiveSettings />
-        : path === "/home" ? <Dashboard />
+        : path === "/home" ? (commandCenter === "on" ? <CommandCenter /> : <>{commandCenter === "eligible" && <CommandCenterOffer />}<Dashboard /></>)
         // Onboarding inside the signed-in frame: every page stays one click away.
         : path === "/welcome" ? <Onboarding />
         : path === "/welcome/setup" ? <LiveWelcomeSetup />

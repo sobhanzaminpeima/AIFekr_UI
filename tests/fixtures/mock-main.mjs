@@ -1,0 +1,30 @@
+// Synthetic stand-in for the main site's server-side endpoints the UI server
+// calls (/api/app/shell, /api/public/site). Test data only; no real accounts.
+// Usage: node tests/fixtures/mock-main.mjs <port>
+import { createServer } from "node:http";
+
+const port = Number(process.argv[2] || 3199);
+const copy = {
+  nav: { home: "Home", chat: "Chat", settings: "Settings", credits: "Credits", projects: "Projects", logout: "Log out" },
+  notifications: { bellTooltip: "Notifications", empty: "Nothing new", markAllRead: "Mark all read", justNow: "now", minutesAgo: "{n}m", hoursAgo: "{n}h", daysAgo: "{n}d" },
+  tools: [], assistants: [], planNames: { PRO: "Pro" }, untitledChat: "Untitled chat",
+  support: { title: "Support", launcherLabel: "Support", placeholder: "", greeting: "", starters: [], unavailable: "", rateLimited: "", genericError: "", sourcesLabel: "", send: "Send", close: "Close", expand: "", collapse: "", initial: "A", color: "#ea580c", tint: "#ea580c22" },
+};
+const shell = (lang) => ({
+  lang, metadata: { title: "AIFekr" },
+  user: { name: lang === "fa" ? "سارا آزمایشی" : "Test User", plan: "PRO", planName: "Pro", role: "USER", accountType: null, credits: 1240, pendingPaymentCount: 0, studentWorkspaceEnabled: false, showFitness: false },
+  proTools: [{ key: "crm", href: "/crm", icon: "Users", label: lang === "fa" ? "CRM" : "CRM", unlocked: true, requiredPlan: null, highlight: null, recommended: true }],
+  access: { crmPlanActive: true, hasPack: false, hasBusinessAccess: true, fitnessOnly: false, hideBusiness: false },
+  banners: { expired: false, expiresAt: null, trial: null },
+  conversations: [{ id: "conv-test-1", title: lang === "fa" ? "ایده‌های تبلیغ ملک" : "Property ad ideas", updatedAt: "2026-12-11T10:00:00.000Z", projectId: null }],
+  copy, model: { destinations: [] }, chat: null, voice: null, factory: null, crm: null, personal: null,
+});
+const site = (lang) => ({ lang, growthModule: null, seo: { metadata: { title: "AIFekr" }, jsonLd: [] }, copy: { hero: "", intro: "", noPromise: "", credits: "", creditsDesc: "" }, plans: [], features: [], solutions: [], guides: [], guidesUpdatedAt: "", faq: [], costs: { imageStandard: 0, imageHd: 0, video5s: 0, video10s: 0 }, contact: { email: "", phone: "", address: "", telegram: "" }, auth: null });
+
+createServer((req, res) => {
+  const url = new URL(req.url, `http://localhost:${port}`);
+  const lang = /lang=en/.test(req.headers.cookie || "") ? "en" : url.searchParams.get("lang") || "fa";
+  const body = url.pathname === "/api/app/shell" ? shell(lang) : url.pathname === "/api/public/site" ? site(lang) : null;
+  res.writeHead(body ? 200 : 404, { "content-type": "application/json" });
+  res.end(JSON.stringify(body ?? { error: "not mocked" }));
+}).listen(port, () => console.log(`mock main on ${port}`));
