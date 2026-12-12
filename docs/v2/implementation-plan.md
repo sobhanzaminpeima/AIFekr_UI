@@ -46,8 +46,16 @@ Rollback: unset the env var and restart `aifekr-ui-v2`. No data, migration or ba
    (410), re-checks permission (403) and args (422), and moves PENDING→CONFIRMED atomically, so a repeat
    click returns 409 with the real status, which the card shows (`actionOutcome`). Expired proposals show
    no buttons. No new action types were added; only what the orchestrator already offers.
-4. **Telemetry** (`v2_home_view`, `intent_submitted`, `canvas_opened`, `classic_mode_selected`) through
-   the existing GA bridge with no prompt text.
+4. **Telemetry** (done on this branch): `lib/command-center-telemetry.ts` sends through the page's
+   existing GA tag (same tag and consent posture as the classic site). Events: `v2_home_view {lang}`,
+   `intent_submitted {kind: chat|view, source: composer|chip}`, `canvas_opened {view}`,
+   `first_task_completed {kind, view}` (once per page; chat counts only after the backend's `[DONE]`
+   with real text, a canvas only after its data validated), `classic_mode_selected`, `v2_mode_selected`,
+   `workspace_resumed`, `action_confirmed {outcome}` (server said executed), `action_failed {outcome}`.
+   Every parameter is an allowlisted enum, plus `ui_version`; prompt text, names, ids, amounts and record
+   data cannot be sent (`sanitize`, tested). Baselines and conversion numbers come from GA after a real
+   cohort exists; none are claimed here. Side change: a chat stream that ends without `[DONE]` now shows an
+   error instead of a partial answer (same rule as `lib/live-stream.ts`).
 5. **Release**: staging/preview build, owner approval, deploy with flag `off`, then `admin`, then cohorts.
 
 ## Impacted files (slice 1)

@@ -156,3 +156,21 @@ test("a proposed action runs only after confirm, once; cancel and expiry change 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: `${SHOTS}/action-resolved-mobile.png`, fullPage: true });
 });
+
+test("telemetry: real milestones only, and no prompt text or record data", async ({ page }) => {
+  // The page's own GA snippet defines gtag() as a dataLayer push; read that, and keep Google off the network.
+  await page.route(/googletagmanager\.com|google-analytics\.com/, (r) => r.abort());
+  await mockApis(page);
+  await page.goto("/home");
+  await page.locator(".cc-composer textarea").fill("Give me three taglines for my secret bakery");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cc-msg.assistant")).toContainText("synthetic answer");
+  await page.locator(".cc-composer textarea").fill("Show my CRM leads");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".cc-canvas")).toContainText("Test Lead One");
+  const events = await page.evaluate(() => ((window as unknown as { dataLayer?: ArrayLike<unknown>[] }).dataLayer ?? []).map((a) => Array.from(a as ArrayLike<unknown>)).filter((a) => a[0] === "event").map((a) => [a[1], a[2]]));
+  const names = events.map((e) => e[0]);
+  expect(names).toEqual(["v2_home_view", "intent_submitted", "first_task_completed", "intent_submitted", "canvas_opened"]);
+  const blob = JSON.stringify(events);
+  for (const leak of ["secret", "bakery", "Test Lead", "Example Realty", "conv-synthetic", "1240", "1,240"]) expect(blob).not.toContain(leak);
+});

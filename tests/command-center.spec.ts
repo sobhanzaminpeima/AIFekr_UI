@@ -100,3 +100,14 @@ test("action outcomes follow the server, never assume success", () => {
   expect(actionOutcome(true, 422)).toBe("failed");
   expect(actionOutcome(false, 500)).toBe("pending");
 });
+
+test("telemetry sanitizer drops unknown events, keys and free-text values", async () => {
+  const { sanitize } = await import("../lib/command-center-telemetry");
+  expect(sanitize("prompt_text", { text: "hi" })).toBeNull();
+  expect(sanitize("__proto__")).toBeNull();
+  expect(sanitize("intent_submitted", { kind: "chat", source: "chip", text: "my secret plan", email: "a@b.test" })).toEqual({ name: "intent_submitted", params: { kind: "chat", source: "chip", ui_version: "v2_command_center" } });
+  expect(sanitize("canvas_opened", { view: "crm_contacts" })?.params.view).toBe("crm_contacts");
+  expect(sanitize("canvas_opened", { view: "Ali Rezaei" })?.params.view).toBeUndefined();
+  expect(sanitize("action_confirmed", { outcome: "executed", actionId: "act_1", summary: "Pay 500" })?.params).toEqual({ outcome: "executed", ui_version: "v2_command_center" });
+  expect(sanitize("v2_home_view", { lang: "fa", userId: "u1" })?.params).toEqual({ lang: "fa", ui_version: "v2_command_center" });
+});

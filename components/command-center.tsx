@@ -12,6 +12,7 @@ import { useLiveCredits } from "./live-shell-widgets";
 import { AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } from "lucide-react";
 import { AIText } from "./ai-text";
 import { setHomePreference } from "@/lib/command-center";
+import { track } from "@/lib/command-center-telemetry";
 import { VIEWS, VIEW_SCHEMA_VERSION, matchView, parseDescriptor, parseViewData, type CreditsUsage, type CrmContacts, type AccountingSummary, type PropertyList, type VoiceProjects, type ViewDescriptor, type ViewType, type ProposedAction, type ActionState, parseActions, actionOutcome } from "@/lib/command-center-views";
 
 const ICONS = { AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } as const;
@@ -41,16 +42,17 @@ export function CommandCenter() {
   const abort = useRef<AbortController | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
 
+  useEffect(() => { track("v2_home_view", { lang: locale }, { oncePerPage: true }); }, [locale]);
   useEffect(() => {
     fetch("/api/credits/costs", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((d) => setChatCost(typeof d?.costs?.chat === "number" ? d.costs.chat : null)).catch(() => {});
   }, []);
 
   const openView = useCallback((type: ViewType) => {
     const d = parseDescriptor({ schemaVersion: VIEW_SCHEMA_VERSION, viewId: `${type}-${uid()}`, type });
-    if (d) { setView(d); setMobilePane("canvas"); }
+    if (d) { setView(d); setMobilePane("canvas"); track("canvas_opened", { view: type }); }
   }, []);
 
-  async function send(raw: string) {
+  async function send(raw: string, source: "composer" | "chip" = "composer") {
     const text = raw.trim();
     if (!text || streaming) return;
     setDraft("");
@@ -59,6 +61,7 @@ export function CommandCenter() {
     // directly: no model call, no credits, and it says so.
     const match = matchView(text);
     // Plan gates stay on the server: a view the plan lacks shows its 402/403 state.
+    track("intent_submitted", { kind: match ? "view" : "chat", source });
     if (match) {
       const [fa, en] = VIEWS[match].title;
       setMessages((p) => [...p, user, { id: uid(), role: "assistant", note: true, text: tl(`«${fa}» از داده‌های حساب شما باز شد (بدون هزینه اعتبار).`, `Opened “${en}” from your account data (no credits used).`) }]);
@@ -102,7 +105,9 @@ export function CommandCenter() {
           if (ev.reset || ev.text) { const snap = answer; setMessages((p) => p.map((m) => (m.id === answerId ? { ...m, text: snap } : m))); }
         }
       }
-      if (!answer.trim()) throw Error(tl("پاسخ خالی بود. دوباره تلاش کنید.", "The answer was empty. Try again."));
+      if (!done || !answer.trim()) throw Error(tl("پاسخ کامل نرسید. دوباره تلاش کنید.", "The answer didn't arrive in full. Try again."));
+      // Completed = the backend's [DONE] marker after real text, not a click.
+      track("first_task_completed", { kind: "chat" }, { oncePerPage: true });
       dispatchEvent(new CustomEvent("aifekr:chat-history-updated", { detail: { id: conv ?? conversationId, ...(conversationId ? {} : { title: text.slice(0, 50) }), updatedAt: new Date().toISOString() } }));
     } catch (err) {
       const stopped = err instanceof Error && err.name === "AbortError";
@@ -114,10 +119,10 @@ export function CommandCenter() {
   }
 
   const suggestions: { icon: string; label: string; run: () => void }[] = [
-    { icon: "Wallet", label: tl("اعتبار و مصرفم را نشان بده", "Show my credits and usage"), run: () => void send(tl("اعتبار و مصرفم را نشان بده", "Show my credits and usage")) },
-    ...(crmAllowed ? [{ icon: "Users", label: tl("سرنخ‌های CRM را نشان بده", "Show my CRM leads"), run: () => void send(tl("سرنخ‌های CRM را نشان بده", "Show my CRM leads")) }] : []),
-    ...(crmAllowed ? [{ icon: "Home", label: tl("فایل‌های ملکم را نشان بده", "Show my property listings"), run: () => void send(tl("فایل‌های ملکم را نشان بده", "Show my property listings")) }] : []),
-    ...(shell.access.hasBusinessAccess ? [{ icon: "Calculator", label: tl("درآمد و هزینه این ماه را نشان بده", "Show this month's income and expenses"), run: () => void send(tl("درآمد و هزینه این ماه را نشان بده", "Show this month's income and expenses")) }] : []),
+    { icon: "Wallet", label: tl("اعتبار و مصرفم را نشان بده", "Show my credits and usage"), run: () => void send(tl("اعتبار و مصرفم را نشان بده", "Show my credits and usage"), "chip") },
+    ...(crmAllowed ? [{ icon: "Users", label: tl("سرنخ‌های CRM را نشان بده", "Show my CRM leads"), run: () => void send(tl("سرنخ‌های CRM را نشان بده", "Show my CRM leads"), "chip") }] : []),
+    ...(crmAllowed ? [{ icon: "Home", label: tl("فایل‌های ملکم را نشان بده", "Show my property listings"), run: () => void send(tl("فایل‌های ملکم را نشان بده", "Show my property listings"), "chip") }] : []),
+    ...(shell.access.hasBusinessAccess ? [{ icon: "Calculator", label: tl("درآمد و هزینه این ماه را نشان بده", "Show this month's income and expenses"), run: () => void send(tl("درآمد و هزینه این ماه را نشان بده", "Show this month's income and expenses"), "chip") }] : []),
     { icon: "AudioLines", label: tl("یک متن صداگذاری بنویس", "Write a voice-over script"), run: () => setDraft(tl("یک متن صداگذاری ۳۰ ثانیه‌ای برای معرفی ", "Write a 30-second voice-over script introducing ")) },
     { icon: "BarChart3", label: tl("کسب‌وکارم را بررسی کن", "Check my business"), run: () => setDraft(tl("کسب‌وکار من این است و می‌خواهم نقاط قوت و ضعفش را بدانم: ", "Here is my business; tell me its strengths and weaknesses: ")) },
     { icon: "GraduationCap", label: tl("کمک برای ساختار پایان‌نامه", "Help me structure my thesis"), run: () => setDraft(tl("موضوع پایان‌نامه من این است: ", "My thesis topic is: ")) },
@@ -215,7 +220,7 @@ export function CommandCenter() {
             </div>
           </>
         )}
-        <button type="button" className="cc-classic" onClick={() => { setHomePreference("classic"); location.reload(); }}>
+        <button type="button" className="cc-classic" onClick={() => { track("classic_mode_selected"); setHomePreference("classic"); location.reload(); }}>
           <Icon name="LayoutDashboard" size={14} />{tl("رفتن به میز کار کلاسیک", "Switch to the classic workspace")}
         </button>
       </section>
@@ -247,7 +252,7 @@ export function CommandCenter() {
           {recent.length > 0 && (
             <div className="cc-card">
               <h2>{tl("ادامه گفتگوها", "Pick up where you left off")}</h2>
-              <ul>{recent.map((c) => <li key={c.id}><Link href={`/chat/${c.id}`}>{c.title || tl("گفتگوی بدون عنوان", "Untitled chat")}</Link></li>)}</ul>
+              <ul>{recent.map((c) => <li key={c.id}><Link href={`/chat/${c.id}`} onClick={() => track("workspace_resumed")}>{c.title || tl("گفتگوی بدون عنوان", "Untitled chat")}</Link></li>)}</ul>
             </div>
           )}
         </aside>
@@ -279,6 +284,7 @@ function Canvas({ view, onClose }: { view: ViewDescriptor; onClose: () => void }
         if (r.status === 402 || r.status === 403) return setLoad({ state: "error", kind: "denied" });
         if (!r.ok) return setLoad({ state: "error", kind: "failed" });
         const data = parseViewData(view.type, await r.json().catch(() => null));
+        if (data) track("first_task_completed", { kind: "view", view: view.type }, { oncePerPage: true });
         setLoad(data ? { state: "ready", data, at: new Date() } : { state: "error", kind: "invalid" });
       })
       .catch(() => setLoad({ state: "error", kind: "failed" }));
@@ -377,7 +383,7 @@ export function CommandCenterOffer() {
   return (
     <div className="cc-offer">
       <span>{tl("خانه جدید هوش مصنوعی برای شما فعال است.", "The new AI Home is available to you.")}</span>
-      <button type="button" onClick={() => { setHomePreference("v2"); location.reload(); }}>{tl("امتحان خانه هوش مصنوعی", "Try the AI Home")}</button>
+      <button type="button" onClick={() => { track("v2_mode_selected"); setHomePreference("v2"); location.reload(); }}>{tl("امتحان خانه هوش مصنوعی", "Try the AI Home")}</button>
     </div>
   );
 }
@@ -485,6 +491,8 @@ function ActionCard({ action }: { action: ProposedAction }) {
       const body = await res.json().catch(() => ({}));
       const next = actionOutcome(confirm, res.status, typeof body.status === "string" ? body.status : undefined);
       if (next === "failed" || next === "pending") setError(typeof body.error === "string" ? body.error : null);
+      if (confirm && next === "executed") track("action_confirmed", { outcome: next });
+      else if (next === "failed" || next === "denied" || next === "expired") track("action_failed", { outcome: next });
       setState(next);
     } catch { setState(confirm ? "failed" : "pending"); }
   }
