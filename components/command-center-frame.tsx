@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "@/components/site-link";
-import { BookOpen, Bot, ChevronDown, ChevronRight, Crown, Database, FolderOpen, GraduationCap, Grid2x2, Home, LogOut, Menu, PanelLeftOpen, Play, Search, Settings, Users, Calculator, BarChart3, X, CreditCard, TrendingUp, MessageSquare, Trash2, Plus, MessagesSquare, Share2 } from "lucide-react";
+import { BookOpen, Bot, ChevronDown, ChevronRight, Crown, Database, FolderOpen, GraduationCap, Grid2x2, Home, LogOut, Menu, PanelLeftOpen, Play, Search, Settings, Users, Calculator, BarChart3, X, CreditCard, TrendingUp, MessageSquare, Trash2, Plus, MessagesSquare, Share2, Layers, Sparkles, History, UserRound } from "lucide-react";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
 import { LiveFrame, NotificationBell, useLiveCredits, useLiveProjects } from "./live-shell-widgets";
@@ -51,6 +51,9 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
   const [recent, setRecent] = useState(shell.conversations ?? []);
   // Conversations are open by default so recent chats are always one glance away.
   const [chatsOpen, setChatsOpen] = useState(true);
+  // Remember a closed Conversations list across pages (the frame remounts on every navigation).
+  useEffect(() => { try { if (localStorage.getItem("aifekr_ccx_chats") === "0") setChatsOpen(false); } catch {} }, []);
+  const toggleChats = () => setChatsOpen((o) => { try { localStorage.setItem("aifekr_ccx_chats", o ? "0" : "1"); } catch {} return !o; });
   const [chatQuery, setChatQuery] = useState("");
   const newChat = (e: React.MouseEvent) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); router.push("/chat?new=" + Date.now()); };
   useEffect(() => {
@@ -136,7 +139,7 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
           <Link href="/chat?new=1" onClick={newChat} className="ccx-newchat"><Plus size={20} aria-hidden="true" /><span>{tl("گفتگوی جدید", "New conversation")}</span><kbd aria-hidden="true">N</kbd></Link>
           <nav className="ccx-nav">
             <Link href="/home" className={`ccx-home ${home ? "" : "ccx-home-off"}`} {...cur(home)}><Home size={22} aria-hidden="true" /><span>{tl("خانه", "Home")}</span></Link>
-            <button type="button" className="ccx-item ccx-conv-head" aria-expanded={chatsOpen} aria-controls="ccx-conv" onClick={() => setChatsOpen((o) => !o)} {...cur(path === "/chat" || path.startsWith("/chat/"))}><MessagesSquare size={22} aria-hidden="true" /><span>{tl("گفتگوها", "Conversations")}</span><ChevronDown size={18} aria-hidden="true" className="ccx-chev" /></button>
+            <button type="button" className="ccx-item ccx-conv-head" aria-expanded={chatsOpen} aria-controls="ccx-conv" onClick={toggleChats} {...cur(path === "/chat" || path.startsWith("/chat/"))}><MessagesSquare size={22} aria-hidden="true" /><span>{tl("گفتگوها", "Conversations")}</span><ChevronDown size={18} aria-hidden="true" className="ccx-chev" /></button>
             {chatsOpen && (
               <div id="ccx-conv" className="ccx-conv">
                 {recent.filter((c) => !c.projectId).length > 5 && <input type="search" className="ccx-conv-search" value={chatQuery} onChange={(e) => setChatQuery(e.target.value)} placeholder={tl("جستجوی گفتگو…", "Search chats…")} aria-label={tl("جستجوی گفتگو", "Search chats")} />}
@@ -201,6 +204,13 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
           </header>
           <V2Context.Provider value={true}>{children}</V2Context.Provider>
         </div>
+        <nav className="ccx-tabbar" aria-label={tl("ناوبری پایین", "Bottom navigation")}>
+          <Link href="/home" {...cur(home)}><Home size={22} aria-hidden="true" /><span>{tl("خانه", "Home")}</span></Link>
+          <button type="button" onClick={() => setDrawer(true)} aria-current={ws.some((w) => activeWs(w.href)) ? "page" : undefined}><Layers size={22} aria-hidden="true" /><span>{tl("فضاهای کاری", "Workspaces")}</span></button>
+          <Link href="/chat?new=1" onClick={newChat} className="ccx-tab-ai" aria-label={tl("گفتگوی هوش مصنوعی", "AI chat")}><i aria-hidden="true"><Sparkles size={26} /></i><span>{tl("گفتگوی هوش مصنوعی", "AI chat")}</span></Link>
+          <Link href="/notifications" {...cur(path === "/notifications")}><History size={22} aria-hidden="true" /><span>{tl("فعالیت‌ها", "Activity")}</span></Link>
+          <Link href="/settings" {...cur(under("/settings"))}><UserRound size={22} aria-hidden="true" /><span>{tl("حساب کاربری", "Account")}</span></Link>
+        </nav>
         {directory && <Modal title={tl("همه برنامه‌ها", "All apps")} onClose={() => setDirectory(false)}><ModuleDirectory compact onNavigate={() => setDirectory(false)} /></Modal>}
         {palette && <Command onClose={() => setPalette(false)} />}
       </div>
