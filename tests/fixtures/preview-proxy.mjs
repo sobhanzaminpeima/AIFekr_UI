@@ -74,6 +74,15 @@ const json = {
 
 createServer((req, res) => {
   const path = (req.url || "/").split("?")[0];
+  // MOCK_HOST=1: an Airbnb-host account (str_host) with two synthetic units.
+  if (process.env.MOCK_HOST === "1" && path === "/api/accounting/workspace-mode") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ mode: "str_host", suggested: "str_host", baseCurrency: "IRT" })); }
+  if (path === "/api/crm/str-portfolio") {
+    const d = (n) => new Date(Date.now() + n * 86400000).toISOString();
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify({ totals: { income: 42000000, expenses: 6500000, managementFee: 8400000, ownerShare: 27100000, occupancyPercent: 64 }, units: [
+      { id: "u1", title: "Test loft A", currency: "IRT", bookedNights: 21, occupancyPercent: 70, gross: 30000000, expenseTotal: 4000000, netProfit: 26000000, managementFee: 6000000, ownerShare: 20000000, owner: { name: "Test Owner" }, icalConnected: true, bookings: [{ id: "b1", checkIn: d(0), checkOut: d(3), guestName: "Synthetic Guest", guestPhone: null, status: "confirmed" }] },
+      { id: "u2", title: "Synthetic studio B", currency: "IRT", bookedNights: 17, occupancyPercent: 57, gross: 12000000, expenseTotal: 2500000, netProfit: 9500000, managementFee: 2400000, ownerShare: 7100000, owner: null, icalConnected: false, bookings: [] }] }));
+  }
   if (path === "/api/chat" && req.method === "POST") {
     res.writeHead(200, { "content-type": "text/event-stream", "X-Conversation-Id": "conv-preview" });
     const chunks = ["این یک ", "پاسخ **نمایشی** ", "از سرور پیش‌نمایش محلی است؛ ", "مدل واقعی صدا زده نشد."];

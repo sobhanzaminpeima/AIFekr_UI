@@ -18,6 +18,7 @@ import { AccountingDocumentForm } from "./accounting-document-form";
 import { BusinessShell } from "./business-shell";
 import { useV2 } from "./v2-kit";
 import { AccountingV2Overview } from "./v2-accounting";
+import { HostV2Overview } from "./v2-accounting-host";
 import { Button, Icon, Modal } from "./ui";
 import { AiShortcuts, BarChart, Donut, KpiGrid, LineChart } from "./accounting-visuals";
 import { MODE_INFO, type AccountingMode } from "@/lib/accounting-modes";
@@ -417,6 +418,7 @@ function AccountingView({ view }: { view: string }) {
   const fa = lang === "fa";
   // Wait for the account's mode so the page doesn't flash one layout and swap to another.
   if (view === "overview" && v2 && !modeLoaded) return <div className="v2-page"><div className="skeleton" style={{ blockSize: 420 }} /></div>;
+  if (view === "overview" && mode === "str_host" && v2) return <HostV2Overview ledger={<Overview />} />;
   if (view === "overview" && mode !== "str_host" && v2) return <AccountingV2Overview reports={<><Reports /><CashFlow /><Commissions /></>} />;
   if (view === "overview") return mode === "str_host" ? <HostHome /> : <><Overview /><Reports /><CashFlow /><Commissions /></>;
   if (["accounts", "ledger-setup"].includes(view))
