@@ -21,8 +21,14 @@ async function mockApis(page: Page, opts: { chat?: "ok" | "slow" | "fail"; crm?:
     if (opts.chat === "slow") await new Promise((res) => setTimeout(res, 4000));
     return r.fulfill({ status: 200, headers: { "content-type": "text/event-stream", "X-Conversation-Id": "conv-synthetic" }, body });
   });
+  await page.route("**/api/accounting/dashboard", (r) => r.fulfill({ json: { cashBalance: 48000000, receivablesOutstanding: 12000000, payablesOutstanding: 3500000, monthRevenue: 26000000, monthExpense: 9400000, monthNetProfit: 16600000, trend: [{ label: "Oct", revenue: 18000000, expense: 8000000 }, { label: "Nov", revenue: 22000000, expense: 9100000 }, { label: "Dec", revenue: 26000000, expense: 9400000 }], expenseByCategory: [], overdueInvoices: [{ id: "i1", invoiceNumber: "INV-TEST-7", total: 4200000, dueDate: null, contactName: "Example Client" }], pendingCommissions: [], bankUnreconciledCount: 0, shortTermRental: { activeUnits: 0, monthManagementFeeTotal: 0, pendingStatements: 0 } } }));
+  await page.route(/\/api\/crm\/properties(\?.*)?$/, (r) => r.fulfill({ json: { properties: [
+    { id: "p1", title: "Test 2-bed flat", listingType: "sell", propertyType: "apartment", price: 4500000000, currency: "IRT", city: "Sample City", bedrooms: 2, status: "available" },
+    { id: "p2", title: "Synthetic studio", listingType: "rent", propertyType: "apartment", price: 25000000, currency: "IRT", city: null, bedrooms: 1, status: "rented" },
+  ] } }));
+  await page.route(/\/api\/voice-studio$/, (r) => r.fulfill({ json: { projects: [{ id: "v1", name: "Test ad voice-over", language: "fa", archivedAt: null, updatedAt: "2026-12-10T09:00:00.000Z" }], credits: 1240 } }));
   await page.route("**/api/app/dashboard", (r) => r.fulfill({ json: { firstName: null, recent: [], usage: { days: [0, 0, 0, 0, 0, 0, 0], thisWeek: 0, lastWeek: 0 }, commissionPercent: 0 } }));
-  await page.route(/\/api\/(?!chat$|app\/dashboard$|credits\/|crm\/contacts).*/, (r) => r.fulfill({ json: {} }));
+  await page.route(/\/api\/(?!chat$|app\/dashboard$|credits\/|crm\/contacts|crm\/properties|accounting\/dashboard$|voice-studio$).*/, (r) => r.fulfill({ json: {} }));
 }
 
 test.beforeEach(async ({ page }) => {
@@ -100,3 +106,17 @@ test("classic workspace choice persists and can be undone", async ({ page }) => 
   await page.locator(".cc-offer button").click();
   await expect(page.locator(".cc-composer")).toBeVisible();
 });
+
+for (const [chip, shot, expectText] of [["Show this month's income and expenses", "accounting", "INV-TEST-7"], ["Show my property listings", "properties", "Test 2-bed flat"], ["Open my voice studio projects", "voice", "Test ad voice-over"]] as const) {
+  test(`step 3 canvas: ${shot}`, async ({ page }) => {
+    await mockApis(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/home");
+    await page.locator(".cc-composer textarea").fill(chip);
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".cc-canvas")).toContainText(expectText);
+    await page.screenshot({ path: `${SHOTS}/canvas-${shot}-desktop.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: `${SHOTS}/canvas-${shot}-mobile.png`, fullPage: true });
+  });
+}

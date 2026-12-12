@@ -60,3 +60,21 @@ test("only plain requests to see records open a canvas; everything else stays ch
   expect(matchView("")).toBeNull();
   expect(matchView("show credits " + "x".repeat(400))).toBeNull();
 });
+
+test("step 3 views: accounting, properties and voice projects", () => {
+  expect(matchView("Show this month's income and expenses")).toBe("accounting_summary");
+  expect(matchView("درآمد و هزینه این ماه را نشان بده")).toBe("accounting_summary");
+  expect(matchView("Show my property listings")).toBe("property_list");
+  expect(matchView("فایل‌های ملکم را نشان بده")).toBe("property_list");
+  expect(matchView("Open my voice studio projects")).toBe("voice_projects");
+  expect(matchView("پروژه‌های صدا را نشان بده")).toBe("voice_projects");
+  expect(matchView("Summarize this article about profit margins")).toBeNull();
+  expect(matchView("Write a listing description for a 2-bed flat")).toBeNull();
+  const acc = { cashBalance: 10, receivablesOutstanding: 0, payablesOutstanding: 0, monthRevenue: 5, monthExpense: 2, monthNetProfit: 3, trend: [{ label: "Nov", revenue: 5, expense: 2 }], overdueInvoices: [], expenseByCategory: [] };
+  expect(parseViewData("accounting_summary", acc)?.monthNetProfit).toBe(3);
+  expect(parseViewData("accounting_summary", { ...acc, monthRevenue: "5" })).toBeNull();
+  const prop = { id: "p1", title: "Test flat", listingType: "sell", propertyType: "apartment", price: "4500000000", currency: "IRT", city: null, bedrooms: 2, status: "available" };
+  expect(parseViewData("property_list", { properties: [prop] })?.properties[0].price).toBe(4500000000);
+  expect(parseViewData("property_list", { properties: [{ ...prop, price: "1e9;drop" }] })).toBeNull();
+  expect(parseViewData("voice_projects", { projects: [{ id: "v1", name: "Ad", language: "fa", archivedAt: null, updatedAt: "2026-12-01T00:00:00.000Z" }], credits: 50 })?.projects).toHaveLength(1);
+});

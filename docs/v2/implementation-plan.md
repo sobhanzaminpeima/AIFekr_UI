@@ -33,8 +33,12 @@ Rollback: unset the env var and restart `aifekr-ui-v2`. No data, migration or ba
      views only); the model never chooses endpoints.
    - Canvas: split layout on desktop (conversation ~40%, canvas ~60%), full-screen sheet with a
      conversation/workspace switch on mobile. Source, refresh time and "open full module" on every view.
-2. **More verified modules**: accounting monthly summary (`/api/accounting/*` reports), real-estate
-   listings, Voice Studio recent jobs (job status), each as a read-only view + link to the classic route.
+2. **More verified modules** (done on this branch): `accounting_summary` (`GET /api/accounting/dashboard`,
+   CRM add-on gate → 402), `property_list` (`GET /api/crm/properties`, CRM + real-estate module gates →
+   402/403), `voice_projects` (`GET /api/voice-studio` bootstrap: projects + available credits). Each is
+   read-only, schema-validated, and links to its classic route. Plan gates stay on the server; the canvas
+   shows the denied state with a link to plans. Not covered yet: social, SEO, student, fitness, agents
+   (links only), and Voice Studio generation status (needs a per-project request).
 3. **Actions**: reuse the backend orchestrator's proposed actions (`/api/orchestrator/action/:id`) for
    confirm/cancel in the canvas; drafting only, no sends without confirmation.
 4. **Telemetry** (`v2_home_view`, `intent_submitted`, `canvas_opened`, `classic_mode_selected`) through

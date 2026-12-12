@@ -12,7 +12,7 @@ import { useLiveCredits } from "./live-shell-widgets";
 import { AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } from "lucide-react";
 import { AIText } from "./ai-text";
 import { setHomePreference } from "@/lib/command-center";
-import { VIEWS, VIEW_SCHEMA_VERSION, matchView, parseDescriptor, parseViewData, type CreditsUsage, type CrmContacts, type ViewDescriptor, type ViewType } from "@/lib/command-center-views";
+import { VIEWS, VIEW_SCHEMA_VERSION, matchView, parseDescriptor, parseViewData, type CreditsUsage, type CrmContacts, type AccountingSummary, type PropertyList, type VoiceProjects, type ViewDescriptor, type ViewType } from "@/lib/command-center-views";
 
 const ICONS = { AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } as const;
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
@@ -58,7 +58,8 @@ export function CommandCenter() {
     // A plain request to see the account's own records opens that view
     // directly: no model call, no credits, and it says so.
     const match = matchView(text);
-    if (match && (match !== "crm_contacts" || crmAllowed)) {
+    // Plan gates stay on the server: a view the plan lacks shows its 402/403 state.
+    if (match) {
       const [fa, en] = VIEWS[match].title;
       setMessages((p) => [...p, user, { id: uid(), role: "assistant", note: true, text: tl(`«${fa}» از داده‌های حساب شما باز شد (بدون هزینه اعتبار).`, `Opened “${en}” from your account data (no credits used).`) }]);
       openView(match);
@@ -114,6 +115,8 @@ export function CommandCenter() {
   const suggestions: { icon: string; label: string; run: () => void }[] = [
     { icon: "Wallet", label: tl("اعتبار و مصرفم را نشان بده", "Show my credits and usage"), run: () => void send(tl("اعتبار و مصرفم را نشان بده", "Show my credits and usage")) },
     ...(crmAllowed ? [{ icon: "Users", label: tl("سرنخ‌های CRM را نشان بده", "Show my CRM leads"), run: () => void send(tl("سرنخ‌های CRM را نشان بده", "Show my CRM leads")) }] : []),
+    ...(crmAllowed ? [{ icon: "Home", label: tl("فایل‌های ملکم را نشان بده", "Show my property listings"), run: () => void send(tl("فایل‌های ملکم را نشان بده", "Show my property listings")) }] : []),
+    ...(shell.access.hasBusinessAccess ? [{ icon: "Calculator", label: tl("درآمد و هزینه این ماه را نشان بده", "Show this month's income and expenses"), run: () => void send(tl("درآمد و هزینه این ماه را نشان بده", "Show this month's income and expenses")) }] : []),
     { icon: "AudioLines", label: tl("یک متن صداگذاری بنویس", "Write a voice-over script"), run: () => setDraft(tl("یک متن صداگذاری ۳۰ ثانیه‌ای برای معرفی ", "Write a 30-second voice-over script introducing ")) },
     { icon: "BarChart3", label: tl("کسب‌وکارم را بررسی کن", "Check my business"), run: () => setDraft(tl("کسب‌وکار من این است و می‌خواهم نقاط قوت و ضعفش را بدانم: ", "Here is my business; tell me its strengths and weaknesses: ")) },
     { icon: "GraduationCap", label: tl("کمک برای ساختار پایان‌نامه", "Help me structure my thesis"), run: () => setDraft(tl("موضوع پایان‌نامه من این است: ", "My thesis topic is: ")) },
@@ -308,6 +311,9 @@ function Canvas({ view, onClose }: { view: ViewDescriptor; onClose: () => void }
       )}
       {load.state === "ready" && view.type === "credits_usage" && <CreditsView data={load.data as CreditsUsage} />}
       {load.state === "ready" && view.type === "crm_contacts" && <ContactsView data={load.data as CrmContacts} />}
+      {load.state === "ready" && view.type === "accounting_summary" && <AccountingView data={load.data as AccountingSummary} />}
+      {load.state === "ready" && view.type === "property_list" && <PropertiesView data={load.data as PropertyList} />}
+      {load.state === "ready" && view.type === "voice_projects" && <VoiceView data={load.data as VoiceProjects} />}
     </section>
   );
 }
@@ -370,6 +376,90 @@ export function CommandCenterOffer() {
     <div className="cc-offer">
       <span>{tl("خانه جدید هوش مصنوعی برای شما فعال است.", "The new AI Home is available to you.")}</span>
       <button type="button" onClick={() => { setHomePreference("v2"); location.reload(); }}>{tl("امتحان خانه هوش مصنوعی", "Try the AI Home")}</button>
+    </div>
+  );
+}
+
+const numberFor = (locale: string) => (n: number) => n.toLocaleString(locale === "fa" ? "fa-IR" : locale);
+
+function AccountingView({ data }: { data: AccountingSummary }) {
+  const { tl, locale } = useApp();
+  const fmt = numberFor(locale);
+  const max = Math.max(1, ...data.trend.flatMap((t) => [t.revenue, t.expense]));
+  return (
+    <div className="cc-view">
+      <p className="cc-source">{tl("مبالغ به ارز اصلی دفتر حسابداری شما", "Amounts in your ledger's main currency")}</p>
+      <dl className="cc-stats">
+        <div><dt>{tl("درآمد این ماه", "Revenue this month")}</dt><dd>{fmt(data.monthRevenue)}</dd></div>
+        <div><dt>{tl("هزینه این ماه", "Expenses this month")}</dt><dd>{fmt(data.monthExpense)}</dd></div>
+        <div><dt>{tl("سود خالص", "Net profit")}</dt><dd className={data.monthNetProfit < 0 ? "neg" : ""}>{fmt(data.monthNetProfit)}</dd></div>
+        <div><dt>{tl("موجودی نقد", "Cash balance")}</dt><dd>{fmt(data.cashBalance)}</dd></div>
+        <div><dt>{tl("مطالبات", "Receivables")}</dt><dd>{fmt(data.receivablesOutstanding)}</dd></div>
+        <div><dt>{tl("بدهی‌ها", "Payables")}</dt><dd>{fmt(data.payablesOutstanding)}</dd></div>
+      </dl>
+      {data.trend.length > 0 && (
+        <table className="cc-table">
+          <caption className="sr-only">{tl("روند درآمد و هزینه", "Revenue and expense trend")}</caption>
+          <thead><tr><th>{tl("ماه", "Month")}</th><th>{tl("درآمد", "Revenue")}</th><th>{tl("هزینه", "Expenses")}</th></tr></thead>
+          <tbody>{data.trend.map((t) => (
+            <tr key={t.label}><td>{t.label}</td>
+              <td><span className="cc-bar" style={{ inlineSize: `${(t.revenue / max) * 100}%` }} aria-hidden="true" />{fmt(t.revenue)}</td>
+              <td><span className="cc-bar exp" style={{ inlineSize: `${(t.expense / max) * 100}%` }} aria-hidden="true" />{fmt(t.expense)}</td></tr>
+          ))}</tbody>
+        </table>
+      )}
+      <h3 className="cc-subhead">{tl("فاکتورهای سررسید گذشته", "Overdue invoices")} ({fmt(data.overdueInvoices.length)})</h3>
+      {data.overdueInvoices.length ? (
+        <ul className="cc-list">{data.overdueInvoices.slice(0, 10).map((i) => <li key={i.id}><span className="cc-list-main"><bdi>{i.invoiceNumber}</bdi> · <bdi>{i.contactName}</bdi></span><span>{fmt(i.total)}</span></li>)}</ul>
+      ) : <p className="cc-source">{tl("فاکتور سررسید گذشته‌ای ندارید.", "No overdue invoices.")}</p>}
+    </div>
+  );
+}
+
+const LISTING: Record<string, [string, string]> = { sell: ["فروش", "Sale"], rent: ["اجاره", "Rent"], short_term_rent: ["اجاره کوتاه‌مدت", "Short-term rent"] };
+const STATUS: Record<string, [string, string]> = { available: ["موجود", "Available"], pending: ["در جریان", "Pending"], sold: ["فروخته شد", "Sold"], rented: ["اجاره رفت", "Rented"] };
+
+function PropertiesView({ data }: { data: PropertyList }) {
+  const { tl, locale } = useApp();
+  const fmt = numberFor(locale);
+  const [status, setStatus] = useState("all");
+  const label = (m: Record<string, [string, string]>, k: string) => (m[k] ? tl(m[k][0], m[k][1]) : k);
+  if (!data.properties.length) return <div className="cc-empty"><p>{tl("هنوز فایل ملکی ثبت نکرده‌اید.", "No property listings yet.")}</p><Link href="/crm?tab=properties">{tl("افزودن اولین ملک", "Add your first property")}</Link></div>;
+  const statuses = Array.from(new Set(data.properties.map((p) => p.status)));
+  const rows = data.properties.filter((p) => status === "all" || p.status === status);
+  return (
+    <div className="cc-view">
+      <label className="cc-filter">{tl("وضعیت", "Status")}
+        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="all">{tl("همه", "All")} ({fmt(data.properties.length)})</option>
+          {statuses.map((s) => <option key={s} value={s}>{label(STATUS, s)} ({fmt(data.properties.filter((p) => p.status === s).length)})</option>)}
+        </select>
+      </label>
+      <div className="cc-cards">{rows.slice(0, 60).map((p) => (
+        <article key={p.id} className="cc-prop">
+          <strong><bdi>{p.title}</bdi></strong>
+          <small>{label(LISTING, p.listingType)} · {p.city ? <bdi>{p.city}</bdi> : "—"}{p.bedrooms != null && <> · <bdi>{tl(`${fmt(p.bedrooms)} خواب`, `${fmt(p.bedrooms)} bd`)}</bdi></>}</small>
+          <span className="cc-prop-foot"><em>{label(STATUS, p.status)}</em>{p.price ? <b>{fmt(p.price)} {p.currency === "IRT" ? tl("تومان", "Toman") : p.currency}</b> : null}</span>
+        </article>
+      ))}</div>
+      {rows.length > 60 && <p className="cc-source">{tl(`۶۰ مورد از ${fmt(rows.length)} نشان داده شد.`, `Showing 60 of ${rows.length}.`)}</p>}
+    </div>
+  );
+}
+
+function VoiceView({ data }: { data: VoiceProjects }) {
+  const { tl, locale } = useApp();
+  const fmt = numberFor(locale);
+  const active = data.projects.filter((p) => !p.archivedAt);
+  return (
+    <div className="cc-view">
+      {typeof data.credits === "number" && <dl className="cc-stats"><div><dt>{tl("اعتبار قابل استفاده", "Credits available")}</dt><dd>{fmt(data.credits)}</dd></div><div><dt>{tl("پروژه‌های فعال", "Active projects")}</dt><dd>{fmt(active.length)}</dd></div></dl>}
+      {active.length ? (
+        <ul className="cc-list">{active.slice(0, 30).map((p) => (
+          <li key={p.id}><bdi>{p.name}</bdi><span>{new Date(p.updatedAt).toLocaleDateString(locale === "fa" ? "fa-IR" : locale)}</span></li>
+        ))}</ul>
+      ) : <div className="cc-empty"><p>{tl("هنوز پروژه صوتی ندارید.", "No voice projects yet.")}</p></div>}
+      <Link href="/voice-studio" className="cc-cta">{tl("ساخت صدای جدید در استودیو صدا", "Create a new voice in Voice Studio")}</Link>
     </div>
   );
 }
