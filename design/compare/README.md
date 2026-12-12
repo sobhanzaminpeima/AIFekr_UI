@@ -4,14 +4,14 @@ Reference: `design/reference/AIFekr-Design.png` (sha256 c01408b3…5c98). Captur
 
 | Region | SSIM (en, final pass) |
 |---|---|
-| global | 0.602 |
+| global | 0.610 |
 | left_rail | 0.636 |
 | greeting | 0.660 |
-| core | 0.389 |
-| composer | 0.559 |
-| chips | 0.528 |
-| carousel | 0.536 |
-| right_panels | 0.634 |
+| core | 0.419 |
+| composer | 0.656 |
+| chips | 0.462 |
+| carousel | 0.525 |
+| right_panels | 0.633 |
 | header | 0.620 |
 
 **Target ≥ 0.90 is NOT met — fidelity is blocked**, mainly by these intentional or unavoidable differences:

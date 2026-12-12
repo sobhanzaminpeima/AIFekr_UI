@@ -1,11 +1,11 @@
 {
- "global": 0.6019,
+ "global": 0.6096,
  "left_rail": 0.6359,
- "greeting": 0.66,
- "core": 0.3886,
- "composer": 0.5589,
- "chips": 0.5284,
- "carousel": 0.5362,
- "right_panels": 0.6338,
+ "greeting": 0.6597,
+ "core": 0.4188,
+ "composer": 0.656,
+ "chips": 0.4618,
+ "carousel": 0.5252,
+ "right_panels": 0.6334,
  "header": 0.62
 }

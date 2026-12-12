@@ -366,3 +366,22 @@
 .ccx .cc-more-pop{inset-inline-end:auto;inset-inline-start:50%;translate:-50% 0}
 [dir=rtl] .ccx .cc-more-pop{translate:50% 0}
 @media (max-width:900px){.ccx .cc{padding-block-start:76px}.ccx .cc-composer{min-block-size:0}.ccx .cc-chips>li>button{white-space:normal}}
+/* pass 2: vertical rhythm to the reference (composer 345–505, chips ~535, cards 610–820) */
+@media (min-width:1101px){
+  .cc-core{margin-block:-34px -4px}
+  .ccx .cc-composer{min-block-size:162px;padding:22px 22px 16px}
+  .ccx .cc-composer textarea{font-size:20px}
+  .ccx .cc-landing .cc-conversation{gap:18px}
+  .ccx .cc-stage-wrap{margin-block-start:22px}
+  .ccx .cc-tile{block-size:172px;padding:20px 14px}
+  .ccx .cc-tile.active{block-size:186px;inset-block-start:-8px}
+  .ccx .cc-tile-icon{inline-size:56px;block-size:56px}
+  .ccx .cc-platform{inset-block-start:108px;block-size:150px}
+}
+/* agent icons: solid tiles with readable white glyphs */
+.ccx .cc-avatar svg{color:#fff;opacity:1;inline-size:20px;block-size:20px}
+.ccx .cc-avatar{box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 4px 12px #0006}
+/* carousel glass: brighter top edge + floor reflection */
+.ccx .cc-tile::after{content:"";position:absolute;inset-inline:8%;inset-block-start:100%;block-size:40%;border-radius:0 0 20px 20px;background:linear-gradient(180deg,rgba(255,255,255,.06),transparent);transform:scaleY(-1);transform-origin:top;pointer-events:none}
+.ccx .cc-tile{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 24px 40px #0009}
+.ccx .cc-tile.active{background:linear-gradient(180deg,rgba(255,138,50,.22),rgba(30,20,14,.88))}
