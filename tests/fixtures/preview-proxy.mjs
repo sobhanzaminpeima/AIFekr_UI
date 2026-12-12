@@ -9,9 +9,22 @@ const json = {
   "/api/app/dashboard": { firstName: null, recent: [], usage: { days: [3, 5, 2, 8, 4, 6, 9], thisWeek: 28, lastWeek: 19 }, commissionPercent: 0 },
   "/api/credits/usage-summary": { wallets: { aiCredits: 1240, mediaCredits: 300, voiceMinutes: 12 }, breakdown: [{ type: "voice_studio", count: 14, creditsSpent: 700 }, { type: "chat", count: 40, creditsSpent: 80 }], totalCreditsSpent30d: 780, sinceIso: "2026-11-12T00:00:00.000Z" },
   "/api/crm/contacts": { contacts: [
-    { id: "t1", name: "Test Lead One", phone: "+90 555 000 0001", email: null, company: "Example Realty", status: "lead", lastContact: null, totalSpent: 0 },
-    { id: "t2", name: "مشتری آزمایشی", phone: null, email: "demo@example.test", company: null, status: "customer", lastContact: null, totalSpent: 0 },
+    { id: "t1", name: "Test Lead One", phone: "+90 555 000 0001", email: null, company: "Example Realty", status: "lead", source: "instagram", createdAt: "2026-12-05T10:00:00Z", lastContact: null, totalSpent: 0 },
+    { id: "t3", name: "Test Lead Three", phone: null, email: null, company: null, status: "lead", source: "website", createdAt: "2026-12-09T10:00:00Z", lastContact: null, totalSpent: 0 },
+    { id: "t4", name: "Test Customer Four", phone: null, email: null, company: null, status: "customer", source: "referral", createdAt: "2026-10-20T10:00:00Z", lastContact: null, totalSpent: 0 },
+    { id: "t2", name: "مشتری آزمایشی", phone: null, email: "demo@example.test", company: null, status: "customer", source: "instagram", createdAt: "2026-11-02T10:00:00Z", lastContact: null, totalSpent: 0 },
   ] },
+  "/api/crm/pipelines": { pipelines: [{ id: "pl1", name: "فروش", stages: [{ id: "st1", name: "سرنخ جدید", nameEn: "New lead", order: 1 }, { id: "st2", name: "در تماس", nameEn: "Contacted", order: 2 }, { id: "st3", name: "مذاکره", nameEn: "Negotiation", order: 3 }, { id: "st4", name: "پیشنهاد", nameEn: "Proposal", order: 4 }, { id: "st5", name: "برنده", nameEn: "Won", order: 5, isWon: true }, { id: "st6", name: "از دست رفته", nameEn: "Lost", order: 6, isLost: true }] }] },
+  "/api/crm/deals": { deals: [
+    { id: "d1", title: "Synthetic deal A", value: 12000000, currency: "IRT", stageId: "st1", status: "open", createdAt: "2026-12-02T10:00:00Z", updatedAt: "2026-12-10T10:00:00Z", contactId: "t1", contact: { name: "Test Lead One" } },
+    { id: "d2", title: "Synthetic deal B", value: 30000000, currency: "IRT", stageId: "st3", status: "open", createdAt: "2026-11-10T10:00:00Z", updatedAt: "2026-11-15T10:00:00Z", contactId: "t2", contact: { name: "مشتری آزمایشی" } },
+    { id: "d3", title: "Synthetic deal C", value: 18000000, currency: "IRT", stageId: "st5", status: "won", wonAt: "2026-12-06T10:00:00Z", createdAt: "2026-11-01T10:00:00Z", updatedAt: "2026-12-06T10:00:00Z", contactId: "t4" },
+    { id: "d4", title: "Synthetic deal D", value: 9000000, currency: "IRT", stageId: "st5", status: "won", wonAt: "2026-11-12T10:00:00Z", createdAt: "2026-10-12T10:00:00Z", updatedAt: "2026-11-12T10:00:00Z", contactId: "t2" },
+    { id: "d5", title: "Synthetic deal E", value: 7000000, currency: "IRT", stageId: "st6", status: "lost", createdAt: "2026-10-05T10:00:00Z", updatedAt: "2026-10-25T10:00:00Z", contactId: "t2" }] },
+  "/api/crm/tasks": { tasks: [
+    { id: "k1", title: "Call back about the synthetic offer", dueDate: "2026-12-10T10:00:00Z", status: "pending", contact: { id: "t1", name: "Test Lead One" } },
+    { id: "k2", title: "Send synthetic proposal", dueDate: "2026-12-20T10:00:00Z", status: "pending", contact: { id: "t2", name: "مشتری آزمایشی" } },
+    { id: "k3", title: "Prepare monthly test report", dueDate: null, status: "pending", contact: null }] },
   "/api/accounting/dashboard": { cashBalance: 48000000, receivablesOutstanding: 12000000, payablesOutstanding: 3500000, monthRevenue: 26000000, monthExpense: 9400000, monthNetProfit: 16600000, trend: [{ label: "Oct", revenue: 18000000, expense: 8000000 }, { label: "Nov", revenue: 22000000, expense: 9100000 }, { label: "Dec", revenue: 26000000, expense: 9400000 }], expenseByCategory: [], pendingCommissions: [], bankUnreconciledCount: 0, shortTermRental: { activeUnits: 0, monthManagementFeeTotal: 0, pendingStatements: 0 }, overdueInvoices: [{ id: "i1", invoiceNumber: "INV-TEST-7", total: 4200000, dueDate: null, contactName: "Example Client" }] },
   "/api/crm/properties": { properties: [
     { id: "p1", title: "Test 2-bed flat", listingType: "sell", propertyType: "apartment", price: 4500000000, currency: "IRT", city: "Sample City", bedrooms: 2, status: "available" },

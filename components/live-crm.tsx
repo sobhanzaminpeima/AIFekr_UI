@@ -5,6 +5,8 @@
 // the CRM agent. Wording comes from /api/app/shell (shell.crm); the commercial
 // tabs are in live-crm-ops.tsx and the real-estate tabs in live-crm-estate.tsx.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { CrmV2Overview } from "./v2-crm";
+import { useV2 } from "./v2-kit";
 import ReactMarkdown from "react-markdown";
 import { toast } from "sonner";
 import { fill } from "@/lib/live-app";
@@ -99,6 +101,7 @@ export function LiveCrm({ module, view }: { module: ModuleSpec; view: ViewSpec }
 
 function CrmView({ view }: { view: string }) {
   const x = useCrm();
+  const v2 = useV2();
   const content =
     view === "contacts" ? <ContactsView />
     : view === "automation" ? <><AutomationOverview /><AutomationView /></>
@@ -122,7 +125,7 @@ function CrmView({ view }: { view: string }) {
     : view === "viewings" ? <ViewingsView />
     : view === "matches" ? <MatchesView />
     : view === "performance" ? <PerformanceView />
-    : <BoardView />;
+    : v2 ? <><CrmV2Overview /><BoardView /></> : <BoardView />;
   return (
     <>
       {x.crmPlan === "NONE" && <UpgradeBanner />}
