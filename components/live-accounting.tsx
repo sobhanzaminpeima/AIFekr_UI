@@ -411,10 +411,12 @@ function AccountingGate({
 }
 
 function AccountingView({ view }: { view: string }) {
-  const { lang, modeState } = useAcc();
+  const { lang, modeState, modeLoaded } = useAcc();
   const v2 = useV2();
   const mode = modeState?.mode;
   const fa = lang === "fa";
+  // Wait for the account's mode so the page doesn't flash one layout and swap to another.
+  if (view === "overview" && v2 && !modeLoaded) return <div className="v2-page"><div className="skeleton" style={{ blockSize: 420 }} /></div>;
   if (view === "overview" && mode !== "str_host" && v2) return <AccountingV2Overview reports={<><Reports /><CashFlow /><Commissions /></>} />;
   if (view === "overview") return mode === "str_host" ? <HostHome /> : <><Overview /><Reports /><CashFlow /><Commissions /></>;
   if (["accounts", "ledger-setup"].includes(view))

@@ -6,6 +6,7 @@
 // tabs are in live-crm-ops.tsx and the real-estate tabs in live-crm-estate.tsx.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CrmV2Overview } from "./v2-crm";
+import { EstateV2Overview } from "./v2-estate";
 import { useV2 } from "./v2-kit";
 import ReactMarkdown from "react-markdown";
 import { toast } from "sonner";
@@ -120,7 +121,7 @@ function CrmView({ view }: { view: string }) {
     : view === "inbox" ? <InboxView />
     : view === "re-automation" ? <ReAutomationView />
     : view === "commission" ? <CommissionView />
-    : view === "properties" ? <PropertiesView />
+    : view === "properties" ? (v2 ? <><EstateV2Overview /><PropertiesView /></> : <PropertiesView />)
     : view === "owners" ? <OwnersView />
     : view === "viewings" ? <ViewingsView />
     : view === "matches" ? <MatchesView />

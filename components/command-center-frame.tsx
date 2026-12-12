@@ -96,6 +96,7 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
     { href: "/crm", icon: BarChart3, tone: "blue", label: tl("کسب‌وکار و CRM", "Business & CRM") },
     { href: "/crm?tab=properties", icon: Home, tone: "green", label: tl("املاک", "Real Estate") },
     { href: "/learn", icon: GraduationCap, tone: "violet", label: tl("آموزش", "Education") },
+    { href: "/student", icon: BookOpen, tone: "blue", label: tl("فضای دانشجویی", "Student workspace") },
     { href: "/accounting", icon: Calculator, tone: "slate", label: tl("حسابداری", "Accounting") },
     { href: "/seo", icon: TrendingUp, tone: "orange", label: tl("سئو و وب‌سایت", "SEO & Website") },
     { href: "/social", icon: Share2, tone: "violet", label: tl("مدیریت شبکه‌های اجتماعی", "Social media") },
@@ -109,7 +110,7 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
     if (href === "/crm?tab=properties") return under("/crm") && tab === "properties";
     if (href === "/crm") return under("/crm") && tab !== "properties";
     if (href === "/create") return under("/create") || ["/image/generate", "/video/generate", "/music/generate", "/voice-studio", "/video-factory", "/gallery"].some(under);
-    if (href === "/learn") return under("/learn") || under("/student");
+    if (href === "/learn") return under("/learn");
     if (href === "/seo") return under("/seo") || under("/website-designer");
     return under(href);
   };

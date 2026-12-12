@@ -770,3 +770,17 @@
 .v2-table .v2-pill{white-space:nowrap}
 .v2-table td:last-child,.v2-table th:last-child{white-space:nowrap}
 .v2-funnel li{min-inline-size:150px}
+/* Real estate overview: listing cards */
+.v2-props{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.v2-prop{display:flex;flex-direction:column;border:1px solid var(--x-line);border-radius:18px;overflow:hidden;color:inherit;text-decoration:none;transition:border-color .2s,transform .2s}
+.v2-prop:hover{border-color:#ff8a32;transform:translateY(-2px)}
+.v2-prop-img{position:relative;aspect-ratio:16/10;display:grid;place-items:center;background:linear-gradient(135deg,#1f2a24,#15171d);color:#5d6b63}
+.v2-prop-img img{position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover}
+.v2-prop-img .v2-pill{position:absolute;inset-block-start:10px;inset-inline-start:10px}
+.v2-prop-body{display:grid;gap:6px;padding:12px 14px}
+.v2-prop-body b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v2-prop-body small{display:flex;align-items:center;gap:4px;color:var(--x-muted)}
+.v2-prop-foot{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--x-muted)}
+.v2-prop-foot span{display:flex;align-items:center;gap:3px}
+.v2-prop-foot strong{margin-inline-start:auto;color:#ffb27a;white-space:nowrap}
+[data-theme=light] .v2-prop-img{background:linear-gradient(135deg,#eef5ef,#f7f3ec);color:#9aa79f}

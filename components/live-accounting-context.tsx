@@ -37,14 +37,15 @@ function useAccountingState() {
   }, [s]);
   const fmt = useCallback((n: number, currency?: string | null) => fmtNum(lang, n, currency), [lang]);
   const [modeState, setModeState] = useState<ModeState | null>(null);
+  const [modeLoaded, setModeLoaded] = useState(false);
   const reloadMode = useCallback(() => {
     fetch("/api/accounting/workspace-mode", { credentials: "include", cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null)).then((d) => setModeState(d)).catch(() => setModeState(null));
+      .then((r) => (r.ok ? r.json() : null)).then((d) => setModeState(d)).catch(() => setModeState(null)).finally(() => setModeLoaded(true));
   }, []);
   useEffect(() => { if (shell?.accountingAccess?.allowed) reloadMode(); }, [shell?.accountingAccess?.allowed, reloadMode]);
   const date = useCallback((d: string | Date, currency?: string | null) => fmtDate(lang, d, currency), [lang]);
   const month = useCallback((d: string | Date, currency?: string | null) => fmtMonth(lang, d, currency), [lang]);
-  return { shell, lang, s, api, get, act, fmt, date, month, modeState, reloadMode, ready: !!copy, canWrite: !!shell?.accountingAccess?.allowed && !shell.accountingAccess.restricted };
+  return { shell, lang, s, api, get, act, fmt, date, month, modeState, modeLoaded, reloadMode, ready: !!copy, canWrite: !!shell?.accountingAccess?.allowed && !shell.accountingAccess.restricted };
 }
 export type AccountingCtx = ReturnType<typeof useAccountingState>;
 export const AccountingContext = createContext<AccountingCtx | null>(null);

@@ -14,6 +14,11 @@ const json = {
     { id: "t4", name: "Test Customer Four", phone: null, email: null, company: null, status: "customer", source: "referral", createdAt: "2026-10-20T10:00:00Z", lastContact: null, totalSpent: 0 },
     { id: "t2", name: "مشتری آزمایشی", phone: null, email: "demo@example.test", company: null, status: "customer", source: "instagram", createdAt: "2026-11-02T10:00:00Z", lastContact: null, totalSpent: 0 },
   ] },
+  "/api/crm/module-access": { access: { "crm.property": true, "crm.owner": true, "crm.viewingScheduler": true, "crm.matchView": true, "crm.performanceReport": true } },
+  "/api/crm/viewings": { viewings: [
+    { id: "w1", propertyId: "p1", contactId: "t1", assignedToId: null, scheduledAt: "2026-12-30T10:00:00Z", durationMin: 30, status: "scheduled", feedback: null, feedbackRating: null, property: { id: "p1", title: "Test 2-bed flat", address: "Sample street" }, contact: { id: "t1", name: "Test Lead One", phone: null }, assignedTo: null },
+    { id: "w2", propertyId: "p2", contactId: "t2", assignedToId: null, scheduledAt: "2026-12-08T10:00:00Z", durationMin: 30, status: "done", feedback: null, feedbackRating: null, property: { id: "p2", title: "Synthetic studio", address: "Sample street" }, contact: { id: "t2", name: "مشتری آزمایشی", phone: null }, assignedTo: null }] },
+  "/api/real-estate/status": { business: { name: "Test Realty", realEstateType: null }, role: "OWNER", flags: {}, today: { leads: 4, newLeads7d: 2, properties: 2, available: 1, tasksDue: 1, viewings7d: 1 }, lastImport: null },
   "/api/crm/pipelines": { pipelines: [{ id: "pl1", name: "فروش", stages: [{ id: "st1", name: "سرنخ جدید", nameEn: "New lead", order: 1 }, { id: "st2", name: "در تماس", nameEn: "Contacted", order: 2 }, { id: "st3", name: "مذاکره", nameEn: "Negotiation", order: 3 }, { id: "st4", name: "پیشنهاد", nameEn: "Proposal", order: 4 }, { id: "st5", name: "برنده", nameEn: "Won", order: 5, isWon: true }, { id: "st6", name: "از دست رفته", nameEn: "Lost", order: 6, isLost: true }] }] },
   "/api/crm/deals": { deals: [
     { id: "d1", title: "Synthetic deal A", value: 12000000, currency: "IRT", stageId: "st1", status: "open", createdAt: "2026-12-02T10:00:00Z", updatedAt: "2026-12-10T10:00:00Z", contactId: "t1", contact: { name: "Test Lead One" } },
