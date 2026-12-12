@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "@/components/site-link";
-import { BookOpen, Bot, ChevronDown, ChevronRight, Crown, Database, FolderOpen, GraduationCap, Grid2x2, Home, LogOut, Menu, PanelLeftOpen, Play, Search, Settings, Users, Calculator, BarChart3, X, CreditCard, TrendingUp, MessageSquare, Trash2, Plus, MessagesSquare } from "lucide-react";
+import { BookOpen, Bot, ChevronDown, ChevronRight, Crown, Database, FolderOpen, GraduationCap, Grid2x2, Home, LogOut, Menu, PanelLeftOpen, Play, Search, Settings, Users, Calculator, BarChart3, X, CreditCard, TrendingUp, MessageSquare, Trash2, Plus, MessagesSquare, Share2 } from "lucide-react";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
 import { LiveFrame, NotificationBell, useLiveCredits, useLiveProjects } from "./live-shell-widgets";
@@ -94,7 +94,8 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
     { href: "/crm?tab=properties", icon: Home, tone: "green", label: tl("املاک", "Real Estate") },
     { href: "/learn", icon: GraduationCap, tone: "violet", label: tl("آموزش", "Education") },
     { href: "/accounting", icon: Calculator, tone: "slate", label: tl("حسابداری", "Accounting") },
-    { href: "/seo", icon: TrendingUp, tone: "orange", label: tl("سئو و رشد", "SEO & Growth") },
+    { href: "/seo", icon: TrendingUp, tone: "orange", label: tl("سئو و وب‌سایت", "SEO & Website") },
+    { href: "/social", icon: Share2, tone: "violet", label: tl("مدیریت شبکه‌های اجتماعی", "Social media") },
   ];
   // Which menu entry is the current page (Real Estate is the CRM's properties tab).
   const home = path === "/home";
@@ -106,7 +107,7 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
     if (href === "/crm") return under("/crm") && tab !== "properties";
     if (href === "/create") return under("/create") || ["/image/generate", "/video/generate", "/music/generate", "/voice-studio", "/video-factory", "/gallery"].some(under);
     if (href === "/learn") return under("/learn") || under("/student");
-    if (href === "/seo") return under("/seo") || under("/social") || under("/website-designer");
+    if (href === "/seo") return under("/seo") || under("/website-designer");
     return under(href);
   };
   const cur = (on: boolean) => (on ? { "aria-current": "page" as const } : {});
