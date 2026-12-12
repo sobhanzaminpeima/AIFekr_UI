@@ -619,3 +619,13 @@
 .ccx-chats li>a{flex:1;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ccx-del{display:grid;place-items:center;inline-size:28px;block-size:28px;border:0;border-radius:8px;background:none;color:var(--x-muted);cursor:pointer;opacity:.6}
 .ccx-del:hover,.ccx-del:focus-visible{opacity:1;color:#ff7b7b;background:rgba(255,255,255,.05)}
+/* Carousel keeps the middle column even when the arrows are hidden (no zero-width stage) */
+.ccx .cc-stage-wrap>.cc-arrow.prev{grid-column:1;grid-row:1}
+.ccx .cc-stage-wrap>.cc-arrow.next{grid-column:3;grid-row:1}
+.ccx .cc-stage-wrap>.cc-stage{grid-column:2;grid-row:1;min-inline-size:0}
+@media (max-width:900px){.ccx .cc-stage-wrap>.cc-stage{grid-column:1/-1}}
+/* Light theme: header buttons and chips */
+[data-theme=light] .ccx-bell>*{background:none;box-shadow:none}
+[data-theme=light] .ccx-bell{display:grid;place-items:center;inline-size:40px;block-size:40px;border-radius:12px;background:rgba(255,255,255,.85);box-shadow:0 2px 10px -4px rgba(60,40,20,.3)}
+[data-theme=light] .ccx .cc-landing .cc-chips button,[data-theme=light] .ccx .cc-more{background:rgba(255,255,255,.88);border-color:rgba(40,30,20,.12);color:#2a2b31;box-shadow:0 4px 14px -8px rgba(80,50,20,.35)}
+[data-theme=light] .ccx-bell button{background:transparent!important;color:#3a3b42;box-shadow:none!important}
