@@ -47,7 +47,10 @@ for (const lang of ["fa", "en"] as const) {
     await expect(page.locator(".cc-card strong")).toContainText(lang === "fa" ? "۱٬۲۴۰" : "1,240");
     await page.screenshot({ path: `${SHOTS}/home-desktop-${lang}.png`, fullPage: true });
 
-    await page.locator(".cc-chips button").first().click();
+    // Four chips are visible; the rest (credits first) sit behind "more".
+    await expect(page.locator(".cc-chips > li:not(.cc-more-wrap)")).toHaveCount(4);
+    await page.locator(".cc-more").click();
+    await page.locator(".cc-more-pop button").first().click();
     await expect(page.locator(".cc-canvas")).toBeVisible();
     await expect(page.locator(".cc-stats")).toContainText(lang === "fa" ? "۷۸۰" : "780");
     await expect(page.locator(".cc-msg.note")).toBeVisible();

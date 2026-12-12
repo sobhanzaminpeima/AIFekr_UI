@@ -12,7 +12,7 @@ const copy = {
 };
 const shell = (lang) => ({
   lang, metadata: { title: "AIFekr" },
-  user: { name: lang === "fa" ? "سارا آزمایشی" : "Test User", plan: "PRO", planName: "Pro", role: "USER", accountType: null, credits: 1240, pendingPaymentCount: 0, studentWorkspaceEnabled: false, showFitness: false },
+  user: { name: lang === "fa" ? "سارا آزمایشی" : "Test User", plan: "PRO", planName: "Pro", role: process.env.MOCK_ROLE || "USER", accountType: null, credits: 1240, pendingPaymentCount: 0, studentWorkspaceEnabled: false, showFitness: false },
   proTools: [{ key: "crm", href: "/crm", icon: "Users", label: lang === "fa" ? "CRM" : "CRM", unlocked: true, requiredPlan: null, highlight: null, recommended: true }],
   access: { crmPlanActive: true, hasPack: false, hasBusinessAccess: true, fitnessOnly: false, hideBusiness: false },
   banners: { expired: false, expiresAt: null, trial: null },

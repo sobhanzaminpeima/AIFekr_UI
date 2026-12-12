@@ -9,16 +9,41 @@ import Link from "@/components/site-link";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
 import { useLiveCredits } from "./live-shell-widgets";
-import { AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } from "lucide-react";
+import { Languages, Code2, Plane, Dumbbell, Scale, Megaphone, Briefcase, Brain, PenLine, Stethoscope, AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } from "lucide-react";
 import { AIText } from "./ai-text";
 import { setHomePreference } from "@/lib/command-center";
 import { track } from "@/lib/command-center-telemetry";
 import { VIEWS, VIEW_SCHEMA_VERSION, matchView, parseDescriptor, parseViewData, type CreditsUsage, type CrmContacts, type AccountingSummary, type PropertyList, type VoiceProjects, type ViewDescriptor, type ViewType, type ProposedAction, type ActionState, parseActions, actionOutcome } from "@/lib/command-center-views";
 
-const ICONS = { AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } as const;
+const ICONS = { Languages, Code2, Plane, Dumbbell, Scale, Megaphone, Briefcase, Brain, PenLine, Stethoscope, AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } as const;
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const C = (ICONS as Record<string, typeof Sparkles>)[name] ?? Sparkles;
   return <C size={size} strokeWidth={1.75} aria-hidden="true" />;
+}
+
+// One icon per assistant type (from its /assistants/<type> link), not a letter.
+const AGENT_ICON: [RegExp, string, string][] = [
+  [/teach|tutor|student|learn/, "GraduationCap", "violet"], [/translat|lang/, "Languages", "blue"], [/code|dev|program/, "Code2", "slate"],
+  [/travel|trip/, "Plane", "green"], [/fit|coach|health|diet/, "Dumbbell", "orange"], [/law|legal/, "Scale", "slate"],
+  [/market|seo|social|content/, "Megaphone", "orange"], [/business|sales|crm|consult/, "Briefcase", "blue"], [/write|copy/, "PenLine", "violet"],
+  [/doctor|medic/, "Stethoscope", "green"],
+];
+const agentLook = (href: string) => AGENT_ICON.find(([r]) => r.test(href)) ?? [null, "Brain", "orange"];
+
+// AI core state, driven only by real events: typing in the composer, an open
+// request, streamed text, its [DONE], an error, the browser being offline.
+export type CoreState = "idle" | "typing" | "thinking" | "streaming" | "success" | "error" | "offline";
+export function AICore({ state, label }: { state: CoreState; label: string }) {
+  return (
+    <div className={`cc-core is-${state}`} role="img" aria-label={label}>
+      <span className="cc-core-glow" />
+      <img className="cc-core-orb" src="/command-center/orb.webp" alt="" width={480} height={228} decoding="async" />
+      <svg className="cc-core-rings" viewBox="0 0 480 228" aria-hidden="true">
+        <ellipse cx="240" cy="150" rx="215" ry="40" /><ellipse cx="240" cy="150" rx="180" ry="30" />
+      </svg>
+      <span className="cc-core-mark" aria-hidden="true">✦</span>
+    </div>
+  );
 }
 
 type Msg = { id: string; role: "user" | "assistant"; text: string; note?: boolean; actions?: ProposedAction[] };
@@ -41,6 +66,11 @@ export function CommandCenter() {
   const [mobilePane, setMobilePane] = useState<"chat" | "canvas">("chat");
   const abort = useRef<AbortController | null>(null);
   const status = useRef<HTMLParagraphElement>(null);
+  const [phase, setPhase] = useState<"thinking" | "streaming" | "success" | "error" | null>(null);
+  const [online, setOnline] = useState(true);
+  useEffect(() => { const u = () => setOnline(navigator.onLine); u(); addEventListener("online", u); addEventListener("offline", u); return () => { removeEventListener("online", u); removeEventListener("offline", u); }; }, []);
+  useEffect(() => { if (phase !== "success" && phase !== "error") return; const t = setTimeout(() => setPhase(null), phase === "success" ? 1200 : 2500); return () => clearTimeout(t); }, [phase]);
+  const core: CoreState = !online ? "offline" : phase ?? (draft.trim() ? "typing" : "idle");
 
   useEffect(() => { track("v2_home_view", { lang: locale }, { oncePerPage: true }); }, [locale]);
   useEffect(() => {
@@ -71,7 +101,7 @@ export function CommandCenter() {
     const answerId = uid();
     const history = messages.filter((m) => !m.note).slice(-10).map((m) => ({ role: m.role, content: m.text }));
     setMessages((p) => [...p, user, { id: answerId, role: "assistant", text: "" }]);
-    setStreaming(true);
+    setStreaming(true); setPhase("thinking");
     abort.current = new AbortController();
     try {
       const res = await fetch("/api/chat", {
@@ -102,15 +132,18 @@ export function CommandCenter() {
           if (ev.reset) answer = "";
           if (typeof ev.text === "string") answer += ev.text;
           if (ev.actions !== undefined) { const actions = parseActions(ev.actions); setMessages((p) => p.map((m) => (m.id === answerId ? { ...m, actions } : m))); }
+          if (ev.text) setPhase("streaming");
           if (ev.reset || ev.text) { const snap = answer; setMessages((p) => p.map((m) => (m.id === answerId ? { ...m, text: snap } : m))); }
         }
       }
       if (!done || !answer.trim()) throw Error(tl("پاسخ کامل نرسید. دوباره تلاش کنید.", "The answer didn't arrive in full. Try again."));
       // Completed = the backend's [DONE] marker after real text, not a click.
       track("first_task_completed", { kind: "chat" }, { oncePerPage: true });
+      setPhase("success");
       dispatchEvent(new CustomEvent("aifekr:chat-history-updated", { detail: { id: conv ?? conversationId, ...(conversationId ? {} : { title: text.slice(0, 50) }), updatedAt: new Date().toISOString() } }));
     } catch (err) {
       const stopped = err instanceof Error && err.name === "AbortError";
+      setPhase(stopped ? null : "error");
       setMessages((p) => p.map((m) => (m.id === answerId ? { ...m, note: true, text: m.text || (stopped ? tl("متوقف شد.", "Stopped.") : err instanceof Error ? err.message : String(err)) } : m)));
     } finally {
       setStreaming(false);
@@ -118,7 +151,7 @@ export function CommandCenter() {
     }
   }
 
-  const suggestions: { icon: string; label: string; run: () => void }[] = [
+  const allSuggestions: { icon: string; label: string; run: () => void }[] = [
     { icon: "Wallet", label: tl("اعتبار و مصرفم را نشان بده", "Show my credits and usage"), run: () => void send(tl("اعتبار و مصرفم را نشان بده", "Show my credits and usage"), "chip") },
     ...(crmAllowed ? [{ icon: "Users", label: tl("سرنخ‌های CRM را نشان بده", "Show my CRM leads"), run: () => void send(tl("سرنخ‌های CRM را نشان بده", "Show my CRM leads"), "chip") }] : []),
     ...(crmAllowed ? [{ icon: "Home", label: tl("فایل‌های ملکم را نشان بده", "Show my property listings"), run: () => void send(tl("فایل‌های ملکم را نشان بده", "Show my property listings"), "chip") }] : []),
@@ -127,23 +160,27 @@ export function CommandCenter() {
     { icon: "BarChart3", label: tl("کسب‌وکارم را بررسی کن", "Check my business"), run: () => setDraft(tl("کسب‌وکار من این است و می‌خواهم نقاط قوت و ضعفش را بدانم: ", "Here is my business; tell me its strengths and weaknesses: ")) },
     { icon: "GraduationCap", label: tl("کمک برای ساختار پایان‌نامه", "Help me structure my thesis"), run: () => setDraft(tl("موضوع پایان‌نامه من این است: ", "My thesis topic is: ")) },
   ];
+  // Four visible, by what the account can actually open; the rest sit behind "more".
+  const order = ["AudioLines", "Home", "GraduationCap", "BarChart3"];
+  const suggestions = [...allSuggestions].sort((a, b) => (order.indexOf(a.icon) + 99) % 99 - (order.indexOf(b.icon) + 99) % 99);
   // Workspace tiles: only modules this account can open (shell access flags).
   const tiles = [
     { href: "/learn", icon: "GraduationCap", tone: "violet", label: tl("آموزش", "Education"), desc: tl("مطالعه، تحقیق و دریافت مدرک", "Study, research and get certified") },
     ...(crmAllowed ? [{ href: "/crm", icon: "Home", tone: "green", label: tl("املاک", "Real Estate"), desc: tl("مدیریت فایل‌ها، سرنخ‌ها و فروش", "Manage listings, leads and sales") }] : []),
     { href: "/create", icon: "Play", tone: "orange", label: tl("استودیو محتوا", "Content Studio"), desc: tl("ساخت تصویر، صدا و محتوای بیشتر", "Create images, voice and more") },
-    { href: "/voice-studio", icon: "AudioLines", tone: "pink", label: tl("استودیو صدا", "Voice Studio"), desc: tl("صداگذاری و گوینده هوشمند", "AI voice-over and narration") },
     ...(crmAllowed ? [{ href: "/crm", icon: "BarChart3", tone: "blue", label: tl("کسب‌وکار و CRM", "Business & CRM"), desc: tl("رشد کسب‌وکار با اتوماسیون", "Grow your business with AI automation") }] : []),
     ...(shell.access.hasBusinessAccess ? [{ href: "/accounting", icon: "Calculator", tone: "slate", label: tl("حسابداری", "Accounting"), desc: tl("فاکتور، گزارش و کنترل مالی", "Invoices, reports and financial control") }] : []),
+    { href: "/voice-studio", icon: "AudioLines", tone: "pink", label: tl("استودیو صدا", "Voice Studio"), desc: tl("صداگذاری و گوینده هوشمند", "AI voice-over and narration") },
   ];
   const started = messages.length > 0;
+  const [moreOpen, setMoreOpen] = useState(false);
   const recent = shell.conversations.slice(0, 4);
   const [active, setActive] = useState(() => Math.min(2, tiles.length - 1));
   const rail = useRef<HTMLDivElement>(null);
+  const swipe = useRef<number | null>(null);
   const step = (d: number) => {
     const next = Math.max(0, Math.min(tiles.length - 1, active + d));
     setActive(next);
-    rail.current?.children[next]?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
   };
   // Today at a glance: real counts only; a row whose source fails is left out.
   const [glance, setGlance] = useState<{ week: number | null; leads: number | null }>({ week: null, leads: null });
@@ -162,7 +199,7 @@ export function CommandCenter() {
           <header className="cc-hero">
             <h1>{firstName ? `${greet}${locale === "fa" ? "، " : ", "}${firstName}` : greet} <span aria-hidden="true">👋</span></h1>
             <p>{tl("پلتفرم یکپارچه هوش مصنوعی برای کار، کسب‌وکار و خلق محتوا", "Your all-in-one AI platform for work, business and creation")}</p>
-            <div className="cc-orb" aria-hidden="true"><span className="cc-orb-ring" /><span className="cc-orb-mark">✦</span></div>
+            <AICore state={core} label={tl({ idle: "هسته هوش مصنوعی: آماده", typing: "هسته هوش مصنوعی: در حال تایپ شما", thinking: "هسته هوش مصنوعی: در حال پردازش", streaming: "هسته هوش مصنوعی: در حال پاسخ", success: "هسته هوش مصنوعی: پاسخ کامل شد", error: "هسته هوش مصنوعی: خطا", offline: "هسته هوش مصنوعی: آفلاین" }[core], { idle: "AI core: ready", typing: "AI core: you are typing", thinking: "AI core: working", streaming: "AI core: answering", success: "AI core: answer complete", error: "AI core: error", offline: "AI core: offline" }[core])} />
           </header>
         )}
         {started && (
@@ -199,15 +236,24 @@ export function CommandCenter() {
         {!started && (
           <>
             <ul className="cc-chips" aria-label={tl("پیشنهادها", "Suggestions")}>
-              {suggestions.map((s) => <li key={s.label}><button type="button" onClick={s.run}><Icon name={s.icon} size={16} />{s.label}</button></li>)}
-              <li><button type="button" className="cc-more" onClick={() => dispatchEvent(new Event("aifekr:directory"))} aria-label={tl("همه ابزارها", "All tools")}><Icon name="MoreHorizontal" size={18} /></button></li>
+              {suggestions.slice(0, 4).map((s) => <li key={s.label}><button type="button" onClick={s.run}><Icon name={s.icon} size={16} />{s.label}</button></li>)}
+              <li className="cc-more-wrap">
+                <button type="button" className="cc-more" aria-expanded={moreOpen} aria-controls="cc-more-list" onClick={() => setMoreOpen((m) => !m)} aria-label={tl("پیشنهادهای بیشتر", "More suggestions")}><Icon name="MoreHorizontal" size={18} /></button>
+                {moreOpen && (
+                  <ul id="cc-more-list" className="cc-more-pop">
+                    {suggestions.slice(4).map((s) => <li key={s.label}><button type="button" onClick={() => { setMoreOpen(false); s.run(); }}><Icon name={s.icon} size={16} />{s.label}</button></li>)}
+                    <li><button type="button" onClick={() => { setMoreOpen(false); dispatchEvent(new Event("aifekr:directory")); }}><Icon name="Grid2x2" size={16} />{tl("همه فضاهای کاری", "All workspaces")}</button></li>
+                  </ul>
+                )}
+              </li>
             </ul>
             <div className="cc-stage-wrap">
               <button type="button" className="cc-arrow prev" onClick={() => step(-1)} disabled={active === 0} aria-label={tl("قبلی", "Previous")}><Icon name="ChevronLeft" size={20} /></button>
               <nav className="cc-stage" aria-label={tl("فضاهای کاری", "Workspaces")}>
-                <div className="cc-tiles" ref={rail}>
+                <div className="cc-tiles" ref={rail} onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const d = (e.key === "ArrowRight" ? 1 : -1) * (document.dir === "rtl" ? -1 : 1); step(d); (rail.current?.children[Math.max(0, Math.min(tiles.length - 1, active + d))] as HTMLElement | undefined)?.focus(); } }}
+                  onPointerDown={(e) => { swipe.current = e.clientX; }} onPointerUp={(e) => { const dx = e.clientX - (swipe.current ?? e.clientX); swipe.current = null; if (Math.abs(dx) > 40) step((dx < 0 ? 1 : -1) * (document.dir === "rtl" ? -1 : 1)); }}>
                   {tiles.map((t, i) => (
-                    <Link key={t.label} href={t.href} className={`cc-tile tone-${t.tone} ${i === active ? "active" : ""}`} onFocus={() => setActive(i)}>
+                    <Link key={t.label} href={t.href} className={`cc-tile tone-${t.tone} ${i === active ? "active" : ""} ${Math.abs(i - active) > 2 ? "far" : ""}`} tabIndex={Math.abs(i - active) > 2 ? -1 : undefined} style={{ ["--off" as string]: i - active }} aria-current={i === active ? "true" : undefined} onFocus={() => setActive(i)}>
                       <span className="cc-tile-icon"><Icon name={t.icon} size={30} /></span>
                       <strong>{t.label}</strong>
                       <small>{t.desc}</small>
@@ -233,7 +279,7 @@ export function CommandCenter() {
               <p className="cc-panel-sub">{tl("دستیارهای تخصصی که می‌توانید با آن‌ها گفتگو کنید", "Specialised assistants you can chat with")}</p>
               <ul className="cc-agents">
                 {shell.copy.assistants.slice(0, 5).map((a) => (
-                  <li key={a.href}><Link href={a.href}><span className="cc-avatar" aria-hidden="true">{a.label.trim().charAt(0)}</span><span>{a.label}</span><Icon name="ChevronRight" size={16} /></Link></li>
+                  <li key={a.href}><Link href={a.href}><span className={`cc-avatar tone-${agentLook(a.href)[2]}`} aria-hidden="true"><Icon name={agentLook(a.href)[1]} size={18} /></span><span>{a.label}</span><Icon name="ChevronRight" size={16} /></Link></li>
                 ))}
               </ul>
               <Link href="/agents" className="cc-panel-link"><Icon name="SlidersHorizontal" size={16} />{tl("مدیریت دستیارها", "Manage assistants")}</Link>

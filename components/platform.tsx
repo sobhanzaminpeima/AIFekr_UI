@@ -105,6 +105,7 @@ import { LiveSettings } from "./live-settings";
 import { LiveOwner } from "./live-owner";
 import { LiveGallery } from "./live-create";
 import { CommandCenter, CommandCenterOffer } from "./command-center";
+import { CommandCenterFrame } from "./command-center-frame";
 import type { CommandCenterMode } from "@/lib/command-center";
 export function Platform({ path, commandCenter = "off" }: { path: string; commandCenter?: CommandCenterMode }) {
   if (useSite()) return <LivePlatform path={path} commandCenter={commandCenter} />;
@@ -123,7 +124,10 @@ function LivePlatform({ path, commandCenter }: { path: string; commandCenter: Co
   if(path === "/owner") return <LiveOwner/>;
   // Signed-in pages bring their own frame (sidebar, banners, skip link).
   // Signed-in pages: the design's own frame and screens, with real data.
-  if (useShell()) return (
+  const signedIn = useShell();
+  // The Command Center brings its own full-bleed frame (still inside LiveFrame).
+  if (signedIn && path === "/home" && commandCenter === "on") return <CommandCenterFrame><CommandCenter /></CommandCenterFrame>;
+  if (signedIn) return (
     <>
       <a className="skip-link" href="#main">{tl("رفتن به محتوا", "Skip to content")}</a>
       <Shell path={path}>{
