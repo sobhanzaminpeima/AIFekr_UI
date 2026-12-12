@@ -7,7 +7,7 @@ const port = Number(process.argv[2] || 3199);
 const copy = {
   nav: { home: "Home", chat: "Chat", settings: "Settings", credits: "Credits", projects: "Projects", logout: "Log out" },
   notifications: { bellTooltip: "Notifications", empty: "Nothing new", markAllRead: "Mark all read", justNow: "now", minutesAgo: "{n}m", hoursAgo: "{n}h", daysAgo: "{n}d" },
-  tools: [], assistants: [], planNames: { PRO: "Pro" }, untitledChat: "Untitled chat",
+  tools: [], assistants: [{ href: "/assistants/teacher", label: "Teacher" }, { href: "/assistants/translator", label: "Translator" }, { href: "/assistants/code-expert", label: "Code expert" }, { href: "/assistants/travel-agent", label: "Travel agent" }, { href: "/assistants/fitness-coach", label: "Fitness coach" }], planNames: { PRO: "Pro" }, untitledChat: "Untitled chat",
   support: { title: "Support", launcherLabel: "Support", placeholder: "", greeting: "", starters: [], unavailable: "", rateLimited: "", genericError: "", sourcesLabel: "", send: "Send", close: "Close", expand: "", collapse: "", initial: "A", color: "#ea580c", tint: "#ea580c22" },
 };
 const shell = (lang) => ({

@@ -9,12 +9,12 @@ import Link from "@/components/site-link";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
 import { useLiveCredits } from "./live-shell-widgets";
-import { AudioLines, GraduationCap, Grid2x2, LayoutDashboard, LayoutGrid, MessagesSquare, RefreshCw, Send, Sparkles, Square, Users, Wallet, X } from "lucide-react";
+import { AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } from "lucide-react";
 import { AIText } from "./ai-text";
 import { setHomePreference } from "@/lib/command-center";
 import { VIEWS, VIEW_SCHEMA_VERSION, matchView, parseDescriptor, parseViewData, type CreditsUsage, type CrmContacts, type ViewDescriptor, type ViewType } from "@/lib/command-center-views";
 
-const ICONS = { AudioLines, GraduationCap, Grid2x2, LayoutDashboard, LayoutGrid, MessagesSquare, RefreshCw, Send, Square, Users, Wallet, X } as const;
+const ICONS = { AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } as const;
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const C = (ICONS as Record<string, typeof Sparkles>)[name] ?? Sparkles;
   return <C size={size} strokeWidth={1.75} aria-hidden="true" />;
@@ -115,25 +115,45 @@ export function CommandCenter() {
     { icon: "Wallet", label: tl("اعتبار و مصرفم را نشان بده", "Show my credits and usage"), run: () => void send(tl("اعتبار و مصرفم را نشان بده", "Show my credits and usage")) },
     ...(crmAllowed ? [{ icon: "Users", label: tl("سرنخ‌های CRM را نشان بده", "Show my CRM leads"), run: () => void send(tl("سرنخ‌های CRM را نشان بده", "Show my CRM leads")) }] : []),
     { icon: "AudioLines", label: tl("یک متن صداگذاری بنویس", "Write a voice-over script"), run: () => setDraft(tl("یک متن صداگذاری ۳۰ ثانیه‌ای برای معرفی ", "Write a 30-second voice-over script introducing ")) },
+    { icon: "BarChart3", label: tl("کسب‌وکارم را بررسی کن", "Check my business"), run: () => setDraft(tl("کسب‌وکار من این است و می‌خواهم نقاط قوت و ضعفش را بدانم: ", "Here is my business; tell me its strengths and weaknesses: ")) },
     { icon: "GraduationCap", label: tl("کمک برای ساختار پایان‌نامه", "Help me structure my thesis"), run: () => setDraft(tl("موضوع پایان‌نامه من این است: ", "My thesis topic is: ")) },
   ];
+  // Workspace tiles: only modules this account can open (shell access flags).
   const tiles = [
-    { href: "/chat", icon: "MessagesSquare", label: tl("گفتگوی کامل", "Full chat") },
-    { href: "/voice-studio", icon: "AudioLines", label: tl("استودیو صدا", "Voice Studio") },
-    ...(shell.proTools ?? []).filter((t) => t.unlocked).slice(0, 4).map((t) => ({ href: t.href, icon: "LayoutGrid", label: t.label })),
-    { href: "/credits", icon: "Wallet", label: tl("اعتبار", "Credits") },
+    { href: "/learn", icon: "GraduationCap", tone: "violet", label: tl("آموزش", "Education"), desc: tl("مطالعه، تحقیق و دریافت مدرک", "Study, research and get certified") },
+    ...(crmAllowed ? [{ href: "/crm", icon: "Home", tone: "green", label: tl("املاک", "Real Estate"), desc: tl("مدیریت فایل‌ها، سرنخ‌ها و فروش", "Manage listings, leads and sales") }] : []),
+    { href: "/create", icon: "Play", tone: "orange", label: tl("استودیو محتوا", "Content Studio"), desc: tl("ساخت تصویر، صدا و محتوای بیشتر", "Create images, voice and more") },
+    { href: "/voice-studio", icon: "AudioLines", tone: "pink", label: tl("استودیو صدا", "Voice Studio"), desc: tl("صداگذاری و گوینده هوشمند", "AI voice-over and narration") },
+    ...(crmAllowed ? [{ href: "/crm", icon: "BarChart3", tone: "blue", label: tl("کسب‌وکار و CRM", "Business & CRM"), desc: tl("رشد کسب‌وکار با اتوماسیون", "Grow your business with AI automation") }] : []),
+    ...(shell.access.hasBusinessAccess ? [{ href: "/accounting", icon: "Calculator", tone: "slate", label: tl("حسابداری", "Accounting"), desc: tl("فاکتور، گزارش و کنترل مالی", "Invoices, reports and financial control") }] : []),
   ];
   const started = messages.length > 0;
   const recent = shell.conversations.slice(0, 4);
+  const [active, setActive] = useState(() => Math.min(2, tiles.length - 1));
+  const rail = useRef<HTMLDivElement>(null);
+  const step = (d: number) => {
+    const next = Math.max(0, Math.min(tiles.length - 1, active + d));
+    setActive(next);
+    rail.current?.children[next]?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  };
+  // Today at a glance: real counts only; a row whose source fails is left out.
+  const [glance, setGlance] = useState<{ week: number | null; leads: number | null }>({ week: null, leads: null });
+  useEffect(() => {
+    fetch("/api/app/dashboard", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((d) => typeof d?.usage?.thisWeek === "number" && setGlance((g) => ({ ...g, week: d.usage.thisWeek }))).catch(() => {});
+    if (crmAllowed) fetch("/api/crm/contacts?status=lead", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((d) => Array.isArray(d?.contacts) && setGlance((g) => ({ ...g, leads: d.contacts.length }))).catch(() => {});
+  }, [crmAllowed]);
+  const hour = new Date().getHours();
+  const greet = hour < 12 ? tl("صبح بخیر", "Good morning") : hour < 18 ? tl("عصر بخیر", "Good afternoon") : tl("شب بخیر", "Good evening");
 
   return (
-    <div className={`cc ${view ? "cc-split" : ""}`} data-pane={mobilePane}>
+    <div className={`cc ${view ? "cc-split" : ""} ${started ? "" : "cc-landing"}`} data-pane={mobilePane}>
+      <div className="cc-ambient" aria-hidden="true" />
       <section className="cc-conversation" aria-label={tl("گفتگو با هوش مصنوعی", "AI conversation")}>
         {!started && (
           <header className="cc-hero">
-            <div className="cc-orb" aria-hidden="true" />
-            <h1>{firstName ? tl(`سلام ${firstName}`, `Hello, ${firstName}`) : tl("سلام", "Hello")}</h1>
-            <p>{tl("امروز می‌خواهی چه کاری انجام بدهی؟", "What would you like to do today?")}</p>
+            <h1>{firstName ? `${greet}${locale === "fa" ? "، " : ", "}${firstName}` : greet} <span aria-hidden="true">👋</span></h1>
+            <p>{tl("پلتفرم یکپارچه هوش مصنوعی برای کار، کسب‌وکار و خلق محتوا", "Your all-in-one AI platform for work, business and creation")}</p>
+            <div className="cc-orb" aria-hidden="true"><span className="cc-orb-ring" /><span className="cc-orb-mark">✦</span></div>
           </header>
         )}
         {started && (
@@ -146,17 +166,23 @@ export function CommandCenter() {
           </ol>
         )}
         <form className="cc-composer" onSubmit={(e) => { e.preventDefault(); void send(draft); }}>
-          <label htmlFor="cc-input" className="sr-only">{tl("پیام شما", "Your message")}</label>
-          <textarea id="cc-input" rows={started ? 2 : 3} value={draft} maxLength={8000} placeholder={tl("چه چیزی بسازیم، مدیریت کنیم یا حل کنیم؟", "What would you like to create, manage or solve today?")}
-            onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }} />
+          <div className="cc-composer-row">
+            <span className="cc-spark" aria-hidden="true"><Icon name="Sparkles" size={22} /></span>
+            <label htmlFor="cc-input" className="sr-only">{tl("پیام شما", "Your message")}</label>
+            <textarea id="cc-input" rows={started ? 2 : 1} value={draft} maxLength={8000} placeholder={tl("امروز چه چیزی بسازیم، مدیریت کنیم یا حل کنیم؟", "What would you like to create, manage, or solve today?")}
+              onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(draft); } }} />
+          </div>
           <div className="cc-composer-bar">
+            {/* Files and voice input live in the full chat; these open it rather than pretend. */}
+            <Link href="/chat" className="cc-tool" aria-label={tl("پیوست فایل در گفتگوی کامل", "Attach a file in the full chat")} title={tl("پیوست فایل (گفتگوی کامل)", "Attach a file (full chat)")}><Icon name="Paperclip" size={18} /></Link>
+            <Link href="/chat" className="cc-tool" aria-label={tl("ورودی صوتی در گفتگوی کامل", "Voice input in the full chat")} title={tl("ورودی صوتی (گفتگوی کامل)", "Voice input (full chat)")}><Icon name="Mic" size={18} /></Link>
             <span className="cc-meta">
               {chatCost !== null && tl(`هر پیام حدود ${fmt(chatCost)} اعتبار`, `About ${fmt(chatCost)} credits per message`)}
               {conversationId && <> · <Link href={`/chat/${conversationId}`}>{tl("ادامه در گفتگوی کامل", "Continue in full chat")}</Link></>}
             </span>
             {streaming
               ? <button type="button" className="cc-send stop" onClick={() => abort.current?.abort()} aria-label={tl("توقف", "Stop")}><Icon name="Square" size={18} /></button>
-              : <button type="submit" className="cc-send" disabled={!draft.trim()} aria-label={tl("ارسال", "Send")}><Icon name="Send" size={18} /></button>}
+              : <button type="submit" className="cc-send" disabled={!draft.trim()} aria-label={tl("ارسال", "Send")}><Icon name="Send" size={20} /></button>}
           </div>
         </form>
         <p ref={status} className="sr-only" role="status">{streaming ? tl("در حال دریافت پاسخ", "Receiving answer") : ""}</p>
@@ -164,23 +190,23 @@ export function CommandCenter() {
           <>
             <ul className="cc-chips" aria-label={tl("پیشنهادها", "Suggestions")}>
               {suggestions.map((s) => <li key={s.label}><button type="button" onClick={s.run}><Icon name={s.icon} size={16} />{s.label}</button></li>)}
+              <li><button type="button" className="cc-more" onClick={() => dispatchEvent(new Event("aifekr:directory"))} aria-label={tl("همه ابزارها", "All tools")}><Icon name="MoreHorizontal" size={18} /></button></li>
             </ul>
-            <nav className="cc-tiles" aria-label={tl("ابزارها", "Tools")}>
-              {tiles.map((t) => <Link key={t.href} href={t.href} className="cc-tile"><Icon name={t.icon} size={22} /><span>{t.label}</span></Link>)}
-              <button type="button" className="cc-tile" onClick={() => dispatchEvent(new Event("aifekr:directory"))}><Icon name="Grid2x2" size={22} /><span>{tl("همه ابزارها", "All tools")}</span></button>
-            </nav>
-            <div className="cc-side">
-              <div className="cc-card">
-                <h2>{tl("اعتبار شما", "Your credits")}</h2>
-                <strong>{fmt(credits)}</strong>
-                <small>{shell.user.planName}</small>
-                <Link href="/credits">{tl("جزئیات مصرف", "Usage details")}</Link>
-              </div>
-              <div className="cc-card">
-                <h2>{tl("گفتگوهای اخیر", "Recent conversations")}</h2>
-                {recent.length ? <ul>{recent.map((c) => <li key={c.id}><Link href={`/chat/${c.id}`}>{c.title || tl("گفتگوی بدون عنوان", "Untitled chat")}</Link></li>)}</ul>
-                  : <p>{tl("هنوز گفتگویی ندارید؛ اولین پیام را بالا بنویسید.", "No conversations yet — write your first message above.")}</p>}
-              </div>
+            <div className="cc-stage-wrap">
+              <button type="button" className="cc-arrow prev" onClick={() => step(-1)} disabled={active === 0} aria-label={tl("قبلی", "Previous")}><Icon name="ChevronLeft" size={20} /></button>
+              <nav className="cc-stage" aria-label={tl("فضاهای کاری", "Workspaces")}>
+                <div className="cc-tiles" ref={rail}>
+                  {tiles.map((t, i) => (
+                    <Link key={t.label} href={t.href} className={`cc-tile tone-${t.tone} ${i === active ? "active" : ""}`} onFocus={() => setActive(i)}>
+                      <span className="cc-tile-icon"><Icon name={t.icon} size={30} /></span>
+                      <strong>{t.label}</strong>
+                      <small>{t.desc}</small>
+                    </Link>
+                  ))}
+                </div>
+                <div className="cc-platform" aria-hidden="true" />
+              </nav>
+              <button type="button" className="cc-arrow next" onClick={() => step(1)} disabled={active === tiles.length - 1} aria-label={tl("بعدی", "Next")}><Icon name="ChevronRight" size={20} /></button>
             </div>
           </>
         )}
@@ -188,6 +214,39 @@ export function CommandCenter() {
           <Icon name="LayoutDashboard" size={14} />{tl("رفتن به میز کار کلاسیک", "Switch to the classic workspace")}
         </button>
       </section>
+      {!started && !view && (
+        <aside className="cc-aside" aria-label={tl("خلاصه حساب", "Account summary")}>
+          {shell.copy.assistants.length > 0 && (
+            <div className="cc-panel">
+              <small className="cc-eyebrow">{tl("تیم هوش مصنوعی شما", "Your AI team")}</small>
+              <h2>{tl("دستیارهای هوشمند", "AI Assistants")}</h2>
+              <p className="cc-panel-sub">{tl("دستیارهای تخصصی که می‌توانید با آن‌ها گفتگو کنید", "Specialised assistants you can chat with")}</p>
+              <ul className="cc-agents">
+                {shell.copy.assistants.slice(0, 5).map((a) => (
+                  <li key={a.href}><Link href={a.href}><span className="cc-avatar" aria-hidden="true">{a.label.trim().charAt(0)}</span><span>{a.label}</span><Icon name="ChevronRight" size={16} /></Link></li>
+                ))}
+              </ul>
+              <Link href="/agents" className="cc-panel-link"><Icon name="SlidersHorizontal" size={16} />{tl("مدیریت دستیارها", "Manage assistants")}</Link>
+            </div>
+          )}
+          <div className="cc-card cc-glance">
+            <h2><Icon name="BarChart3" size={18} />{tl("امروز در یک نگاه", "Today at a glance")}</h2>
+            <dl>
+              <div><dt><Icon name="Coins" size={16} />{tl("کل اعتبار", "Total credits")}</dt><dd><strong>{fmt(credits)}</strong></dd></div>
+              {glance.week !== null && <div><dt><Icon name="Play" size={16} />{tl("استفاده این هفته", "Uses this week")}</dt><dd>{fmt(glance.week)}</dd></div>}
+              <div><dt><Icon name="MessagesSquare" size={16} />{tl("گفتگوهای اخیر", "Recent conversations")}</dt><dd>{fmt(shell.conversations.length)}</dd></div>
+              {glance.leads !== null && <div><dt><Icon name="Users" size={16} />{tl("سرنخ‌ها (CRM)", "Leads (CRM)")}</dt><dd>{fmt(glance.leads)}</dd></div>}
+            </dl>
+            <Link href="/credits">{tl("جزئیات مصرف", "Usage details")}</Link>
+          </div>
+          {recent.length > 0 && (
+            <div className="cc-card">
+              <h2>{tl("ادامه گفتگوها", "Pick up where you left off")}</h2>
+              <ul>{recent.map((c) => <li key={c.id}><Link href={`/chat/${c.id}`}>{c.title || tl("گفتگوی بدون عنوان", "Untitled chat")}</Link></li>)}</ul>
+            </div>
+          )}
+        </aside>
+      )}
       {view && (
         <>
           <div className="cc-switch" role="tablist" aria-label={tl("نما", "View")}>

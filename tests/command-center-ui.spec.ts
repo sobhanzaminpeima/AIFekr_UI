@@ -11,7 +11,7 @@ async function mockApis(page: Page, opts: { chat?: "ok" | "slow" | "fail"; crm?:
   await page.addInitScript(() => localStorage.setItem("aifekr-announce-live-v1", "1"));
   await page.route("**/api/credits/costs", (r) => r.fulfill({ json: { costs: { chat: 2 } } }));
   await page.route("**/api/credits/usage-summary", (r) => r.fulfill({ json: { wallets: { aiCredits: 1240, mediaCredits: 300, voiceMinutes: 12 }, breakdown: [{ type: "voice_studio", count: 14, creditsSpent: 700, estimatedCostUsd: 0 }, { type: "chat", count: 40, creditsSpent: 80, estimatedCostUsd: 0 }], totalCreditsSpent30d: 780, sinceIso: "2026-11-12T00:00:00.000Z" } }));
-  await page.route("**/api/crm/contacts", (r) => opts.crm ? r.fulfill({ status: opts.crm, json: { error: "x" } }) : r.fulfill({ json: { contacts: [
+  await page.route(/\/api\/crm\/contacts(\?.*)?$/, (r) => opts.crm ? r.fulfill({ status: opts.crm, json: { error: "x" } }) : r.fulfill({ json: { contacts: [
     { id: "t1", name: "Test Lead One", phone: "+90 555 000 0001", email: null, company: "Example Realty", status: "lead", lastContact: null, totalSpent: 0 },
     { id: "t2", name: "مشتری آزمایشی", phone: null, email: "demo@example.test", company: null, status: "customer", lastContact: null, totalSpent: 0 },
   ] } }));
