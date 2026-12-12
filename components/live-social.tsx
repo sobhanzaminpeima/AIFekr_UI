@@ -18,6 +18,8 @@ import { LineChart } from "./seo-charts";
 import { ConnectionHealth } from "./connection-health";
 import { AutomationOverview } from "./automation-overview";
 import { SocialCalendar } from "./social-calendar";
+import { SocialV2Overview } from "./v2-social";
+import { useV2 } from "./v2-kit";
 
 type Row = Record<string, unknown>;
 type Field = {
@@ -386,8 +388,10 @@ export function LiveSocial({
 }) {
   const shell = useShell()!;
   const fa = shell.lang === "fa";
+  const v2 = useV2();
   return (
     <SocialContext.Provider value={{ fa, lang: shell.lang }}>
+      {v2 && view.id === module.views[0].id && <SocialV2Overview fa={fa} />}
       <div className="module-workspace accent-pink social-studio" data-module="social">
         <StudioBar module={module} view={view} />
         <InstagramConnectNotice fa={fa} />

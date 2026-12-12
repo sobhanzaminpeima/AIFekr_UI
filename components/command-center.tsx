@@ -9,14 +9,14 @@ import Link from "@/components/site-link";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
 import { useLiveCredits } from "./live-shell-widgets";
-import { Languages, Code2, Plane, Dumbbell, Scale, Megaphone, Briefcase, Brain, PenLine, Stethoscope, AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } from "lucide-react";
+import { Languages, Code2, Plane, Dumbbell, Scale, Megaphone, Briefcase, Brain, PenLine, Stethoscope, AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X, Share2 } from "lucide-react";
 import { AIText } from "./ai-text";
 import orbArt from "@/assets/command-center/orb.webp";
 import { setHomePreference } from "@/lib/command-center";
 import { track } from "@/lib/command-center-telemetry";
 import { VIEWS, VIEW_SCHEMA_VERSION, matchView, parseDescriptor, parseViewData, type CreditsUsage, type CrmContacts, type AccountingSummary, type PropertyList, type VoiceProjects, type ViewDescriptor, type ViewType, type ProposedAction, type ActionState, parseActions, actionOutcome } from "@/lib/command-center-views";
 
-const ICONS = { Languages, Code2, Plane, Dumbbell, Scale, Megaphone, Briefcase, Brain, PenLine, Stethoscope, AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } as const;
+const ICONS = { Share2, Languages, Code2, Plane, Dumbbell, Scale, Megaphone, Briefcase, Brain, PenLine, Stethoscope, AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X } as const;
 function Icon({ name, size = 20 }: { name: string; size?: number }) {
   const C = (ICONS as Record<string, typeof Sparkles>)[name] ?? Sparkles;
   return <C size={size} strokeWidth={1.75} aria-hidden="true" />;
@@ -169,6 +169,7 @@ export function CommandCenter() {
     { href: "/learn", icon: "GraduationCap", tone: "violet", label: tl("آموزش", "Education"), desc: tl("مطالعه، تحقیق و دریافت مدرک", "Study, research and get certified") },
     ...(crmAllowed ? [{ href: "/crm", icon: "Home", tone: "green", label: tl("املاک", "Real Estate"), desc: tl("مدیریت فایل‌ها، سرنخ‌ها و فروش", "Manage listings, leads and sales") }] : []),
     { href: "/create", icon: "Play", tone: "orange", label: tl("استودیو محتوا", "Content Studio"), desc: tl("ساخت تصویر، صدا و محتوای بیشتر", "Create images, voice and more") },
+    { href: "/social", icon: "Share2", tone: "violet", label: tl("شبکه‌های اجتماعی", "Social media"), desc: tl("اینستاگرام، تحلیل، پیشنهاد محتوا و زمان‌بندی", "Instagram, analytics, ideas and scheduling") },
     ...(crmAllowed ? [{ href: "/crm", icon: "BarChart3", tone: "blue", label: tl("کسب‌وکار و CRM", "Business & CRM"), desc: tl("رشد کسب‌وکار با اتوماسیون", "Grow your business with AI automation") }] : []),
     ...(shell.access.hasBusinessAccess ? [{ href: "/accounting", icon: "Calculator", tone: "slate", label: tl("حسابداری", "Accounting"), desc: tl("فاکتور، گزارش و کنترل مالی", "Invoices, reports and financial control") }] : []),
     { href: "/voice-studio", icon: "AudioLines", tone: "pink", label: tl("استودیو صدا", "Voice Studio"), desc: tl("صداگذاری و گوینده هوشمند", "AI voice-over and narration") },

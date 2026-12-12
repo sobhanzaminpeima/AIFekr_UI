@@ -216,10 +216,10 @@ test("conversations: New conversation is always reachable, recent chats listed, 
   await expect(page.locator(".app-shell")).toHaveCount(0);
   await rail.locator(".ccx-newchat").click();
   await expect(page).toHaveURL(/\/chat\?new=\d+/);
-  // Mobile: the header button opens a new chat without opening the drawer.
+  // Mobile: the bottom bar's centre AI button opens a new chat without opening the drawer.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/learn");
-  await expect(page.locator(".ccx-newchat-top")).toBeVisible();
-  await page.locator(".ccx-newchat-top").click();
+  await expect(page.locator(".ccx-tabbar .ccx-tab-ai")).toBeVisible();
+  await page.locator(".ccx-tabbar .ccx-tab-ai").click();
   await expect(page).toHaveURL(/\/chat\?new=\d+/);
 });
