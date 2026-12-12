@@ -5,6 +5,8 @@ import type { ModuleSpec, ViewSpec } from "@/lib/upstream/registry";
 import { useShell } from "./live-shell-context";
 import { Button, Icon } from "./ui";
 import Link from "./site-link";
+import { useV2 } from "./v2-kit";
+import { AcademyV2Top } from "./v2-academy";
 import "./live-student.css";
 import {
   field,
@@ -211,6 +213,7 @@ function parseIds(value: unknown): string[] {
 }
 function Catalog({ data, query, setQuery, loading, onOpen }: { data: Record<string, unknown> | null | undefined; query: string; setQuery: (q: string) => void; loading: React.ReactNode; onOpen: (id: string) => void }) {
   const fa = useShell()!.lang === "fa";
+  const v2 = useV2();
   const t = (a: string, b: string) => (fa ? a : b);
   const courses = liveRows(data?.courses);
   const mine = courses.map((c) => liveRows(c.progress)[0]).filter(Boolean);
@@ -225,6 +228,7 @@ function Catalog({ data, query, setQuery, loading, onOpen }: { data: Record<stri
   const filters: [string, string][] = [["", t("همه دوره‌ها", "All")], ["recommended", t("پیشنهادشده", "Recommended")], ["progress", t("در حال مطالعه", "In progress")], ["completed", t("تکمیل‌شده", "Completed")], ["new", t("جدیدترین", "Newest")], ["popular", t("محبوب‌ترین", "Popular")]];
   return (
     <div className="ac">
+      {v2 ? <AcademyV2Top courses={courses} fa={fa} onOpen={onOpen} /> : (<>
       <section className="panel ac-hero">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={(process.env.NODE_ENV === "production" ? "/_v2/art/" : "/art/") + "student-academy.webp"} alt="" aria-hidden="true" />
@@ -263,6 +267,7 @@ function Catalog({ data, query, setQuery, loading, onOpen }: { data: Record<stri
           </ul>
         </section>
       </div>
+      </>)}
       <section id="ac-catalog" className="ac-catalog">
         <header>
           <h3>{t("دوره‌های آکادمی", "Academy courses")}</h3>

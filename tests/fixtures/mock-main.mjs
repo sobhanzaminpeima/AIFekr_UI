@@ -17,6 +17,7 @@ const shell = (lang) => ({
   access: { crmPlanActive: true, hasPack: false, hasBusinessAccess: true, fitnessOnly: false, hideBusiness: false },
   banners: { expired: false, expiresAt: null, trial: null },
   conversations: [{ id: "conv-test-1", title: lang === "fa" ? "ایده‌های تبلیغ ملک" : "Property ad ideas", updatedAt: "2026-12-11T10:00:00.000Z", projectId: null }],
+  accountingAccess: { allowed: true, restricted: false }, accounting: {},
   copy, model: { destinations: [] }, chat: null, voice: null, factory: null, crm: null, personal: null,
 });
 const site = (lang) => ({ lang, growthModule: null, seo: { metadata: { title: "AIFekr" }, jsonLd: [] }, copy: { hero: "", intro: "", noPromise: "", credits: "", creditsDesc: "" }, plans: [], features: [], solutions: [], guides: [], guidesUpdatedAt: "", faq: [], costs: { imageStandard: 0, imageHd: 0, video5s: 0, video10s: 0 }, contact: { email: "", phone: "", address: "", telegram: "" }, auth: null });

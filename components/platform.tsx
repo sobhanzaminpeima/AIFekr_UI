@@ -127,10 +127,8 @@ function LivePlatform({ path, commandCenter }: { path: string; commandCenter: Co
   const signedIn = useShell();
   // The Command Center brings its own full-bleed frame (still inside LiveFrame).
   if (signedIn && path === "/home" && commandCenter === "on") return <CommandCenterFrame><CommandCenter /></CommandCenterFrame>;
-  if (signedIn) return (
-    <>
-      <a className="skip-link" href="#main">{tl("رفتن به محتوا", "Skip to content")}</a>
-      <Shell path={path}>{
+  if (signedIn) {
+    const content = (
         path === "/credits" ? <LiveCredits/> : path === "/wallet" ? <LiveWallet/> : path === "/notifications" ? <LiveNotifications/> : path === "/settings" ? <LiveSettings />
         : path === "/home" ? (commandCenter === "on" ? <CommandCenter /> : <>{commandCenter === "eligible" && <CommandCenterOffer />}<Dashboard /></>)
         // Onboarding inside the signed-in frame: every page stays one click away.
@@ -209,9 +207,17 @@ function LivePlatform({ path, commandCenter }: { path: string; commandCenter: Co
         : path === "/image/gallery" ? <ModuleWorkspace module={findModule("/image/generate")!} path="/image/generate/gallery" />
         : path === "/image/generate" || path === "/video/generate" || path === "/music/generate" || path === "/voice-studio" || path === "/video-factory" || path === "/crm" || ["/social", "/lead-gen", "/business-doctor", "/meeting", "/website-designer", "/referral", "/startup/builder", "/seo", "/seo/intelligence", "/seo/sites", "/seo/agent-pipeline", "/ceo", "/agents", "/organization/onboarding", "/voice-agent", "/learn", "/student", "/fitness", "/fitness/marketplace", "/play"].includes(path) || path === "/accounting" || path.startsWith("/accounting/") ? <ModuleWorkspace key={path} module={findModule(path)!} path={path} />
         : null
-      }</Shell>
-    </>
-  );
+    );
+    // V2 design: with the Command Center on, every member page (not admin pages)
+    // uses the same frame and sidebar as Home, with the module restyled inside it.
+    if (commandCenter === "on" && !path.startsWith("/admin")) return <CommandCenterFrame path={path}><div className="ccx-page">{content}</div></CommandCenterFrame>;
+    return (
+      <>
+        <a className="skip-link" href="#main">{tl("رفتن به محتوا", "Skip to content")}</a>
+        <Shell path={path}>{content}</Shell>
+      </>
+    );
+  }
   // Links opened by people outside the platform, some inside an iframe: no site frame around them.
   if (path === "/share/1980s") return <Live1980s />;
   if (path.startsWith("/share/")) return <LiveSharedResult />;

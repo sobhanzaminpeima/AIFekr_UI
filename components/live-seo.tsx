@@ -1,4 +1,6 @@
 "use client";
+import { useV2 } from "./v2-kit";
+import { SeoV2Overview } from "./v2-seo";
 import { useEffect, useRef, useState } from "react";
 import type { ModuleSpec, ViewSpec } from "@/lib/upstream/registry";
 import { useShell } from "./live-shell-context";
@@ -60,12 +62,14 @@ export function LiveSeo({
 }) {
   const fa = useShell()!.lang === "fa",
     sites = useLiveData(API + "sites");
+  const v2 = useV2();
   const [id, setId] = useState(""),
     [saved, setSaved] = useState(0);
   const list = liveRows(sites.data?.sites),
     selected = list.find((s) => s.id === id) ?? list[0];
   return (
     <LiveModuleFrame module={module} view={view}>
+      {v2 && view.id === "overview" && sites.data && <SeoV2Overview fa={fa} site={selected ? { id: String(selected.id), url: String(selected.url ?? ""), name: selected.name == null ? null : String(selected.name), lastScore: selected.lastScore == null ? null : Number(selected.lastScore) } : null} />}
       <section className="panel reference-seo-site">
         <LiveLoad {...sites} />
         {sites.data && (

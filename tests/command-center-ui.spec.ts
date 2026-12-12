@@ -177,3 +177,29 @@ test("telemetry: real milestones only, and no prompt text or record data", async
   const blob = JSON.stringify(events);
   for (const leak of ["secret", "bakery", "Test Lead", "Example Realty", "conv-synthetic", "1240", "1,240"]) expect(blob).not.toContain(leak);
 });
+
+test("V2 frame on module pages: unified sidebar, active entry, real figures only", async ({ page }) => {
+  await mockApis(page);
+  await page.route("**/api/accounting/workspace-mode", (r) => r.fulfill({ json: { mode: "service", baseCurrency: "IRT", suggested: "service", canChange: true } }));
+  // The existing overview sections below the V2 block read these lists.
+  await page.route("**/api/accounting/commissions", (r) => r.fulfill({ json: { records: [] } }));
+  await page.route("**/api/accounting/reports/cash-flow-forecast", (r) => r.fulfill({ json: { forecast: [] } }));
+  await page.route(/\/api\/learn\/courses(\?.*)?$/, (r) => r.fulfill({ json: { courses: [], profile: null, majors: [] } }));
+  await page.route("**/api/seo/sites", (r) => r.fulfill({ json: { sites: [], limit: 1 } }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/accounting");
+  await expect(page.locator(".ccx-page")).toBeVisible();
+  await expect(page.locator('.ccx-rail a[aria-current="page"]')).toHaveAttribute("href", "/accounting");
+  await expect(page.locator(".ccx-home")).not.toHaveAttribute("aria-current", "page");
+  // The KPI shows the dashboard's real revenue; no month-on-month figure is invented when the trend has no previous month.
+  await expect(page.locator(".v2-kpi").first()).toContainText(/26,000,000|۲۶٬۰۰۰٬۰۰۰|۲۶,۰۰۰,۰۰۰/);
+  // The assistant composer hands the question to the real assistant tab (cost shown there).
+  await page.locator(".v2-ask input").fill("Test question");
+  await page.locator(".v2-send").click();
+  await expect(page).toHaveURL(/\/accounting\?tab=assistant&q=Test%20question/);
+  for (const path of ["/learn", "/seo"]) {
+    await page.goto(path);
+    await expect(page.locator(".ccx-page")).toBeVisible();
+    await expect(page.locator(`.ccx-rail a[aria-current="page"][href="${path}"]`)).toBeVisible();
+  }
+});

@@ -16,6 +16,8 @@ import {
 import { AccountingProvider, useAcc } from "./live-accounting-context";
 import { AccountingDocumentForm } from "./accounting-document-form";
 import { BusinessShell } from "./business-shell";
+import { useV2 } from "./v2-kit";
+import { AccountingV2Overview } from "./v2-accounting";
 import { Button, Icon, Modal } from "./ui";
 import { AiShortcuts, BarChart, Donut, KpiGrid, LineChart } from "./accounting-visuals";
 import { MODE_INFO, type AccountingMode } from "@/lib/accounting-modes";
@@ -410,8 +412,10 @@ function AccountingGate({
 
 function AccountingView({ view }: { view: string }) {
   const { lang, modeState } = useAcc();
+  const v2 = useV2();
   const mode = modeState?.mode;
   const fa = lang === "fa";
+  if (view === "overview" && mode !== "str_host" && v2) return <AccountingV2Overview reports={<><Reports /><CashFlow /><Commissions /></>} />;
   if (view === "overview") return mode === "str_host" ? <HostHome /> : <><Overview /><Reports /><CashFlow /><Commissions /></>;
   if (["accounts", "ledger-setup"].includes(view))
     return <Accounts setup={view === "ledger-setup"} />;

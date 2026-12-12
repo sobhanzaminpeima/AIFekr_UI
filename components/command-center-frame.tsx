@@ -5,13 +5,15 @@
 // pointer-events:none. Session, subscription gate and banners come from the
 // shared LiveFrame, exactly as on every other signed-in page.
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "@/components/site-link";
-import { BookOpen, Bot, ChevronDown, ChevronRight, Crown, Database, FolderOpen, GraduationCap, Grid2x2, Home, LogOut, Menu, PanelLeftOpen, Play, Search, Settings, Users, Calculator, BarChart3, X, CreditCard } from "lucide-react";
+import { BookOpen, Bot, ChevronDown, ChevronRight, Crown, Database, FolderOpen, GraduationCap, Grid2x2, Home, LogOut, Menu, PanelLeftOpen, Play, Search, Settings, Users, Calculator, BarChart3, X, CreditCard, TrendingUp, MessageSquare, Trash2 } from "lucide-react";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
 import { LiveFrame, NotificationBell, useLiveCredits, useLiveProjects } from "./live-shell-widgets";
 import { Command, Modal } from "./ui";
 import { ModuleDirectory } from "./module-directory";
+import { V2Context } from "./v2-kit";
 
 // Imported, not /public: behind aifekr.com only /_v2/* reaches this app, and
 // bundled assets carry that prefix (public files would 404 there).
@@ -19,7 +21,7 @@ import roomArt from "@/assets/command-center/room.webp";
 import pedestalArt from "@/assets/command-center/pedestal.webp";
 const ROOM = roomArt.src;
 
-export function CommandCenterFrame({ children }: { children: React.ReactNode }) {
+export function CommandCenterFrame({ children, path = "/home" }: { children: React.ReactNode; path?: string }) {
   const { tl, locale } = useApp();
   const shell = useShell()!;
   const credits = useLiveCredits(shell.user.credits ?? 0);
@@ -32,6 +34,29 @@ export function CommandCenterFrame({ children }: { children: React.ReactNode }) 
   const [palette, setPalette] = useState(false);
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  // Sidebar preference is remembered; the mobile drawer closes on navigation.
+  useEffect(() => { if (localStorage.getItem("aifekr_ccx_collapsed") === "1") setCollapsed(true); }, []);
+  useEffect(() => { localStorage.setItem("aifekr_ccx_collapsed", collapsed ? "1" : "0"); }, [collapsed]);
+  useEffect(() => { setDrawer(false); }, [path]);
+  // Recent chats, as in the classic sidebar: follows new/renamed chats; a chat can be deleted (DELETE /api/chat/history/:id).
+  const router = useRouter();
+  const [recent, setRecent] = useState(shell.conversations ?? []);
+  const [chatsOpen, setChatsOpen] = useState(false);
+  useEffect(() => {
+    const onHistory = (e: Event) => {
+      const item = (e as CustomEvent<{ id: string; title?: string; updatedAt: string; projectId?: string | null }>).detail;
+      if (item?.id) setRecent((prev) => [{ ...(prev.find((c) => c.id === item.id) ?? { title: null, projectId: null }), ...item }, ...prev.filter((c) => c.id !== item.id)].slice(0, 30) as typeof prev);
+    };
+    addEventListener("aifekr:chat-history-updated", onHistory);
+    return () => removeEventListener("aifekr:chat-history-updated", onHistory);
+  }, []);
+  async function removeChat(id: string) {
+    if (!confirm(tl("این گفتگو برای همیشه پاک شود؟", "Delete this chat permanently?"))) return;
+    const response = await fetch(`/api/chat/history/${encodeURIComponent(id)}`, { method: "DELETE", credentials: "include" }).catch(() => null);
+    if (!response?.ok) { alert(tl("پاک کردن گفتگو انجام نشد؛ دوباره تلاش کنید.", "Could not delete the chat; please try again.")); return; }
+    setRecent((prev) => prev.filter((c) => c.id !== id));
+    if (path === "/chat/" + id) router.push("/chat");
+  }
   const fmt = (n: number) => n.toLocaleString(locale === "fa" ? "fa-IR" : locale);
 
   useEffect(() => {
@@ -56,7 +81,22 @@ export function CommandCenterFrame({ children }: { children: React.ReactNode }) 
     { href: "/crm?tab=properties", icon: Home, tone: "green", label: tl("املاک", "Real Estate") },
     { href: "/learn", icon: GraduationCap, tone: "violet", label: tl("آموزش", "Education") },
     { href: "/accounting", icon: Calculator, tone: "slate", label: tl("حسابداری", "Accounting") },
+    { href: "/seo", icon: TrendingUp, tone: "orange", label: tl("سئو و رشد", "SEO & Growth") },
   ];
+  // Which menu entry is the current page (Real Estate is the CRM's properties tab).
+  const home = path === "/home";
+  const [tab, setTab] = useState("");
+  useEffect(() => { setTab(new URLSearchParams(location.search).get("tab") || ""); }, [path]);
+  const under = (base: string) => path === base || path.startsWith(base + "/");
+  const activeWs = (href: string) => {
+    if (href === "/crm?tab=properties") return under("/crm") && tab === "properties";
+    if (href === "/crm") return under("/crm") && tab !== "properties";
+    if (href === "/create") return under("/create") || ["/image/generate", "/video/generate", "/music/generate", "/voice-studio", "/video-factory", "/gallery"].some(under);
+    if (href === "/learn") return under("/learn") || under("/student");
+    if (href === "/seo") return under("/seo") || under("/social") || under("/website-designer");
+    return under(href);
+  };
+  const cur = (on: boolean) => (on ? { "aria-current": "page" as const } : {});
   const initial = (shell.user.name || "").trim().charAt(0) || "✦";
   // Credits bar: real share of AI credits left versus credits spent in the last 30 days
   // (/api/credits/usage-summary). Hidden until that answer arrives.
@@ -69,8 +109,8 @@ export function CommandCenterFrame({ children }: { children: React.ReactNode }) 
   }, []);
 
   return (
-    <LiveFrame path="/home">
-      <div style={{ ["--cc-pedestal" as string]: `url(${pedestalArt.src})` }} className={`ccx ${collapsed ? "ccx-collapsed" : ""} ${drawer ? "ccx-drawer-open" : ""}`}>
+    <LiveFrame path={path}>
+      <div style={{ ["--cc-pedestal" as string]: `url(${pedestalArt.src})` }} className={`ccx ${home ? "" : "ccx-module"} ${collapsed ? "ccx-collapsed" : ""} ${drawer ? "ccx-drawer-open" : ""}`}>
         <a className="skip-link" href="#ccx-main">{tl("رفتن به محتوا", "Skip to content")}</a>
         <aside className="ccx-rail" aria-label={tl("ناوبری اصلی", "Main navigation")}>
           <div className="ccx-rail-top">
@@ -80,25 +120,35 @@ export function CommandCenterFrame({ children }: { children: React.ReactNode }) 
             </button>
           </div>
           <nav className="ccx-nav">
-            <Link href="/home" className="ccx-home" aria-current="page"><Home size={22} aria-hidden="true" /><span>{tl("خانه", "Home")}</span></Link>
+            <Link href="/home" className={`ccx-home ${home ? "" : "ccx-home-off"}`} {...cur(home)}><Home size={22} aria-hidden="true" /><span>{tl("خانه", "Home")}</span></Link>
             <button type="button" className="ccx-group-head" aria-expanded={workspaces} aria-controls="ccx-ws" onClick={() => setWorkspaces((w) => !w)}>
               <LayersIcon /><span>{tl("فضاهای کاری", "Workspaces")}</span><ChevronDown size={18} aria-hidden="true" className="ccx-chev" />
             </button>
             {workspaces && (
               <ul id="ccx-ws" className="ccx-group">
-                {ws.map((w) => <li key={w.href}><Link href={w.href}><span className={`ccx-wsicon tone-${w.tone}`}><w.icon size={16} aria-hidden="true" /></span><span>{w.label}</span></Link></li>)}
+                {ws.map((w) => <li key={w.href}><Link href={w.href} {...cur(activeWs(w.href))}><span className={`ccx-wsicon tone-${w.tone}`}><w.icon size={16} aria-hidden="true" /></span><span>{w.label}</span></Link></li>)}
                 <li><button type="button" onClick={() => setDirectory(true)}><span className="ccx-wsicon plain"><Grid2x2 size={18} aria-hidden="true" /></span><span>{tl("برنامه‌های بیشتر", "More Apps")}</span></button></li>
               </ul>
             )}
-            <Link href="/agents" className="ccx-item"><Bot size={22} aria-hidden="true" /><span>{tl("عامل‌های هوشمند", "AI Agents")}</span></Link>
+            <Link href="/agents" className="ccx-item" {...cur(under("/agents"))}><Bot size={22} aria-hidden="true" /><span>{tl("عامل‌های هوشمند", "AI Agents")}</span></Link>
             <button type="button" className="ccx-item" aria-expanded={projectsOpen} onClick={() => setProjectsOpen((p) => !p)}><FolderOpen size={22} aria-hidden="true" /><span>{tl("پروژه‌ها", "Projects")}</span></button>
             {projectsOpen && (
               <ul className="ccx-sub">
                 {projects?.length ? projects.slice(0, 8).map((p) => <li key={p.id}><Link href={"/chat?project=" + p.id}>{p.name}</Link></li>) : <li className="ccx-muted">{tl("هنوز پروژه‌ای ندارید.", "No projects yet.")}</li>}
               </ul>
             )}
+            <button type="button" className="ccx-item" aria-expanded={chatsOpen} onClick={() => setChatsOpen((o) => !o)}><MessageSquare size={22} aria-hidden="true" /><span>{tl("گفتگوهای اخیر", "Recent chats")}</span></button>
+            {chatsOpen && (
+              <ul className="ccx-sub ccx-chats">
+                {recent.filter((c) => !c.projectId).length ? recent.filter((c) => !c.projectId).slice(0, 8).map((c) => (
+                  <li key={c.id}><Link href={"/chat/" + c.id} {...cur(path === "/chat/" + c.id)}>{c.title || shell.copy.untitledChat}</Link><button type="button" className="ccx-del" onClick={() => void removeChat(c.id)} aria-label={tl("پاک کردن گفتگو", "Delete chat")} title={tl("پاک کردن گفتگو", "Delete chat")}><Trash2 size={14} aria-hidden="true" /></button></li>
+                )) : <li className="ccx-muted">{tl("هنوز گفتگویی ندارید.", "No chats yet.")}</li>}
+                <li><Link href="/chat">{tl("گفتگوی جدید", "New chat")}</Link></li>
+              </ul>
+            )}
             <span className="ccx-item ccx-unavailable" aria-disabled="true" title={tl("هنوز در دسترس نیست", "Not available yet")}><Database size={22} aria-hidden="true" /><span>{tl("فایل‌ها و دانش", "Files & Knowledge")}</span><em>{tl("به‌زودی", "Soon")}</em></span>
-            <Link href="/organization" className="ccx-item"><Users size={22} aria-hidden="true" /><span>{tl("تیم", "Team")}</span></Link>
+            <Link href="/organization" className="ccx-item" {...cur(under("/organization"))}><Users size={22} aria-hidden="true" /><span>{tl("تیم", "Team")}</span></Link>
+            <Link href="/settings" className="ccx-item" {...cur(under("/settings"))}><Settings size={22} aria-hidden="true" /><span>{tl("تنظیمات", "Settings")}</span></Link>
           </nav>
           <Link href="/credits" className="ccx-plan">
             <span className="ccx-plan-row"><Crown size={20} aria-hidden="true" /><b>{tl(`AIFekr ${shell.user.planName}`, `AIFekr ${shell.user.planName}`)}</b><ChevronRight size={16} aria-hidden="true" className="ccx-chev-r" /></span>
@@ -130,7 +180,7 @@ export function CommandCenterFrame({ children }: { children: React.ReactNode }) 
               </div>
             </div>
           </header>
-          {children}
+          <V2Context.Provider value={true}>{children}</V2Context.Provider>
         </div>
         {directory && <Modal title={tl("همه برنامه‌ها", "All apps")} onClose={() => setDirectory(false)}><ModuleDirectory compact onNavigate={() => setDirectory(false)} /></Modal>}
         {palette && <Command onClose={() => setPalette(false)} />}

@@ -90,7 +90,8 @@ export default async function Page({ params }: Props) {
   if (MAIN && v2Ready(path) && !data?.seo) notFound();
   const shell = await shellData(path);
   // V2 AI Command Center on /home: server-enforced cohort, default off (lib/command-center.ts).
-  const access = path === "/home" && shell ? commandCenterAccess({
+  // The flag decides the V2 frame for every member page, not only Home.
+  const access = shell ? commandCenterAccess({
     setting: process.env[COMMAND_CENTER_ENV],
     role: shell.user.role,
     preference: (await cookies()).get(HOME_PREFERENCE_COOKIE)?.value,
