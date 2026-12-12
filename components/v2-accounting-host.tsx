@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Link from "@/components/site-link";
 import { BedDouble, CalendarCheck, Coins, FileText, Home, Lightbulb, LogIn, LogOut, Receipt, Settings, Sparkles, TrendingUp, Wallet, Zap, Link2, BookOpen } from "lucide-react";
 import { useAcc } from "./live-accounting-context";
+import { CurrencySwitch } from "./v2-currency";
 import { V2Ask, V2Card, V2Empty, V2Hero, V2Kpi, V2Quick } from "./v2-kit";
 
 export type HostUnit = { id: string; title: string; currency: string | null; bookedNights: number; occupancyPercent: number; gross: number; expenseTotal: number; netProfit: number; managementFee: number; ownerShare: number; owner: { name: string } | null; icalConnected: boolean; bookings: { id: string; checkIn: string; checkOut: string; guestName: string | null; guestPhone: string | null; status: string }[] };
@@ -45,7 +46,7 @@ export function HostV2Overview({ ledger }: { ledger: React.ReactNode }) {
 
   return (
     <div className="v2-page v2-host">
-      <V2Hero icon={Home} title={t("حسابداری میزبانی", "Hosting accounts")} subtitle={t("درآمد رزروها، هزینهٔ واحدها و سهم مالکان این ماه، بدون اصطلاحات حسابداری.", "This month's booking income, unit costs and owners' shares — no ledger jargon.")} />
+      <V2Hero icon={Home} title={t("حسابداری میزبانی", "Hosting accounts")} subtitle={t("درآمد رزروها، هزینهٔ واحدها و سهم مالکان این ماه، بدون اصطلاحات حسابداری.", "This month's booking income, unit costs and owners' shares — no ledger jargon.")}><CurrencySwitch /></V2Hero>
       {error && <V2Empty text={error} />}
       <div className="v2-split">
         <div className="v2-main">

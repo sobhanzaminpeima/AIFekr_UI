@@ -830,3 +830,15 @@
 .v2-table td.good{color:#3ddc84;font-weight:700}.v2-table td.bad{color:#ff7b7b;font-weight:700}
 .v2-host .acc-full-books{padding:16px 20px}
 .v2-host .acc-full-books summary{cursor:pointer;font-weight:700;display:flex;align-items:center;gap:8px}
+/* SEO: search totals in one row */
+.v2-dl-row{grid-template-columns:repeat(4,minmax(0,1fr));margin-block-end:12px}
+.v2-dl-row>div{flex-direction:column;gap:4px;border:1px solid var(--x-line);border-radius:14px;padding:10px 12px}.v2-dl-row>div:last-child{border:1px solid var(--x-line)}
+.v2-dl-row dd{font-size:20px}
+@media (max-width:640px){.v2-dl-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Account currency switch in the hero */
+.v2-currency{display:inline-flex;align-items:center;gap:8px;margin-block-start:14px;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,138,50,.35);background:rgba(255,138,50,.08);font-size:14px;color:#ffb27a}
+.v2-currency select{border:0;background:transparent;color:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.v2-currency select option{color:#111}
+[data-theme=light] .v2-currency{color:#c25a00}
+.v2-currency{flex-wrap:nowrap;white-space:nowrap;inline-size:max-content;block-size:auto;align-self:end;justify-self:start}
+.v2-hero>.v2-currency{flex-direction:row!important;align-items:center!important;gap:8px!important}

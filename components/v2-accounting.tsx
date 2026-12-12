@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Link from "@/components/site-link";
 import { ArrowDownRight, ArrowUpRight, BarChart3, Calculator, Clock, FileText, Layers, MinusCircle, PlusCircle, Receipt, Settings, Sparkles, Target, TrendingUp, Users, Wallet, Zap } from "lucide-react";
 import { useAcc } from "./live-accounting-context";
+import { CurrencySwitch } from "./v2-currency";
 import { V2Area, V2Ask, V2Card, V2Empty, V2Hero, V2Kpi, V2Quick, V2Ring } from "./v2-kit";
 import type { Dashboard, JournalEntry } from "@/lib/accounting";
 import type { CrmInvoice } from "@/lib/crm";
@@ -52,7 +53,7 @@ export function AccountingV2Overview({ reports }: { reports: React.ReactNode }) 
 
   return (
     <div className="v2-page v2-accounting">
-      <V2Hero icon={Calculator} title={t("حسابداری", "Accounting")} subtitle={t("مرکز کنترل مالی هوشمند کسب‌وکار شما در AIFekr؛ دید کامل از درآمد، هزینه، سود و جریان نقدی.", "Your business's smart finance control centre in AIFekr: a full view of revenue, expenses, profit and cash flow.")} />
+      <V2Hero icon={Calculator} title={t("حسابداری", "Accounting")} subtitle={t("مرکز کنترل مالی هوشمند کسب‌وکار شما در AIFekr؛ دید کامل از درآمد، هزینه، سود و جریان نقدی.", "Your business's smart finance control centre in AIFekr: a full view of revenue, expenses, profit and cash flow.")} ><CurrencySwitch /></V2Hero>
 
       <div className="v2-split">
         <div className="v2-main">

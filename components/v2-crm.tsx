@@ -33,11 +33,14 @@ export function CrmV2Overview() {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [pipes, setPipes] = useState<Pipeline[] | null>(null);
   const [failed, setFailed] = useState(false);
+  // The account currency chosen in Accounting; deals in other currencies are not converted.
+  const [base, setBase] = useState<string | null>(null);
 
   useEffect(() => {
     json("/api/crm/deals").then((d) => setDeals(d.deals ?? [])).catch(() => { setDeals([]); setFailed(true); });
     json("/api/crm/contacts").then((d) => setContacts(d.contacts ?? [])).catch(() => setContacts([]));
     json("/api/crm/tasks").then((d) => setTasks(d.tasks ?? [])).catch(() => setTasks([]));
+    json("/api/accounting/workspace-mode").then((d) => setBase(d?.baseCurrency ?? null)).catch(() => {});
     json("/api/crm/pipelines").then((d) => setPipes(d.pipelines ?? [])).catch(() => setPipes([]));
   }, []);
 
@@ -47,7 +50,7 @@ export function CrmV2Overview() {
     // Money is summed in the currency most deals use; other currencies are not converted.
     const counts: Record<string, number> = {};
     deals.forEach((d) => (counts[d.currency] = (counts[d.currency] ?? 0) + 1));
-    const cur = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "IRT";
+    const cur = base ?? Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "IRT";
     const inCur = deals.filter((d) => d.currency === cur);
     const won = inCur.filter((d) => d.status === "won");
     const month = new Date(); month.setDate(1); month.setHours(0, 0, 0, 0);
@@ -73,7 +76,7 @@ export function CrmV2Overview() {
     const idleLeads = contacts.filter((c) => c.status === "lead" && !withDeal.has(c.id));
     const pipeline = inCur.filter((d) => d.status === "open").reduce((a, d) => a + d.value, 0);
     return { cur, revenue, revenuePrev, conv, leads30, leadsPrev, customers, months, series, dealsPerMonth, sources, open, stale, idleLeads, pipeline };
-  }, [deals, contacts]);
+  }, [deals, contacts, base]);
 
   const unit = (c: string) => (c === "IRT" ? t("تومان", "Toman") : c);
   const pct = (a: number, b: number) => (b ? Math.round(((a - b) / b) * 100) : null);

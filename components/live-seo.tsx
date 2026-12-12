@@ -280,8 +280,10 @@ function SiteTools({
 }) {
   const fa = useShell()!.lang === "fa",
     id = String(site.id);
+  const v2 = useV2();
   if (view === "verify") return <Verification id={id} onChange={onChange} />;
-  if (view === "overview") return <><SearchConsoleState /><SeoDashboard siteId={id} /><Audits id={id} /></>;
+  // In V2 the overview above already shows health, trend and Search Console; keep only the audit history here.
+  if (view === "overview") return v2 ? <Audits id={id} /> : <><SearchConsoleState /><SeoDashboard siteId={id} /><Audits id={id} /></>;
   if (view === "sites") return <Audits id={id} />;
   if (
     [
