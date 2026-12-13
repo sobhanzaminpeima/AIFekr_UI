@@ -35,6 +35,8 @@ const json = {
     { id: "p1", title: "Test 2-bed flat", listingType: "sell", propertyType: "apartment", price: 4500000000, currency: "IRT", city: "Sample City", bedrooms: 2, status: "available" },
     { id: "p2", title: "Synthetic studio", listingType: "rent", propertyType: "apartment", price: 25000000, currency: "IRT", city: null, bedrooms: 1, status: "rented" },
   ] },
+  "/api/social/content-ideas": { ideas: [{ title: "سه اشتباه رایج هنگام خرید خانه", format: "carousel", why: "test" }, { title: "پشت صحنهٔ یک روز کاری", format: "reel", why: "test" }] },
+  "/api/social/brand-profile": { profile: { businessName: "برند آزمایشی", industry: "real_estate" } },
   "/api/video-factory/catalog": { capabilities: { silentOnly: false, musicAvailable: true }, templates: [], packages: [] },
   "/api/video-factory/economy": { quote: null, orders: [] },
   "/api/voice-studio": {
@@ -90,6 +92,20 @@ createServer((req, res) => {
       { id: "u1", title: "Test loft A", currency: "IRT", bookedNights: 21, occupancyPercent: 70, gross: 30000000, expenseTotal: 4000000, netProfit: 26000000, managementFee: 6000000, ownerShare: 20000000, owner: { name: "Test Owner" }, icalConnected: true, bookings: [{ id: "b1", checkIn: d(0), checkOut: d(3), guestName: "Synthetic Guest", guestPhone: null, status: "confirmed" }] },
       { id: "u2", title: "Synthetic studio B", currency: "IRT", bookedNights: 17, occupancyPercent: 57, gross: 12000000, expenseTotal: 2500000, netProfit: 9500000, managementFee: 2400000, ownerShare: 7100000, owner: null, icalConnected: false, bookings: [] }] }));
   }
+  // Synthetic social generator (SSE like the main site): three angle sections or a 7-day plan.
+  if (path === "/api/social/generate" && req.method === "POST") {
+    let raw = ""; req.on("data", (c) => (raw += c)); req.on("end", () => {
+      const body = JSON.parse(raw || "{}");
+      const md = body.type === "calendar"
+        ? [1, 2, 3, 4, 5, 6, 7].map((d) => `## روز ${d}\n- نوع: آموزشی\n- هوک: متن آزمایشی روز ${d}\n- ایدهٔ اصلی: محتوای آزمایشی`).join("\n\n")
+        : ["آموزشی", "داستانی", "ترویجی"].map((k, i) => `## پست ${i + 1} — ${k}\n**متن:**\nاین یک متن آزمایشی ${k} برای «${String(body.topic).slice(0, 40)}» است که برای نمایش ساخته شده.\n**بهترین زمان:** شنبه ۱۹\n**هشتگ‌ها:** #آزمایشی #نمونه`).join("\n\n") + "\n\n## استراتژی کمپین\nمتن آزمایشی.";
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      for (let i = 0; i < md.length; i += 40) res.write(`data: ${JSON.stringify({ text: md.slice(i, i + 40) })}\n\n`);
+      res.end("data: [DONE]\n\n");
+    });
+    return;
+  }
+  if (path === "/api/social/quality" && req.method === "POST") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ score: 78, band: "good", findings: [{ code: "cta", message: "یک دعوت به اقدام روشن اضافه کنید." }] })); }
   if (path === "/api/chat" && req.method === "POST") {
     res.writeHead(200, { "content-type": "text/event-stream", "X-Conversation-Id": "conv-preview" });
     const chunks = ["این یک ", "پاسخ **نمایشی** ", "از سرور پیش‌نمایش محلی است؛ ", "مدل واقعی صدا زده نشد."];

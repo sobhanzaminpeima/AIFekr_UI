@@ -20,6 +20,7 @@ import { AutomationOverview } from "./automation-overview";
 import { SocialCalendar } from "./social-calendar";
 import { SocialV2Overview } from "./v2-social";
 import { useV2 } from "./v2-kit";
+import { ContentStudioV2 } from "./v2-content-studio";
 
 type Row = Record<string, unknown>;
 type Field = {
@@ -433,6 +434,7 @@ export function LiveSocial({
   );
 }
 function SocialView({ view }: { view: string }) {
+  const v2 = useV2();
   if (["publish", "connections", "calendar", "queue"].includes(view))
     return (
       <>
@@ -446,6 +448,7 @@ function SocialView({ view }: { view: string }) {
   if (view === "content")
     return (
       <>
+        {v2 && <ContentStudioV2 />}
         <Studio />
         <Quality />
         <ImageAnalysis />
