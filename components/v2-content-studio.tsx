@@ -9,13 +9,15 @@ import Link from "@/components/site-link";
 import { toast } from "sonner";
 import { Archive, CalendarPlus, Check, ClipboardCopy, FolderOpen, Link2, Lightbulb, Megaphone, PenLine, Plus, RefreshCw, Repeat2, ShieldCheck, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useApp } from "./providers";
+import { BrandMemoryV2 } from "./v2-brand-memory";
+import { SocialVisual } from "./v2-social-visual";
 
 type Mode = "idea" | "repurpose" | "campaign";
 type Idea = { title: string; format?: string; why?: string };
 type Section = { title: string; body: string };
 type Quality = { score: number; band: string; findings: { code: string; message: string }[] };
 type Project = { id: string; mode: Mode; title: string; topic: string; sourceUrl: string | null; sourceText: string | null; tone: string; stage: string; status: string;
-  angles: Section[]; pickedAngle: number | null; script: string; hashtags: string; versions: Record<string, string>; reviews: Record<string, Quality>; campaign: string | null; updatedAt: string };
+  angles: Section[]; pickedAngle: number | null; script: string; hashtags: string; versions: Record<string, string>; reviews: Record<string, Quality>; campaign: string | null; images?: Record<string, string>; updatedAt: string };
 const PROJECTS = "/api/social/content-projects";
 async function api<T>(url: string, method = "GET", body?: unknown): Promise<T> {
   const r = await fetch(url, { method, credentials: "include", headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
@@ -43,6 +45,11 @@ function sections(md: string): Section[] {
 function postText(body: string) {
   const m = body.match(/\*\*(?:متن|Text)[^*]*\*\*\s*([\s\S]*?)(?=\n\*\*|$)/);
   return (m ? m[1] : body).trim();
+}
+/** The generator's visual idea for a post ("**ایده تصویر/ویدیو:**"), used as the image prompt. */
+function visualOf(body: string) {
+  const m = body.match(/\*\*(?:ایده تصویر|Visual|Image idea)[^*]*\*\*\s*(.+)/);
+  return m ? m[1].trim() : "";
 }
 function hashtagsOf(body: string) {
   const m = body.match(/\*\*(?:هشتگ‌ها|Hashtags)[^*]*\*\*\s*(.+)/);
@@ -90,11 +97,15 @@ export function ContentStudioV2() {
   const [script, setScript] = useState("");
   const [tags, setTags] = useState("");
   const [approved, setApproved] = useState(false);
-  const [chosen, setChosen] = useState<string[]>(["instagram", "telegram"]);
+  const [chosen, setChosen] = useState<string[]>(["instagram", "story", "telegram"]);
   const [versions, setVersions] = useState<Record<string, string>>({});
   const [reviews, setReviews] = useState<Record<string, Quality>>({});
   const [campaign, setCampaign] = useState("");
   const [when, setWhen] = useState("");
+  const [images, setImages] = useState<Record<string, string>>({});
+  const [imageCost, setImageCost] = useState<number | null>(null);
+  const [campStart, setCampStart] = useState("");
+  const [campHour, setCampHour] = useState("19:00");
   const work = useRef<HTMLDivElement>(null);
   // Saved projects (library). null = the main site has no project API yet: the studio still works, unsaved.
   const [library, setLibrary] = useState<Project[] | null>(null);
@@ -116,7 +127,7 @@ export function ContentStudioV2() {
     setMode(p.mode); setTopic(p.topic); setSource(p.sourceText ?? ""); setSourceUrl(p.sourceUrl ?? ""); setTone(p.tone || tone);
     setAngles(p.angles); setPicked(p.pickedAngle); setScript(p.script); setTags(p.hashtags);
     setApproved(["channels", "review", "done"].includes(p.stage) || p.status === "approved" || p.status === "queued");
-    setVersions(p.versions); setReviews(p.reviews); setCampaign(p.campaign ?? ""); setProjectId(p.id); setShowLibrary(false);
+    setVersions(p.versions); setReviews(p.reviews); setCampaign(p.campaign ?? ""); setImages(p.images ?? {}); setProjectId(p.id); setShowLibrary(false);
     requestAnimationFrame(() => work.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
   async function archive(p: Project) { await api(`${PROJECTS}/${p.id}`, "PATCH", { status: "archived" }).catch(() => {}); if (p.id === projectId) setProjectId(null); void loadLibrary(); }
@@ -140,6 +151,7 @@ export function ContentStudioV2() {
     }).catch(() => {});
     fetch("/api/credits/costs", { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
       const c = d?.costs?.["social.generate"] ?? d?.costs?.tool; setCost(typeof c === "number" ? c : null);
+      setImageCost(typeof d?.costs?.image_standard === "number" ? d.costs.image_standard : null);
     }).catch(() => {});
   }, []);
 
@@ -150,7 +162,7 @@ export function ContentStudioV2() {
   const subject = mode === "repurpose" ? `${t("بازآفرینی این منبع برای شبکه‌های اجتماعی", "Repurpose this source for social media")}: ${source.trim().slice(0, 4000)}` : topic.trim();
   const ready = mode === "repurpose" ? source.trim().length >= 40 : topic.trim().length >= 4;
 
-  function reset() { setProjectId(null); setAngles([]); setPicked(null); setScript(""); setTags(""); setApproved(false); setVersions({}); setReviews({}); setCampaign(""); setStream(""); }
+  function reset() { setProjectId(null); setAngles([]); setPicked(null); setScript(""); setTags(""); setApproved(false); setVersions({}); setReviews({}); setCampaign(""); setStream(""); setImages({}); }
 
   async function run<T>(label: string, fn: () => Promise<T>) {
     setBusy(label);
@@ -202,11 +214,41 @@ export function ContentStudioV2() {
       await save({ versions: out, reviews: scored, stage: "review" });
     });
   }
+  /** Generates the post (1:1) or story (9:16) photo with the image service; credits per its own rate. */
+  async function makeImage(id: "instagram" | "story") {
+    const idea = (picked !== null && angles[picked] ? visualOf(angles[picked].body) : "") || script.slice(0, 300);
+    const prompt = `${idea}. ${t("عکس واقعی و حرفه‌ای برای شبکهٔ اجتماعی", "Professional real photo for social media")}${brand ? ` — ${brand}` : ""}${industry ? `, ${industry}` : ""}. No text, no letters, no logos, no watermark.`;
+    await run("img-" + id, async () => {
+      const d = await api<{ images: { url: string }[] }>("/api/image/generate", "POST", { prompt, ratio: id === "story" ? "9:16" : "1:1", quality: "standard", count: 1, style: "realistic" });
+      const url = d.images?.[0]?.url; if (!url) throw new Error(t("تصویری برنگشت.", "No image returned."));
+      const next = { ...images, [id]: url }; setImages(next);
+      await save({ images: next });
+    });
+  }
+  /** Puts each campaign day into the manual Instagram queue on consecutive dates at the chosen hour. */
+  async function campaignToQueue() {
+    const days = sections(campaign).filter((s) => s.body.trim()).slice(0, 14);
+    if (!campStart || !days.length) { toast.error(t("تاریخ شروع را انتخاب کنید.", "Pick a start date.")); return; }
+    if (!confirm(t(`${n(days.length)} روز به صف انتشار دستی اضافه شود؟ چیزی خودکار منتشر نمی‌شود.`, `Add ${days.length} days to the manual queue? Nothing is auto-published.`))) return;
+    await run("camp-queue", async () => {
+      const [hh, mm] = campHour.split(":").map(Number);
+      let ok = 0;
+      for (const [i, d] of days.entries()) {
+        const at = new Date(`${campStart}T00:00:00`); at.setDate(at.getDate() + i); at.setHours(hh || 19, mm || 0, 0, 0);
+        const caption = `${d.title}\n\n${d.body.replace(/\*\*/g, "").replace(/^-\s*/gm, "")}`.slice(0, 2100);
+        const r = await fetch("/api/social/instagram/schedule", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ caption, hashtags: "", mode: "manual", scheduledFor: at.toISOString() }) });
+        if (r.ok) ok++;
+      }
+      if (ok < days.length) toast.error(t(`${n(days.length - ok)} روز اضافه نشد.`, `${days.length - ok} days were not added.`));
+      if (ok) toast.success(t(`${n(ok)} روز به تقویم و صف انتشار اضافه شد.`, `${ok} days added to the calendar queue.`));
+      if (ok) await save({ status: "queued" });
+    });
+  }
   async function queueInstagram() {
     if (!when) { toast.error(t("زمان انتشار را انتخاب کنید.", "Pick a publish time.")); return; }
     await run("queue", async () => {
       const r = await fetch("/api/social/instagram/schedule", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ caption: versions.instagram ?? script, hashtags: tags, mode: "manual", scheduledFor: new Date(when).toISOString() }) });
+        body: JSON.stringify({ caption: versions.instagram ?? script, hashtags: tags, imageUrl: images.instagram || undefined, mode: "manual", scheduledFor: new Date(when).toISOString() }) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || String(r.status));
       toast.success(t("به صف انتشار اضافه شد. انتشار خودکار انجام نمی‌شود.", "Added to the queue. Nothing is auto-published."));
       await save({ status: "queued", stage: "done", versions });
@@ -248,6 +290,8 @@ export function ContentStudioV2() {
             </article>))}
         </div>
       )}
+
+      <BrandMemoryV2 />
 
       <div className="v2-cs-modes" role="tablist">
         {([["idea", Lightbulb, t("ایدهٔ تازه", "New idea"), t("یک موضوع بنویس", "Write a topic")], ["repurpose", Repeat2, t("بازآفرینی", "Repurpose"), t("متن یک ویدیو، پادکست یا مقاله", "Text of a video, podcast or article")], ["campaign", Megaphone, t("کمپین ۷ روزه", "7-day campaign"), t("چند روز محتوای هم‌هدف", "Several days, one goal")]] as const).map(([id, Icon, label, hint]) => (
@@ -294,6 +338,11 @@ export function ContentStudioV2() {
           <div className="v2-cs-actions">
             <button className="btn" onClick={() => copy(campaign)}><ClipboardCopy size={16} />{t("کپی کل نقشه", "Copy plan")}</button>
             <Link className="btn" href="/social?tab=calendar"><CalendarPlus size={16} />{t("رفتن به تقویم محتوا", "Open the calendar")}</Link>
+          </div>
+          <div className="v2-cs-actions v2-cs-camp-queue">
+            <label>{t("تاریخ شروع", "Start date")}<input type="date" value={campStart} onChange={(e) => setCampStart(e.target.value)} /></label>
+            <label>{t("ساعت انتشار", "Time")}<input type="time" value={campHour} onChange={(e) => setCampHour(e.target.value)} /></label>
+            <button className="btn primary" disabled={!campStart || !!busy} onClick={campaignToQueue}><CalendarPlus size={16} />{busy === "camp-queue" ? t("در حال افزودن…", "Adding…") : t("افزودن روزها به تقویم و صف انتشار", "Add the days to the calendar queue")}</button>
           </div>
         </div>
       )}
@@ -347,6 +396,10 @@ export function ContentStudioV2() {
               <article key={id} className="v2-card">
                 <header><strong>{fa ? c.fa : c.en}</strong>{q && <span className={`v2-cs-score ${q.band}`}>{t("امتیاز کیفیت", "Quality")} {n(q.score)}</span>}</header>
                 <textarea rows={6} value={text} onChange={(e) => setVersions((v) => ({ ...v, [id]: e.target.value }))} />
+                {(id === "instagram" || id === "story") && (
+                  <SocialVisual kind={id === "story" ? "story" : "post"} url={images[id]} text={text} brand={brand} cost={imageCost}
+                    busy={busy === "img-" + id} onGenerate={() => void makeImage(id)} />
+                )}
                 {q && q.findings.length > 0 && <ul>{q.findings.slice(0, 3).map((f) => <li key={f.code}><PenLine size={13} />{f.message}</li>)}</ul>}
                 <div className="v2-cs-actions">
                   <button className="btn" onClick={() => copy(id === "instagram" && tags ? `${text}\n\n${tags}` : text)}><ClipboardCopy size={16} />{t("کپی", "Copy")}</button>

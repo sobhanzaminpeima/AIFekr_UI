@@ -93,6 +93,9 @@ createServer((req, res) => {
       { id: "u1", title: "Test loft A", currency: "IRT", bookedNights: 21, occupancyPercent: 70, gross: 30000000, expenseTotal: 4000000, netProfit: 26000000, managementFee: 6000000, ownerShare: 20000000, owner: { name: "Test Owner" }, icalConnected: true, bookings: [{ id: "b1", checkIn: d(0), checkOut: d(3), guestName: "Synthetic Guest", guestPhone: null, status: "confirmed" }] },
       { id: "u2", title: "Synthetic studio B", currency: "IRT", bookedNights: 17, occupancyPercent: 57, gross: 12000000, expenseTotal: 2500000, netProfit: 9500000, managementFee: 2400000, ownerShare: 7100000, owner: null, icalConnected: false, bookings: [] }] }));
   }
+  // Synthetic image generation (returns a bundled picture) and brand-memory save.
+  if (path === "/api/image/generate" && req.method === "POST") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ images: [{ id: "img1", url: "/art/student-hero.webp" }], credits_used: 5 })); }
+  if (path === "/api/social/brand-profile" && req.method === "POST") { req.resume(); res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok: true })); }
   // Synthetic content-studio projects, kept in memory for this proxy run.
   if (path.startsWith("/api/social/content-projects") || path === "/api/social/source-extract") {
     let raw = ""; req.on("data", (c) => (raw += c)); req.on("end", () => {
