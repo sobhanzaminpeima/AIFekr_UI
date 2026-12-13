@@ -1,0 +1,65 @@
+/* V2 Real Estate dashboard (components/v2-estate.tsx). Own file so it never
+   collides with other sessions' blocks in command-center.css. */
+.re2{display:grid;gap:18px}
+.re2-hero{position:relative;display:grid;grid-template-columns:1fr minmax(220px,360px);align-items:center;gap:18px;padding:22px 26px;border-radius:22px;overflow:hidden;
+  background:radial-gradient(120% 140% at 30% 50%,rgba(255,138,50,.22),transparent 60%),linear-gradient(135deg,#1a1316,#0f1015);border:1px solid rgba(255,138,50,.25)}
+.re2-hero h1{display:flex;align-items:center;gap:12px;margin:0;font-size:40px;font-weight:900}
+.re2-hero-icon{display:grid;place-items:center;color:#ff8a32;filter:drop-shadow(0 0 10px rgba(255,138,50,.6))}
+.re2-hero h2{margin:8px 0 4px;font-size:20px}
+.re2-hero p{margin:0;color:var(--x-muted,#b9b4c0);max-width:44ch;line-height:1.8}
+.re2-dome{inline-size:100%;block-size:auto;filter:drop-shadow(0 0 24px rgba(255,138,50,.45))}
+.re2-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+.re2-main,.re2-side{display:grid;gap:16px;min-width:0}
+.re2-ask .v2-ask{border-radius:20px;border:1px solid rgba(255,138,50,.45);box-shadow:0 0 24px rgba(255,138,50,.15)}
+.re2-chips{display:flex;flex-wrap:wrap;gap:10px}
+.re2-chip{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;border:1px solid var(--x-line,#2a2b33);background:var(--x-card,#16171d);color:inherit;text-decoration:none;font-size:14px}
+.re2-chip svg{color:#ff8a32}.re2-chip:hover{border-color:#ff8a32}
+.re2-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.re2-kpi{padding:14px;border-radius:16px;background:var(--x-card,#16171d);border:1px solid var(--x-line,#2a2b33);display:grid;gap:8px}
+.re2-kpi span{display:flex;justify-content:space-between;gap:6px;font-size:13px}.re2-kpi span b{font-weight:600}
+.re2-kpi svg{color:#ff8a32;flex:none}
+.re2-kpi strong{font-size:26px;font-weight:900}.re2-kpi small{font-size:12px;margin-inline-start:6px;font-weight:500;color:var(--x-muted)}
+.re2-row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.re2-row2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+.re2-card header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.re2-card h2 small{font-size:11px;color:var(--x-muted);font-weight:500}
+.re2-funnel{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.re2-funnel li{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;font-size:12px}
+.re2-funnel b{justify-self:center;display:block;padding:5px 0;text-align:center;border-radius:6px;background:linear-gradient(90deg,#ff7a1a,#ffb066);color:#1a0f05;font-weight:800}
+.re2-conv{margin-top:12px;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,138,50,.35)}
+.re2-conv strong{font-size:22px;color:#ff8a32}
+.re2-areas{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.re2-areas li{display:grid;grid-template-columns:22px minmax(0,1fr) 56px auto;align-items:center;gap:8px;font-size:13px}
+.re2-areas i{font-style:normal;display:grid;place-items:center;inline-size:22px;block-size:22px;border-radius:50%;background:rgba(255,138,50,.18);color:#ff8a32;font-size:11px}
+.re2-areas span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.re2-areas em,.re2-projects em{display:block;block-size:6px;border-radius:9px;background:var(--x-line,#2a2b33);overflow:hidden}
+.re2-areas s,.re2-projects s{display:block;block-size:100%;background:#ff8a32;text-decoration:none}
+.re2-projects s{background:#22c55e}
+.re2-nav{display:flex;gap:6px}
+.re2-nav button{inline-size:28px;block-size:28px;border-radius:8px;border:1px solid var(--x-line,#2a2b33);background:transparent;color:inherit;cursor:pointer}
+.re2-props{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.re2-prop{display:grid;gap:4px;padding:8px;border-radius:14px;border:1px solid var(--x-line,#2a2b33);color:inherit;text-decoration:none;font-size:13px}
+.re2-prop-img{aspect-ratio:16/10;border-radius:10px;overflow:hidden;display:grid;place-items:center;background:#22232b;color:var(--x-muted)}
+.re2-prop-img img{inline-size:100%;block-size:100%;object-fit:cover}
+.re2-prop small{display:flex;align-items:center;gap:4px;color:var(--x-muted)}
+.re2-prop-foot{display:flex;gap:10px;font-size:12px;color:var(--x-muted)}.re2-prop-foot span{display:inline-flex;gap:4px;align-items:center}
+.re2-prop strong{justify-self:center;padding:4px 12px;border-radius:999px;border:1px solid rgba(255,138,50,.5);font-size:12px}
+.re2-projects{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.re2-projects li{display:grid;grid-template-columns:1fr;gap:6px;font-size:13px}
+.re2-projects li>div{display:grid}.re2-projects small{color:var(--x-muted)}
+.re2-projects li>span{font-size:12px;font-weight:700}
+.re2-muted{color:var(--x-muted)}
+.re2-tools,.re2-check,.re2-agenda{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.re2-tools a,.re2-agenda a{display:flex;align-items:center;gap:10px;padding:9px;border-radius:12px;border:1px solid var(--x-line,#2a2b33);color:inherit;text-decoration:none}
+.re2-tools a:hover,.re2-agenda a:hover{border-color:#ff8a32}
+.re2-tools i,.re2-agenda i{display:grid;place-items:center;inline-size:34px;block-size:34px;border-radius:10px;background:rgba(139,92,246,.2);color:#c4b5fd;flex:none}
+.re2-tools li:nth-child(2) i{background:rgba(168,85,247,.2)}.re2-tools li:nth-child(3) i{background:rgba(34,197,94,.2);color:#86efac}.re2-tools li:nth-child(4) i{background:rgba(255,138,50,.2);color:#ffb066}
+.re2-tools span,.re2-agenda span{display:grid;min-width:0;flex:1}.re2-tools small,.re2-agenda small{color:var(--x-muted);font-size:12px}
+.re2-agenda time{font-size:12px;color:var(--x-muted);white-space:nowrap}
+.re2-check label{display:flex!important;flex-direction:row;justify-content:flex-start;text-align:start;gap:10px;align-items:center;font-size:14px;cursor:pointer;margin:0}
+.re2-check input{flex:none;margin:0;accent-color:#22c55e;inline-size:17px;block-size:17px}
+.re2-more{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:10px;padding:8px;border-radius:10px;border:1px solid var(--x-line,#2a2b33);color:inherit;text-decoration:none;font-size:13px}
+[data-theme=light] .re2-hero{background:radial-gradient(120% 140% at 30% 50%,rgba(255,138,50,.18),transparent 60%),#fff8f1}
+[data-theme=light] .re2-prop-img{background:#f1f1f4}
+@media (max-width:1180px){.re2-grid{grid-template-columns:1fr}.re2-row3{grid-template-columns:1fr 1fr}.re2-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:720px){.re2-hero{grid-template-columns:1fr}.re2-dome{max-inline-size:260px;justify-self:center}.re2-row3,.re2-row2{grid-template-columns:1fr}.re2-kpis{grid-template-columns:1fr 1fr}.re2-props{grid-template-columns:1fr 1fr}.re2-hero h1{font-size:32px}}
