@@ -293,7 +293,7 @@ function HistoryView({ x }: { x: FactoryCtx }) {
 // ── Video packages ─────────────────────────────────────────────────────────
 export function useCatalog(x: FactoryCtx) {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
-  useEffect(() => { x.api<Catalog>("/api/video-factory/catalog").then(setCatalog).catch(() => setCatalog({ templates: [], packages: [] })); }, [x.api]);
+  useEffect(() => { x.api<Catalog>("/api/video-factory/catalog").then((c) => setCatalog({ ...c, templates: Array.isArray(c?.templates) ? c.templates : [], packages: Array.isArray(c?.packages) ? c.packages : [] })).catch(() => setCatalog({ templates: [], packages: [] })); }, [x.api]);
   return catalog;
 }
 function PackagesView({ x }: { x: FactoryCtx }) {

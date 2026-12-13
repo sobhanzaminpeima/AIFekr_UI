@@ -38,7 +38,7 @@ export function GamingShorts({ admin = false }: { admin?: boolean }) {
   const attempt = useRef({ signature: "", key: "" });
   const load = useCallback(async () => {
     const data = await request(admin ? "/api/admin/video-factory/gaming" : endpoint);
-    setOrders(data.orders);
+    setOrders(Array.isArray(data?.orders) ? data.orders : []);
     if (!admin) setCatalog(data);
   }, [admin]);
   useEffect(() => { load().catch(() => setError(fa ? "دریافت سفارش‌ها ممکن نشد." : "Could not load orders.")); }, [load, fa]);
