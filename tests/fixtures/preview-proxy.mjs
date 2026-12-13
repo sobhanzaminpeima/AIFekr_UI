@@ -31,8 +31,11 @@ const json = {
     { id: "k2", title: "Send synthetic proposal", dueDate: "2026-12-20T10:00:00Z", status: "pending", contact: { id: "t2", name: "مشتری آزمایشی" } },
     { id: "k3", title: "Prepare monthly test report", dueDate: null, status: "pending", contact: null }] },
   "/api/accounting/dashboard": { cashBalance: 48000000, receivablesOutstanding: 12000000, payablesOutstanding: 3500000, monthRevenue: 26000000, monthExpense: 9400000, monthNetProfit: 16600000, trend: [{ label: "Oct", revenue: 18000000, expense: 8000000 }, { label: "Nov", revenue: 22000000, expense: 9100000 }, { label: "Dec", revenue: 26000000, expense: 9400000 }], expenseByCategory: [], pendingCommissions: [], bankUnreconciledCount: 0, shortTermRental: { activeUnits: 0, monthManagementFeeTotal: 0, pendingStatements: 0 }, overdueInvoices: [{ id: "i1", invoiceNumber: "INV-TEST-7", total: 4200000, dueDate: null, contactName: "Example Client" }] },
+  "/api/crm/projects": { projects: [{ id: "pj1", name: "Synthetic tower project", status: "active", startDate: "2026-11-01T00:00:00Z", endDate: "2027-02-01T00:00:00Z", property: { city: "Sample City", address: "Sample street" } }, { id: "pj2", name: "Test project without dates", status: "on_hold", startDate: null, endDate: null, property: null }] },
   "/api/crm/properties": { properties: [
-    { id: "p1", title: "Test 2-bed flat", listingType: "sell", propertyType: "apartment", price: 4500000000, currency: "IRT", city: "Sample City", bedrooms: 2, status: "available" },
+    { id: "p1", title: "Test 2-bed flat", listingType: "sell", propertyType: "apartment", price: 4500000000, currency: "IRT", city: "Sample City", bedrooms: 2, areaSqm: 95, status: "available" },
+    { id: "p3", title: "Synthetic villa", listingType: "sell", propertyType: "villa", price: 12000000000, currency: "IRT", city: "Sample City", bedrooms: 4, areaSqm: 320, status: "available" },
+    { id: "p4", title: "Synthetic office", listingType: "rent", propertyType: "office", price: 60000000, currency: "IRT", city: "Test District", bedrooms: null, areaSqm: 120, status: "available" },
     { id: "p2", title: "Synthetic studio", listingType: "rent", propertyType: "apartment", price: 25000000, currency: "IRT", city: null, bedrooms: 1, status: "rented" },
   ] },
   "/api/social/content-ideas": { ideas: [{ title: "سه اشتباه رایج هنگام خرید خانه", format: "carousel", why: "test" }, { title: "پشت صحنهٔ یک روز کاری", format: "reel", why: "test" }] },
@@ -94,7 +97,9 @@ createServer((req, res) => {
       { id: "u2", title: "Synthetic studio B", currency: "IRT", bookedNights: 17, occupancyPercent: 57, gross: 12000000, expenseTotal: 2500000, netProfit: 9500000, managementFee: 2400000, ownerShare: 7100000, owner: null, icalConnected: false, bookings: [] }] }));
   }
   // Synthetic image generation (returns a bundled picture) and brand-memory save.
+  if (path === "/api/crm/tasks" && req.method === "PUT") { req.resume(); res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ task: { status: "done" } })); }
   if (path === "/api/image/generate" && req.method === "POST") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ images: [{ id: "img1", url: `http://${req.headers.host}/art/student-hero.webp` }], credits_used: 5 })); }
+  if (path === "/api/voice-studio" && req.method === "POST") { let raw = ""; req.on("data", (c) => (raw += c)); req.on("end", () => { const b = JSON.parse(raw || "{}"); res.writeHead(200, { "content-type": "application/json" }); if (b.action === "save") return res.end(JSON.stringify({ project: { id: b.id || "v1", name: b.name, text: b.text, language: b.language, archivedAt: null, updatedAt: new Date().toISOString() } })); if (b.action === "generate") return res.end(JSON.stringify({ generation: { id: "g1", status: "READY", segmentIndex: b.segmentIndex, durationMs: 6200, chargedCredits: 50, reservedCredits: 50, refundedCredits: 0, waveform: JSON.stringify(Array.from({ length: 80 }, (_, i) => 0.2 + Math.abs(Math.sin(i / 3)) * 0.7)), createdAt: new Date().toISOString(), errorCode: null } })); res.end(JSON.stringify({ ok: true })); }); return; }
   if (path === "/api/social/brand-profile" && req.method === "POST") { req.resume(); res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok: true })); }
   // Synthetic content-studio projects, kept in memory for this proxy run.
   if (path.startsWith("/api/social/content-projects") || path === "/api/social/source-extract") {

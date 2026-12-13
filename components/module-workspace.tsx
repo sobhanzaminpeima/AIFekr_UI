@@ -543,7 +543,7 @@ function ViewContent({ module, view }: { module: ModuleSpec; view: ViewSpec }) {
     return v2 && module.id === 'image' ? <StudioV2Frame kind="image">{studio}</StudioV2Frame> : studio;
   }
   if (live && module.id === 'image' && view.id === 'characters') return <LiveCharacters/>;
-  if (live && module.id === 'voice') return v2 && view.id === 'text' ? <StudioV2Frame kind="voice"><LiveVoice view={view.id}/></StudioV2Frame> : <LiveVoice view={view.id}/>;
+  if (live && module.id === 'voice') return v2 && view.id === 'text' ? <div className="v2-studio v2-vs-wrap"><LiveVoice view={view.id} v2/></div> : <LiveVoice view={view.id}/>;
   if (live && module.id === 'factory') return <LiveFactory view={view.id}/>;
   if(module.id==='admin-ai-courses')return <AdminCourses view={view.id}/>;
   if(module.id==='admin-academy'&&view.id==='overview')return <AdminCourses view="overview"/>;

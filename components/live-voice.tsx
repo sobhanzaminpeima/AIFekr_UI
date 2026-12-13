@@ -16,6 +16,7 @@ import { creditsFor, estimatedSeconds, graphemes, splitProject, type VoicePolicy
 import { BuyCreditsInline } from "./buy-credits-inline";
 import { tools } from "@/mocks/catalog";
 import { useApp } from "./providers";
+import { VoiceStudioV2, type VoiceStudioData } from "./v2-voice-studio";
 import { useShell } from "./live-shell-context";
 import { useLiveCredits } from "./live-shell-widgets";
 import { Button, download, Empty, Icon, Modal, SectionTitle } from "./ui";
@@ -128,9 +129,10 @@ function Notices({ v, offline }: { v: VoiceCtx; offline?: boolean }) {
   );
 }
 
-export function LiveVoice({ view }: { view: string }) {
+export function LiveVoice({ view, v2 }: { view: string; v2?: boolean }) {
   const v = useVoice();
   if (!v.data) return v.loadError ? <div className="notice-banner" role="alert"><Icon name="AlertCircle" size={16} /><span>{v.err(v.loadError)}</span></div> : <div className="skeleton" />;
+  if (v2 && view === "text") return <><Notices v={v} /><VoiceStudioV2 v={{ data: v.data as unknown as VoiceStudioData, lang: v.lang, err: v.err, post: v.post, load: v.load, active: v.active, setActive: v.setActive, choice: v.choice, setChoice: v.setChoice }} /></>;
   // Free-sample and purchase notices on every view, not only Library and Generate: the studio opens on the script view.
   if (view === "text") return <><Notices v={v} /><ScriptView v={v} /></>;
   if (view === "voice" || view === "presets") return <LibraryView v={v} />;
