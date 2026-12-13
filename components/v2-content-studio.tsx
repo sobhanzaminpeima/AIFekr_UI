@@ -7,13 +7,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/site-link";
 import { toast } from "sonner";
-import { CalendarPlus, Check, ClipboardCopy, Lightbulb, Megaphone, PenLine, RefreshCw, Repeat2, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
+import { Archive, CalendarPlus, Check, ClipboardCopy, FolderOpen, Link2, Lightbulb, Megaphone, PenLine, Plus, RefreshCw, Repeat2, ShieldCheck, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useApp } from "./providers";
 
 type Mode = "idea" | "repurpose" | "campaign";
 type Idea = { title: string; format?: string; why?: string };
 type Section = { title: string; body: string };
 type Quality = { score: number; band: string; findings: { code: string; message: string }[] };
+type Project = { id: string; mode: Mode; title: string; topic: string; sourceUrl: string | null; sourceText: string | null; tone: string; stage: string; status: string;
+  angles: Section[]; pickedAngle: number | null; script: string; hashtags: string; versions: Record<string, string>; reviews: Record<string, Quality>; campaign: string | null; updatedAt: string };
+const PROJECTS = "/api/social/content-projects";
+async function api<T>(url: string, method = "GET", body?: unknown): Promise<T> {
+  const r = await fetch(url, { method, credentials: "include", headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.error || String(r.status)), { status: r.status });
+  return d as T;
+}
 type Channel = { id: string; fa: string; en: string; platform: string };
 const CHANNELS: Channel[] = [
   { id: "instagram", fa: "اینستاگرام (پست)", en: "Instagram post", platform: "Instagram" },
@@ -87,6 +96,40 @@ export function ContentStudioV2() {
   const [campaign, setCampaign] = useState("");
   const [when, setWhen] = useState("");
   const work = useRef<HTMLDivElement>(null);
+  // Saved projects (library). null = the main site has no project API yet: the studio still works, unsaved.
+  const [library, setLibrary] = useState<Project[] | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [showLibrary, setShowLibrary] = useState(false);
+  const loadLibrary = () => api<{ projects: Project[] }>(PROJECTS).then((d) => setLibrary(d.projects)).catch(() => setLibrary(null));
+  useEffect(() => { void loadLibrary(); }, []);
+  /** Saves the current state; creates the project on first save. Quiet: failures only toast once. */
+  async function save(patch: Record<string, unknown>) {
+    if (library === null) return;
+    try {
+      if (projectId) await api(`${PROJECTS}/${projectId}`, "PATCH", patch);
+      else { const d = await api<{ project: Project }>(PROJECTS, "POST", { mode, topic, tone, sourceUrl: sourceUrl || null, sourceText: mode === "repurpose" ? source : null, ...patch }); setProjectId(d.project.id); }
+      void loadLibrary();
+    } catch { toast.error(t("ذخیرهٔ پروژه انجام نشد؛ کار شما روی صفحه باقی است.", "Could not save the project; your work stays on screen.")); }
+  }
+  function open(p: Project) {
+    setMode(p.mode); setTopic(p.topic); setSource(p.sourceText ?? ""); setSourceUrl(p.sourceUrl ?? ""); setTone(p.tone || tone);
+    setAngles(p.angles); setPicked(p.pickedAngle); setScript(p.script); setTags(p.hashtags);
+    setApproved(["channels", "review", "done"].includes(p.stage) || p.status === "approved" || p.status === "queued");
+    setVersions(p.versions); setReviews(p.reviews); setCampaign(p.campaign ?? ""); setProjectId(p.id); setShowLibrary(false);
+    requestAnimationFrame(() => work.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+  async function archive(p: Project) { await api(`${PROJECTS}/${p.id}`, "PATCH", { status: "archived" }).catch(() => {}); if (p.id === projectId) setProjectId(null); void loadLibrary(); }
+  async function remove(p: Project) {
+    if (!confirm(t("این پروژه برای همیشه حذف شود؟", "Delete this project permanently?"))) return;
+    await api(`${PROJECTS}/${p.id}`, "DELETE").catch(() => {}); if (p.id === projectId) setProjectId(null); void loadLibrary();
+  }
+  async function readLink() {
+    await run("link", async () => {
+      const d = await api<{ title: string; text: string }>("/api/social/source-extract", "POST", { url: sourceUrl.trim() });
+      setSource(d.text); toast.success(t("متن صفحه خوانده شد.", "Page text loaded."));
+    });
+  }
   const lang = fa ? "fa" : "en";
 
   useEffect(() => {
@@ -107,7 +150,7 @@ export function ContentStudioV2() {
   const subject = mode === "repurpose" ? `${t("بازآفرینی این منبع برای شبکه‌های اجتماعی", "Repurpose this source for social media")}: ${source.trim().slice(0, 4000)}` : topic.trim();
   const ready = mode === "repurpose" ? source.trim().length >= 40 : topic.trim().length >= 4;
 
-  function reset() { setAngles([]); setPicked(null); setScript(""); setTags(""); setApproved(false); setVersions({}); setReviews({}); setCampaign(""); setStream(""); }
+  function reset() { setProjectId(null); setAngles([]); setPicked(null); setScript(""); setTags(""); setApproved(false); setVersions({}); setReviews({}); setCampaign(""); setStream(""); }
 
   async function run<T>(label: string, fn: () => Promise<T>) {
     setBusy(label);
@@ -123,6 +166,7 @@ export function ContentStudioV2() {
       const s = sections(md).slice(0, 3);
       if (!s.length) throw new Error(t("پاسخ قابل‌خواندن نبود؛ دوباره امتحان کنید.", "Could not read the answer; try again."));
       setAngles(s);
+      await save({ angles: s, stage: "angle", topic, tone });
       requestAnimationFrame(() => work.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     });
   }
@@ -131,10 +175,12 @@ export function ContentStudioV2() {
     await run("campaign", async () => {
       const md = await generate({ ...base, type: "calendar", platform: "Instagram", topic: `${t("هدف کمپین", "Campaign goal")}: ${GOALS[goal][fa ? 0 : 1]} — ${topic.trim()}` }, setStream);
       setCampaign(md.trim());
+      await save({ mode: "campaign", campaign: md.trim(), stage: "done", topic, tone });
     });
   }
   function pick(i: number) {
     setPicked(i); setScript(postText(angles[i].body)); setTags(hashtagsOf(angles[i].body)); setApproved(false); setVersions({}); setReviews({});
+    void save({ pickedAngle: i, script: postText(angles[i].body), hashtags: hashtagsOf(angles[i].body), stage: "script", versions: {}, reviews: {} });
   }
   async function makeVersions() {
     const list = CHANNELS.filter((c) => chosen.includes(c.id));
@@ -153,6 +199,7 @@ export function ContentStudioV2() {
         if (r.ok) scored[id] = await r.json();
       }
       setReviews(scored);
+      await save({ versions: out, reviews: scored, stage: "review" });
     });
   }
   async function queueInstagram() {
@@ -162,6 +209,7 @@ export function ContentStudioV2() {
         body: JSON.stringify({ caption: versions.instagram ?? script, hashtags: tags, mode: "manual", scheduledFor: new Date(when).toISOString() }) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || String(r.status));
       toast.success(t("به صف انتشار اضافه شد. انتشار خودکار انجام نمی‌شود.", "Added to the queue. Nothing is auto-published."));
+      await save({ status: "queued", stage: "done", versions });
     });
   }
   const copy = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success(t("کپی شد", "Copied")));
@@ -180,6 +228,27 @@ export function ContentStudioV2() {
         </div>
       </header>
 
+      {library !== null && (
+        <div className="v2-cs-libbar">
+          <button className="btn" onClick={() => setShowLibrary((x) => !x)}><FolderOpen size={16} />{t("کتابخانهٔ محتوا", "Content library")} · {n(library.length)}</button>
+          {projectId && <span className="v2-cs-saved"><Check size={14} />{t("ذخیره می‌شود", "Saved")}</span>}
+          <button className="btn" onClick={() => { reset(); setTopic(""); setSource(""); setSourceUrl(""); }}><Plus size={16} />{t("پروژهٔ تازه", "New project")}</button>
+        </div>
+      )}
+      {showLibrary && library && (
+        <div className="v2-card v2-cs-library">
+          {library.length === 0 ? <p>{t("هنوز پروژه‌ای ذخیره نشده است.", "No saved projects yet.")}</p> : library.map((p) => (
+            <article key={p.id} className={p.id === projectId ? "on" : ""}>
+              <button className="v2-cs-open" onClick={() => open(p)}>
+                <strong>{p.title}</strong>
+                <span>{({ idea: t("ایده", "Idea"), repurpose: t("بازآفرینی", "Repurpose"), campaign: t("کمپین", "Campaign") } as Record<string, string>)[p.mode]} · {({ idea: t("ایده", "Idea"), angle: t("انتخاب زاویه", "Angle"), script: t("متن", "Script"), channels: t("کانال‌ها", "Channels"), review: t("بازبینی", "Review"), done: t("تمام", "Done") } as Record<string, string>)[p.stage] ?? p.stage} · {({ draft: t("پیش‌نویس", "Draft"), approved: t("تأییدشده", "Approved"), queued: t("در صف انتشار", "Queued") } as Record<string, string>)[p.status] ?? p.status} · {new Date(p.updatedAt).toLocaleDateString(fa ? "fa-IR" : "en-GB")}</span>
+              </button>
+              <button className="v2-cs-icon" onClick={() => archive(p)} aria-label={t("بایگانی", "Archive")} title={t("بایگانی", "Archive")}><Archive size={16} /></button>
+              <button className="v2-cs-icon" onClick={() => remove(p)} aria-label={t("حذف", "Delete")} title={t("حذف", "Delete")}><Trash2 size={16} /></button>
+            </article>))}
+        </div>
+      )}
+
       <div className="v2-cs-modes" role="tablist">
         {([["idea", Lightbulb, t("ایدهٔ تازه", "New idea"), t("یک موضوع بنویس", "Write a topic")], ["repurpose", Repeat2, t("بازآفرینی", "Repurpose"), t("متن یک ویدیو، پادکست یا مقاله", "Text of a video, podcast or article")], ["campaign", Megaphone, t("کمپین ۷ روزه", "7-day campaign"), t("چند روز محتوای هم‌هدف", "Several days, one goal")]] as const).map(([id, Icon, label, hint]) => (
           <button key={id} role="tab" aria-selected={mode === id} className={mode === id ? "on" : ""} onClick={() => { setMode(id); reset(); }}>
@@ -191,6 +260,12 @@ export function ContentStudioV2() {
       <ol className="v2-cs-steps">{steps.map((s, i) => <li key={s} className={i < step ? "done" : i === step ? "now" : ""}><b>{i < step ? <Check size={13} /> : n(i + 1)}</b>{s}</li>)}</ol>
 
       <div className="v2-card v2-cs-input">
+        {mode === "repurpose" && library !== null && (
+          <div className="v2-cs-link">
+            <label>{t("لینک مقاله یا صفحهٔ وب", "Article or web page link")}<input dir="ltr" value={sourceUrl} onChange={(e) => setSourceUrl(e.target.value)} placeholder="https://" /></label>
+            <button className="btn" disabled={!/^https?:\/\/\S+\.\S+/.test(sourceUrl.trim()) || !!busy} onClick={readLink}><Link2 size={16} />{busy === "link" ? t("در حال خواندن…", "Reading…") : t("خواندن متن صفحه", "Read the page")}</button>
+          </div>
+        )}
         {mode === "repurpose"
           ? <label>{t("متن منبع (زیرنویس ویدیو، متن پادکست یا مقاله) را اینجا بچسبانید", "Paste the source text (video transcript, podcast or article)")}
               <textarea rows={5} value={source} onChange={(e) => setSource(e.target.value)} placeholder={t("دست‌کم چند جمله…", "At least a few sentences…")} /></label>
@@ -241,7 +316,7 @@ export function ContentStudioV2() {
             <label className="v2-cs-tags">{t("هشتگ‌ها", "Hashtags")}<input value={tags} onChange={(e) => setTags(e.target.value)} /></label>
             <div className="v2-cs-actions">
               {approved ? <span className="v2-cs-ok"><ShieldCheck size={16} />{t("متن تأیید شد", "Script approved")}</span>
-                : <button className="btn primary" disabled={script.trim().length < 20} onClick={() => setApproved(true)}><Check size={16} />{t("تأیید متن", "Approve script")}</button>}
+                : <button className="btn primary" disabled={script.trim().length < 20} onClick={() => { setApproved(true); void save({ script, hashtags: tags, stage: "channels", status: "approved" }); }}><Check size={16} />{t("تأیید متن", "Approve script")}</button>}
             </div>
           </div>
         </div>

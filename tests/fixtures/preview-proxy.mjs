@@ -81,6 +81,7 @@ const json = {
   ] },
 };
 
+const csProjects = new Map();
 createServer((req, res) => {
   const path = (req.url || "/").split("?")[0];
   // MOCK_HOST=1: an Airbnb-host account (str_host) with two synthetic units.
@@ -91,6 +92,22 @@ createServer((req, res) => {
     return res.end(JSON.stringify({ totals: { income: 42000000, expenses: 6500000, managementFee: 8400000, ownerShare: 27100000, occupancyPercent: 64 }, units: [
       { id: "u1", title: "Test loft A", currency: "IRT", bookedNights: 21, occupancyPercent: 70, gross: 30000000, expenseTotal: 4000000, netProfit: 26000000, managementFee: 6000000, ownerShare: 20000000, owner: { name: "Test Owner" }, icalConnected: true, bookings: [{ id: "b1", checkIn: d(0), checkOut: d(3), guestName: "Synthetic Guest", guestPhone: null, status: "confirmed" }] },
       { id: "u2", title: "Synthetic studio B", currency: "IRT", bookedNights: 17, occupancyPercent: 57, gross: 12000000, expenseTotal: 2500000, netProfit: 9500000, managementFee: 2400000, ownerShare: 7100000, owner: null, icalConnected: false, bookings: [] }] }));
+  }
+  // Synthetic content-studio projects, kept in memory for this proxy run.
+  if (path.startsWith("/api/social/content-projects") || path === "/api/social/source-extract") {
+    let raw = ""; req.on("data", (c) => (raw += c)); req.on("end", () => {
+      const body = raw ? JSON.parse(raw) : {}; const send = (code, d) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(d)); };
+      if (path === "/api/social/source-extract") return send(200, { url: body.url, title: "صفحهٔ آزمایشی", text: "این متن آزمایشی از یک صفحهٔ وب خوانده شده است. ".repeat(8) });
+      const id = path.split("/")[4];
+      const now = new Date().toISOString();
+      if (!id && req.method === "GET") return send(200, { projects: [...csProjects.values()].filter((p) => p.status !== "archived").sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) });
+      if (!id && req.method === "POST") { const p = { id: "cp" + (csProjects.size + 1), mode: "idea", title: String(body.topic || "Untitled").slice(0, 60), topic: "", sourceUrl: null, sourceText: null, tone: "", stage: "idea", status: "draft", angles: [], pickedAngle: null, script: "", hashtags: "", versions: {}, reviews: {}, campaign: null, createdAt: now, ...body, updatedAt: now }; csProjects.set(p.id, p); return send(201, { project: p }); }
+      const p = csProjects.get(id); if (!p) return send(404, { error: "Not found" });
+      if (req.method === "PATCH") { Object.assign(p, body, { updatedAt: now }); return send(200, { project: p }); }
+      if (req.method === "DELETE") { csProjects.delete(id); return send(200, { ok: true }); }
+      return send(200, { project: p });
+    });
+    return;
   }
   // Synthetic social generator (SSE like the main site): three angle sections or a 7-day plan.
   if (path === "/api/social/generate" && req.method === "POST") {
