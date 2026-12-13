@@ -878,3 +878,41 @@
 .ccx-page .workspace-create .workspace-body .section-title:first-child{display:none}
 .ccx-page .workspace-create>.workspace-banner{overflow:visible!important;border-radius:0!important}
 @media (max-width:640px){.ccx-page .workspace-create .workspace-banner-art{position:relative!important;inset:auto!important;transform:none!important;opacity:1!important;inline-size:84px!important;block-size:84px!important;margin:0!important;order:-1}.ccx-page .workspace-create>.workspace-banner{gap:16px;padding-inline:0}.ccx-page .workspace-create .workspace-banner-art::after{inset:28px -18px}}
+/* ===== V2 studio frame (image, voice, video factory) ===== */
+/* The frame brings its own hero: hide the workspace banner, context line and factory intro above it. */
+.ccx-page .module-workspace:has(.v2-studio)>.section-title,
+.ccx-page .workspace-frame:has(.v2-studio)>.workspace-banner,
+.ccx-page .workspace-frame:has(.v2-studio)>.workspace-context,
+.ccx-page .factory-shell:has(.v2-studio)>.reference-factory-intro{display:none!important}
+.ccx-page .workspace-frame:has(.v2-studio){background:none;border:0;box-shadow:none;padding:0}
+.ccx-page .workspace-frame:has(.v2-studio)>.workspace-body{padding:0}
+.ccx-page .factory-body:has(.v2-studio) .factory-step{background:none;border:0;box-shadow:none;padding:0}
+
+.v2-studio{display:flex;flex-direction:column;gap:18px}
+.v2-studio-badge{display:inline-flex;align-items:center;gap:6px;margin-block-end:10px;padding:5px 12px;border-radius:999px;border:1px solid #ff8a3266;background:#ff6b0014;color:#ffb26b;font-size:12.5px;font-weight:700}
+.v2-studio-hero .v2-hero-text{display:flex;flex-direction:column;align-items:flex-start}
+.v2-studio-ask{position:relative;overflow:hidden;padding:22px clamp(16px,2.4vw,30px);border-radius:22px;border:1px solid var(--x-line,#ffffff1f);background:radial-gradient(120% 140% at 0% 0%,#ff6b0024,transparent 55%),var(--x-card,#16171c)}
+.v2-studio-ask h2{margin:0 0 14px;font-size:clamp(20px,2vw,26px);font-weight:800}
+.v2-studio-bar{display:flex;align-items:flex-end;gap:10px;padding:8px 8px 8px 14px;border-radius:999px;border:1px solid #ff8a3255;background:#0000002e;transition:box-shadow .2s,border-color .2s}
+.v2-studio-bar:focus-within{border-color:#ff8a32;box-shadow:0 0 0 4px #ff6b0022,0 0 34px -8px #ff6b00}
+.v2-studio-bar textarea{flex:1;min-block-size:44px;max-block-size:140px;padding:11px 8px;border:0;outline:0;resize:none;background:none;color:inherit;font:inherit;font-size:15px;line-height:1.7}
+.v2-studio-send{flex:none;display:grid;place-items:center;inline-size:46px;block-size:46px;border:0;border-radius:50%;background:linear-gradient(135deg,#ffb26b,#ff6b00);color:#fff;cursor:pointer;box-shadow:0 8px 24px -8px #ff6b00}
+.v2-studio-send:disabled{opacity:.45;cursor:default;box-shadow:none}
+[dir=rtl] .v2-studio-send svg{transform:scaleX(-1)}
+.v2-studio-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block-start:14px}
+.v2-studio-chips>span{display:inline-flex;align-items:center;gap:6px;color:#ffb26b;font-size:13px;font-weight:700}
+.v2-studio-chips button{padding:7px 14px;border-radius:999px;border:1px solid var(--x-line,#ffffff22);background:#ffffff08;color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.v2-studio-chips button:hover{border-color:#ff8a32;color:#ffb26b}
+.v2-studio-help p,.v2-studio-tip p{margin:4px 0 10px;color:var(--x-text2);font-size:13.5px;line-height:1.8}
+.v2-studio-help a{display:flex;align-items:center;gap:8px;margin-block-start:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--x-line,#ffffff1f);background:#ffffff06;color:inherit;text-decoration:none;font-size:14px}
+.v2-studio-help a:hover{border-color:#ff8a32}
+.v2-studio-help h3,.v2-studio-tip h3,.v2-studio-recent h3{display:flex;align-items:center;gap:8px;margin:0;font-size:15px}
+.v2-studio-help h3 svg,.v2-studio-tip h3 svg,.v2-studio-recent h3 svg{color:#ff8a32}
+.v2-studio-tip{background:linear-gradient(160deg,#ff6b0018,transparent 70%)}
+.v2-studio-recent>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 8px}
+.v2-studio-recent img{inline-size:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
+.v2-studio-recent>a{color:#ffb26b;font-size:13px}
+[data-theme=light] .v2-studio-ask{background:radial-gradient(120% 140% at 0% 0%,#ff6b0018,transparent 55%),#fff}
+[data-theme=light] .v2-studio-bar{background:#fff}
+@media (max-width:640px){.v2-studio-bar{border-radius:20px}.v2-studio-ask{padding:16px}}
+.v2-studio-bar{align-items:center}.v2-studio-bar textarea{min-block-size:46px;padding-block:12px}

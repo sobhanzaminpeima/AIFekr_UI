@@ -7,6 +7,7 @@
 // /api/app/shell (shell.voice).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { listenStudioPrompt } from "@/lib/studio-prompt";
 import { toast } from "sonner";
 import Link from "@/components/site-link";
 import { useLocalState } from "@/lib/use-local-state";
@@ -201,9 +202,12 @@ function ScriptView({ v }: { v: VoiceCtx }) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const fromProject = (p: Project): Draft => ({ id: p.id, name: p.name, language: p.language, segments: paragraphs(p.text) });
-  const create = () => setDraft({ id: "", name: fa ? "پروژه صوتی تازه" : "New voice project", language: lang, segments: [""] });
-  useEffect(() => { if (query.get("new") === "1") create(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  const create = (text = "") => setDraft({ id: "", name: fa ? "پروژه صوتی تازه" : "New voice project", language: lang, segments: paragraphs(text) });
+  // A new, unsaved project with the text from the V2 prompt bar; the user still saves and generates.
+  useEffect(() => { if (query.get("new") === "1") create(query.get("prompt") || ""); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => listenStudioPrompt("voice", (t) => create(t)), [lang, fa]);
   const current = draft || (project ? fromProject(project) : null);
   const { languages, languageLabel } = catalogFor(v, current?.language || lang);
   const edit = (patch: Partial<Draft>) => current && setDraft({ ...current, ...patch });
@@ -229,7 +233,7 @@ function ScriptView({ v }: { v: VoiceCtx }) {
           <option value="">{fa ? "انتخاب پروژه" : "Choose project"}</option>
           {data!.projects.filter((p) => !p.archivedAt).map((p, _i, all) => <option key={p.id} value={p.id}>{projectLabel(p, all, fa)}</option>)}
         </select>
-        <Button variant="primary" onClick={create}>{fa ? "پروژه صوتی تازه" : "New voice project"}</Button>
+        <Button variant="primary" onClick={() => create()}>{fa ? "پروژه صوتی تازه" : "New voice project"}</Button>
       </div>
       {current ? (
         <form className="panel" onSubmit={(e) => { e.preventDefault(); void commit(current); }}>
@@ -270,7 +274,7 @@ function ScriptView({ v }: { v: VoiceCtx }) {
             </Button>
           </div>
         </form>
-      ) : <Empty onAction={create} />}
+      ) : <Empty onAction={() => create()} />}
     </>
   );
 }

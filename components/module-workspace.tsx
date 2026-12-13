@@ -24,6 +24,8 @@ import { LiveFitness } from "./live-fitness";
 import { LiveMarketplace } from "./live-marketplace";
 import { LivePlay } from "./live-play";
 import { LiveAcademy } from "./live-academy";
+import { StudioV2Frame } from "./v2-studio";
+import { useV2 } from "./v2-kit";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -445,6 +447,7 @@ export function ModuleWorkspace({
   const search = useSearchParams();
   const { fa, tl } = useApp();
   const live = !!useShell();
+  const v2 = useV2();
   const params = new URLSearchParams(search.toString());
   if (live && module.id === "image" && params.get("tab") === "character") params.set("tab", "characters");
   const view = resolveView(module, path, params);
@@ -457,7 +460,9 @@ export function ModuleWorkspace({
   }, [view.id]);
   // On aifekr.com the CRM is the account's real CRM.
   // The Video Factory uses its own compact editor frame (icon toolbar, no banner or related-sections block).
-  if (live && module.id === "factory") return <FactoryShell module={module} view={view}><LiveFactory view={view.id} /></FactoryShell>;
+  // V2: the studio's first tab sits inside the V2 studio frame (hero, prompt bar, assistant).
+  const first = view.id === module.views[0]?.id;
+  if (live && module.id === "factory") return <FactoryShell module={module} view={view}>{v2 && first ? <StudioV2Frame kind="factory"><LiveFactory view={view.id} /></StudioV2Frame> : <LiveFactory view={view.id} />}</FactoryShell>;
   if (live && module.id === "crm") return <LiveCrm module={module} view={view} />;
   if (live && module.id === "accounting") return <LiveAccounting module={module} view={view} />;
   if (live && module.id === "social") return <LiveSocial module={module} view={view} />;
@@ -531,10 +536,14 @@ function ViewContent({ module, view }: { module: ModuleSpec; view: ViewSpec }) {
   const { fa, tl } = useApp();
   // On aifekr.com the create modules show the account's real creations and generate for real.
   const live = !!useShell();
+  const v2 = useV2();
   if (live && ['image','video','music'].includes(module.id) && ['gallery','history'].includes(view.id)) return <LiveMediaLibrary type={module.id as 'image'|'video'|'music'}/>;
-  if (live && ['image','video','music'].includes(module.id) && view.kind === 'studio') return <LiveStudio tool={tools.find((x) => x.slug === 'create/' + module.id)!}/>;
+  if (live && ['image','video','music'].includes(module.id) && view.kind === 'studio') {
+    const studio = <LiveStudio tool={tools.find((x) => x.slug === 'create/' + module.id)!}/>;
+    return v2 && module.id === 'image' ? <StudioV2Frame kind="image">{studio}</StudioV2Frame> : studio;
+  }
   if (live && module.id === 'image' && view.id === 'characters') return <LiveCharacters/>;
-  if (live && module.id === 'voice') return <LiveVoice view={view.id}/>;
+  if (live && module.id === 'voice') return v2 && view.id === 'text' ? <StudioV2Frame kind="voice"><LiveVoice view={view.id}/></StudioV2Frame> : <LiveVoice view={view.id}/>;
   if (live && module.id === 'factory') return <LiveFactory view={view.id}/>;
   if(module.id==='admin-ai-courses')return <AdminCourses view={view.id}/>;
   if(module.id==='admin-academy'&&view.id==='overview')return <AdminCourses view="overview"/>;

@@ -9,6 +9,7 @@
 import { Hint } from "./factory-shell";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { listenStudioPrompt } from "@/lib/studio-prompt";
 import { toast } from "sonner";
 import Link from "@/components/site-link";
 import { useLocalState } from "@/lib/use-local-state";
@@ -403,7 +404,10 @@ function AutomaticProject({ x, onCreated, catalog }: { x: FactoryCtx; onCreated:
   const silentOnly = catalog?.capabilities?.silentOnly ?? false;
   const musicAvailable = !!catalog?.capabilities?.musicAvailable;
   const [title, setTitle] = useState("");
-  const [brief, setBrief] = useState("");
+  const query = useSearchParams();
+  const [brief, setBrief] = useState(() => query.get("prompt") || "");
+  // The V2 prompt bar above fills the topic; creating the project is still the user's submit.
+  useEffect(() => listenStudioPrompt("factory", setBrief), []);
   // YouTube-first defaults: narration on, an image for every shot, autopilot within the budget.
   const [config, setConfig] = useState<Configuration>({ ...(NEW_CONFIGURATION as unknown as Configuration), durationSeconds: 180, narration: true, imageEveryShot: true, language: lang as Configuration["language"] });
   const [style, setStyle] = useState("STICKMAN");

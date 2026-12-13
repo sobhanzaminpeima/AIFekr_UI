@@ -35,6 +35,8 @@ const json = {
     { id: "p1", title: "Test 2-bed flat", listingType: "sell", propertyType: "apartment", price: 4500000000, currency: "IRT", city: "Sample City", bedrooms: 2, status: "available" },
     { id: "p2", title: "Synthetic studio", listingType: "rent", propertyType: "apartment", price: 25000000, currency: "IRT", city: null, bedrooms: 1, status: "rented" },
   ] },
+  "/api/video-factory/catalog": { capabilities: { silentOnly: false, musicAvailable: true }, templates: [], packages: [] },
+  "/api/video-factory/economy": { quote: null, orders: [] },
   "/api/voice-studio": {
     access: { planAllowed: true, storageReady: true },
     policy: { enabled: true, paidAccess: true, version: 1, maxCharacters: 5000, maxDurationSeconds: 300, creditsPerInterval: 50, billingInterval: 30, allowedModels: ["test_model"], allowedVoices: ["v-a", "v-b"] },

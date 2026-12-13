@@ -15,6 +15,7 @@ import { useMediaTools, type Media, type MediaKind } from "./live-media";
 import { useLiveCredits } from "./live-shell-widgets";
 import { TemplateGallery } from "./live-chat";
 import { fill } from "@/lib/live-app";
+import { listenStudioPrompt } from "@/lib/studio-prompt";
 import type { Tool } from "@/mocks/catalog";
 import { failureGuidance, type MediaFailure } from "@/lib/media-outcome";
 import { CreationLibrary } from "./creation-library";
@@ -109,6 +110,8 @@ export function LiveStudio({ tool }: { tool: Tool }) {
   const [failure, setFailure] = useState<MediaFailure>("provider");
   const [advanced, setAdvanced] = useState(false);
   const [tab, setTab] = useState("prompt");
+  // The V2 prompt bar above the studio fills this form; generating still needs the price confirmation.
+  useEffect(() => (type === "image" ? listenStudioPrompt("image", (t) => { setPrompt(t); setTab("prompt"); }) : undefined), [type]);
   const [results, setResults] = useState<Creation[]>([]);
   const [upgrade, setUpgrade] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
