@@ -1002,3 +1002,6 @@
 .v2-sv-warn{margin:0;color:#ffb26b;font-size:12.5px}
 .v2-cs-camp-queue{justify-content:flex-start;align-items:flex-end;border-block-start:1px solid var(--x-line,#ffffff14);padding-block-start:12px}
 .v2-cs-camp-queue label{flex:0 0 auto}
+/* Social analytics: follower trend + KPI notes */
+.social-trend{margin-block:8px 18px}
+.panel.stat .stat-note{display:block;margin-block-start:6px;color:var(--x-text2,#9a9aa5);font-size:12px;font-weight:400}

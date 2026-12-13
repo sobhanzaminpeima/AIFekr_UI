@@ -1115,18 +1115,26 @@ function AnalyticsSummary({ data }: { data: Row }) {
   const locale = fa ? "fa-IR" : lang;
   const count = (v: unknown) => (typeof v === "number" ? v.toLocaleString(locale) : "—");
   const pct = (v: unknown) => (typeof v === "number" ? v.toLocaleString(locale, { maximumFractionDigits: 1 }) + "٪" : "—");
-  const tiles: [string, string][] = [
+  // Follower change over the tracked days. (analysis.growthRatePct compares the last week's gain with the
+  // weeks before it — not the follower growth — so it is no longer shown under that name.)
+  const delta = typeof analysis?.followerDelta === "number" ? analysis.followerDelta : null;
+  const days = typeof analysis?.daysTracked === "number" ? analysis.daysTracked : 0;
+  // LRM keeps the sign in front of the number in right-to-left text.
+  const signed = delta === null ? "—" : "\u200E" + (delta > 0 ? "+" : "") + delta.toLocaleString(locale);
+  const tiles: [string, string, string?][] = [
     [fa ? "دنبال‌کننده" : "Followers", count(current?.followersCount)],
     [fa ? "پست" : "Posts", count(current?.mediaCount)],
-    [fa ? "رشد دنبال‌کننده" : "Follower growth", pct(analysis?.growthRatePct)],
-    [fa ? "نرخ تعامل" : "Engagement rate", pct(analysis?.engagementRatePct)],
+    [fa ? "تغییر دنبال‌کننده" : "Follower change", days > 0 ? signed : "—",
+      days > 0 ? (fa ? `در ${days.toLocaleString(locale)} روز ثبت‌شده` : `over ${days} tracked days`) : (fa ? "بعد از دو روز ثبت نمایش داده می‌شود" : "Shown after two recorded days")],
+    [fa ? "نرخ تعامل" : "Engagement rate", pct(analysis?.engagementRatePct), fa ? "میانگین پست‌هایی که بازدید دارند" : "Average of posts with reach"],
   ];
   return (
     <div className="stats-grid">
-      {tiles.map(([label, value]) => (
+      {tiles.map(([label, value, note]) => (
         <div className="panel stat" key={label}>
           <span>{label}</span>
           <strong>{value}</strong>
+          {note && <small className="stat-note">{note}</small>}
         </div>
       ))}
     </div>
@@ -1146,21 +1154,21 @@ function Analytics({ report }: { report: boolean }) {
             </Button>
             <AnalyticsSummary data={state.data} />
             <h3>{fa ? "روند دنبال‌کننده" : "Follower trend"}</h3>
-            {rows(state.data.trend).length > 1 && (
-              <LineChart
+            {rows(state.data.trend).filter((t) => typeof t.followersCount === "number").length > 1 && (
+              <div className="seo-viz social-trend"><LineChart
                 labels={rows(state.data.trend).map((t) => new Date(String(t.date)).toLocaleDateString(fa ? "fa-IR" : lang))}
                 series={[{ label: fa ? "دنبال‌کننده" : "Followers", color: "var(--viz-1)", values: rows(state.data.trend).map((t) => (typeof t.followersCount === "number" ? t.followersCount : null)) }]}
-              />
+              /></div>
             )}
-            <Records
+            {rows(state.data.trend).filter((t) => typeof t.followersCount === "number").length <= 1 && <Records
               empty={fa ? "روند هر روز یک بار ثبت می‌شود؛ هنوز ثبتی برای این حساب نیست." : "The trend is recorded once a day; nothing is recorded for this account yet."}
-              items={rows(state.data.trend).length > 1 ? [] : rows(state.data.trend)}
+              items={rows(state.data.trend)}
               columns={[
                 f("date", "تاریخ", "Date"),
                 f("followersCount", "دنبال‌کننده", "Followers"),
                 f("mediaCount", "پست‌ها", "Posts"),
               ]}
-            />
+            />}
             <h3>{fa ? "آخرین پست‌ها" : "Latest posts"}</h3>
             {!!state.data.mediaError && (
               <p role="alert">{String(state.data.mediaError)}</p>
