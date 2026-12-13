@@ -4,6 +4,8 @@
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 // The CRM page wording (crmCopy from the main site), exported once for local runs.
+// Studio wording (chatCopy/createCopy/voiceCopy/factoryCopy), exported once for local runs; only sent on studio pages.
+const studio = JSON.parse(readFileSync(new URL("./studio-copy.json", import.meta.url), "utf8"));
 const crmCopy = JSON.parse(readFileSync(new URL("./crm-copy.json", import.meta.url), "utf8"));
 
 const port = Number(process.argv[2] || 3199);
@@ -29,6 +31,13 @@ createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`);
   const lang = /lang=en/.test(req.headers.cookie || "") ? "en" : url.searchParams.get("lang") || "fa";
   const body = url.pathname === "/api/app/shell" ? shell(lang) : url.pathname === "/api/public/site" ? site(lang) : null;
+  const page = (url.searchParams.get("path") || "").split("?")[0];
+  if (body && url.pathname === "/api/app/shell") {
+    const L = lang === "fa" ? "fa" : "en";
+    if (["/image/generate", "/music/generate", "/video/generate", "/create"].includes(page)) body.chat = { ...studio.chat[L], create: studio.create[L], industrySlug: null, characters: null, musicGenres: studio.chat[L].musicGenres ?? ["Pop", "Ambient"] };
+    if (page === "/voice-studio") body.voice = studio.voice[L];
+    if (page === "/video-factory") body.factory = studio.factory[L];
+  }
   res.writeHead(body ? 200 : 404, { "content-type": "application/json" });
   res.end(JSON.stringify(body ?? { error: "not mocked" }));
 }).listen(port, () => console.log(`mock main on ${port}`));

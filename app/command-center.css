@@ -842,3 +842,39 @@
 [data-theme=light] .v2-currency{color:#c25a00}
 .v2-currency{flex-wrap:nowrap;white-space:nowrap;inline-size:max-content;block-size:auto;align-self:end;justify-self:start}
 .v2-hero>.v2-currency{flex-direction:row!important;align-items:center!important;gap:8px!important}
+.v2-currency select{color-scheme:dark}
+.v2-currency select option{background:#1a1b21!important;color:#f5f5f7!important}
+[data-theme=light] .v2-currency select{color-scheme:light}
+[data-theme=light] .v2-currency select option{background:#fff!important;color:#1a1b21!important}
+/* ===== Studios (V2): one hero like the other workspaces ===== */
+/* The small title above the tabs repeats the banner; the banner becomes the hero. */
+.ccx-page .module-workspace:has(.workspace-create)>.section-title{display:none}
+.ccx-page .workspace-create>.workspace-banner{display:flex;align-items:center;justify-content:space-between;gap:clamp(24px,5vw,80px);min-block-size:170px;padding:8px 4px;border:0;background:none;box-shadow:none}
+.ccx-page .workspace-create>.workspace-banner::before{display:none}
+.ccx-page .workspace-create .workspace-banner-copy h1{font-size:clamp(30px,3vw,46px);font-weight:800;letter-spacing:-.6px}
+.ccx-page .workspace-create .workspace-banner-copy p{font-size:16px;line-height:1.9;color:var(--x-text2)}
+.ccx-page .workspace-create .workspace-banner-art{position:relative;flex:none;display:grid;place-items:center;inline-size:170px;block-size:170px;color:#ffd2ad}
+.ccx-page .workspace-create .workspace-banner-art>span{display:none}
+.ccx-page .workspace-create .workspace-banner-art::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffb26b 0,#ff6b00 28%,#7a2a00 58%,transparent 72%);box-shadow:0 0 80px -10px #ff6b00aa;animation:v2float 7s ease-in-out infinite}
+.ccx-page .workspace-create .workspace-banner-art::after{content:"";position:absolute;inset:56px -40px;border-radius:50%;border:1.5px solid #ff8a3277;transform:rotate(-14deg)}
+.ccx-page .workspace-create .workspace-banner-art svg{position:relative;inline-size:54px;block-size:54px;color:#fff;filter:drop-shadow(0 0 14px #ffb26b)}
+@media (max-width:640px){.ccx-page .workspace-create>.workspace-banner{min-block-size:0}.ccx-page .workspace-create .workspace-banner-art{inline-size:92px;block-size:92px}.ccx-page .workspace-create .workspace-banner-art::after{inset:30px -22px}.ccx-page .workspace-create .workspace-banner-art svg{inline-size:32px;block-size:32px}}
+/* Video factory: same hero line instead of the centred wordmark */
+.ccx-page .reference-factory-intro{display:flex;align-items:center;justify-content:space-between;gap:24px;min-block-size:170px;text-align:start;position:relative}
+.ccx-page .reference-factory-intro .reference-wordmark{display:none}
+.ccx-page .reference-factory-intro h1{font-size:clamp(30px,3vw,46px);font-weight:800;margin:0}
+.ccx-page .reference-factory-intro::after{content:"";flex:none;inline-size:170px;block-size:170px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ffb26b 0,#ff6b00 28%,#7a2a00 58%,transparent 72%);box-shadow:0 0 80px -10px #ff6b00aa;animation:v2float 7s ease-in-out infinite}
+@media (max-width:640px){.ccx-page .reference-factory-intro::after{inline-size:92px;block-size:92px}}
+.ccx-page .reference-factory-intro{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;column-gap:24px;row-gap:8px}
+.ccx-page .reference-factory-intro h1{grid-column:1;grid-row:1;display:flex;align-items:center;gap:14px;justify-content:flex-start}
+.ccx-page .reference-factory-intro>p{grid-column:1;grid-row:2;margin:0;font-size:16px;color:var(--x-text2)}
+.ccx-page .reference-factory-intro::after{grid-column:2;grid-row:1/3}
+.ccx-page .workspace-create .workspace-banner-art{background:none!important;border:0!important;box-shadow:none!important;overflow:visible}
+.ccx-page .reference-factory-intro{max-inline-size:none;margin-inline:0;justify-items:start;text-align:start}
+.ccx-page .reference-factory-intro h1,.ccx-page .reference-factory-intro>p{justify-self:start;text-align:start}
+.ccx-page .workspace-create .workspace-banner-art::after{background:none!important;box-shadow:none!important;backdrop-filter:none!important}
+.ccx-page .workspace-create .workspace-banner-art::before{backdrop-filter:none!important;border:0!important}
+/* The first section title inside a studio repeats the hero; hide it. */
+.ccx-page .workspace-create .workspace-body .section-title:first-child{display:none}
+.ccx-page .workspace-create>.workspace-banner{overflow:visible!important;border-radius:0!important}
+@media (max-width:640px){.ccx-page .workspace-create .workspace-banner-art{position:relative!important;inset:auto!important;transform:none!important;opacity:1!important;inline-size:84px!important;block-size:84px!important;margin:0!important;order:-1}.ccx-page .workspace-create>.workspace-banner{gap:16px;padding-inline:0}.ccx-page .workspace-create .workspace-banner-art::after{inset:28px -18px}}
