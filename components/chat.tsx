@@ -8,6 +8,7 @@ import { Button, copy, Icon, Modal } from "./ui";
 import * as api from "@/lib/api/client";
 import { toast } from "sonner";
 import { ActionCard, Answer, dataSourceLabel, MediaResult, MediaSettings, PromptBoxCard, TemplateGallery, useLiveChat, type LiveMessage } from "./live-chat";
+import { isImageRequest } from "@/lib/image-intent";
 import { composerShouldReset } from "@/lib/chat-composer";
 import { LiveTalk } from "./live-talk";
 type Message = { role: "user" | "assistant"; text: string };
@@ -41,7 +42,13 @@ export function Chat({ persona }: { persona?: string }) {
   const videoOn = process.env.NEXT_PUBLIC_CHAT_VIDEO === "1";
   const chooseMode = (key: string) => { setMode(key); if (live) lc.setMediaType(key === "image" || key === "video" || key === "music" ? key : "chat"); };
   function liveSubmit() {
-    if (lc.mediaType === "chat") void lc.send(prompt);
+    // "یه عکس از ... بساز" in plain chat: make the picture right here, like the image mode would.
+    if (lc.mediaType === "chat" && !lc.documents.length && isImageRequest(prompt)) {
+      const cost = lc.mediaCost("image");
+      toast(fa ? `در حال ساخت تصویر${typeof cost === "number" ? ` — ${n(cost)} کردیت` : ""}` : `Making the image${typeof cost === "number" ? ` — ${cost} credits` : ""}`);
+      void lc.generate(prompt, "image");
+    }
+    else if (lc.mediaType === "chat") void lc.send(prompt);
     else void lc.generate(prompt);
     setPrompt("");
   }

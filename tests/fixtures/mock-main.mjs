@@ -34,7 +34,7 @@ createServer((req, res) => {
   const page = (url.searchParams.get("path") || "").split("?")[0];
   if (body && url.pathname === "/api/app/shell") {
     const L = lang === "fa" ? "fa" : "en";
-    if (["/image/generate", "/music/generate", "/video/generate", "/create"].includes(page)) body.chat = { ...studio.chat[L], create: studio.create[L], industrySlug: null, characters: null, musicGenres: studio.chat[L].musicGenres ?? ["Pop", "Ambient"] };
+    if (["/image/generate", "/music/generate", "/video/generate", "/create"].includes(page) || (process.env.MOCK_CHAT === "1" && (page === "/chat" || page.startsWith("/chat/")))) body.chat = { ...studio.chat[L], create: studio.create[L], industrySlug: null, characters: null, musicGenres: studio.chat[L].musicGenres ?? ["Pop", "Ambient"] };
     if (page === "/voice-studio") body.voice = studio.voice[L];
     if (page === "/video-factory") body.factory = studio.factory[L];
   }

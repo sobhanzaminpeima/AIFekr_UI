@@ -219,21 +219,23 @@ export function useLiveChat(conversationFromPath: string | null) {
     void fetch("/api/create/chat/messages", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ conversationId: convId, role, content: JSON.stringify({ __media: role, ...payload }) }) }).catch(() => {});
   };
   const setMedia = (id: string, media: Media) => setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, media } : m)));
-  async function generate(text: string) {
-    if (!chat || !text.trim() || streaming || generating || mediaType === "chat") return;
-    if (mediaType === "image" && settings.puter && !window.puter) return void toast.error(s("Could not connect to Puter"));
-    const settingsPayload = tools.settingsPayload();
-    const attachments = mediaType !== "music" ? sourceImages : [];
+  /** `as` makes one picture from plain chat ("یه عکس بساز") without switching the composer's mode. */
+  async function generate(text: string, as?: "image") {
+    const kind = as ?? mediaType;
+    if (!chat || !text.trim() || streaming || generating || kind === "chat") return;
+    if (kind === "image" && settings.puter && !window.puter) return void toast.error(s("Could not connect to Puter"));
+    const settingsPayload = tools.settingsPayload(kind);
+    const attachments = kind !== "music" ? sourceImages : [];
     const answerId = uid();
     setMessages((prev) => [...prev, { id: uid(), role: "user", content: text, display: text, suggestions: [], promptBox: null, attachments }, { id: answerId, role: "assistant", content: "", display: "", suggestions: [], promptBox: null, media: { pending: true } }]);
     setSourceImages([]);
     setGenerating(true);
     const convId = await ensureConversation(text);
-    if (convId) saveTurn(convId, "user", { text, sourceImageUrls: attachments, settings: settingsPayload, mediaType });
+    if (convId) saveTurn(convId, "user", { text, sourceImageUrls: attachments, settings: settingsPayload, mediaType: kind });
     await tools.run(text, attachments, {
       onPending: (media) => setMedia(answerId, media),
       onDone: ({ requiresUpgrade: _upgrade, ...media }) => { setMedia(answerId, media); if (convId) saveTurn(convId, "assistant", media); },
-    });
+    }, kind);
     setGenerating(false);
   }
   const chatCost = model === "auto" ? baseCost : providers.find((p) => p.model === model)?.creditCost ?? null;

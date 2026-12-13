@@ -44,7 +44,7 @@ declare global {
 type Handlers = { onPending: (media: Media) => void; onDone: (media: Media) => void };
 
 /** Options, uploads and generation for one media kind (or "chat", which turns the media parts off). */
-export function useMediaTools(chat: ChatData | null, kind: MediaKind | "chat", lang: Locale, s: (en: string, values?: Record<string, string | number>) => string) {
+export function useMediaTools(chat: ChatData | null, kindOf: MediaKind | "chat", lang: Locale, s: (en: string, values?: Record<string, string | number>) => string) {
   const [imageProviders, setImageProviders] = useState<{ id: string; name: string }[]>([]);
   const [videoProviders, setVideoProviders] = useState<{ id: string; name: string }[]>([]);
   const [settings, setSettings] = useState<MediaSettings>({ imageStyle: "realistic", imageRatio: "1:1", imageQuality: "standard", imageCount: 1, imageProvider: "", videoStyle: chat?.videoStyles[0]?.value ?? "", videoDuration: 5, videoRatio: "16:9", videoProvider: "", musicGenre: chat?.musicGenres[0] ?? "", musicDuration: 30, puter: false });
@@ -77,9 +77,9 @@ export function useMediaTools(chat: ChatData | null, kind: MediaKind | "chat", l
     return () => running.forEach(clearInterval);
   }, [chat]);
   useEffect(() => {
-    if (!chat || kind === "chat" || kind === "music") { setTemplates([]); return; }
-    fetch(`/api/prompts?toolType=${kind}`).then((r) => r.json()).then((d) => setTemplates(d.prompts || [])).catch(() => {});
-  }, [chat, kind]);
+    if (!chat || kindOf === "chat" || kindOf === "music") { setTemplates([]); return; }
+    fetch(`/api/prompts?toolType=${kindOf}`).then((r) => r.json()).then((d) => setTemplates(d.prompts || [])).catch(() => {});
+  }, [chat, kindOf]);
   // The free image mode needs Puter's script, loaded only when that mode is chosen.
   useEffect(() => {
     if (!settings.puter || window.puter) { if (window.puter) setPuterReady(true); return; }
@@ -91,14 +91,17 @@ export function useMediaTools(chat: ChatData | null, kind: MediaKind | "chat", l
   }, [settings.puter]);
 
   const refLimit = plan && plan !== "FREE" ? 7 : 2;
-  const mediaCost = () => {
+  // `as` lets plain chat make one picture in place without switching the composer to image mode.
+  const mediaCost = (as?: MediaKind) => {
     const v = settings;
+    const kind = as ?? kindOf;
     if (kind === "chat") return 0;
     return approvedMediaCost(costs, kind, v.imageQuality, v.imageCount, kind === "video" ? v.videoDuration : v.musicDuration);
   };
   /** The settings sent with a generation, as the classic chat records them. */
-  const settingsPayload = () => {
+  const settingsPayload = (as?: MediaKind) => {
     const v = settings;
+    const kind = as ?? kindOf;
     return kind === "image" ? { style: v.imageStyle, ratio: v.imageRatio, quality: v.imageQuality, count: v.imageCount } : kind === "video" ? { style: v.videoStyle, duration: v.videoDuration, ratio: v.videoRatio } : { genre: v.musicGenre, duration: v.musicDuration };
   };
 
@@ -114,9 +117,10 @@ export function useMediaTools(chat: ChatData | null, kind: MediaKind | "chat", l
   }
 
   /** Runs one generation with the current settings; results arrive through the handlers. */
-  async function run(text: string, attachments: string[], h: Handlers) {
+  async function run(text: string, attachments: string[], h: Handlers, as?: MediaKind) {
+    const kind = as ?? kindOf;
     if (kind === "chat") return;
-    if (mediaCost() === null) return h.onDone({ error: lang === "fa" ? "هزینه دریافت نشد؛ صفحه را تازه کنید." : "Cost unavailable. Refresh the page.", failure: "disabled" });
+    if (mediaCost(kind) === null) return h.onDone({ error: lang === "fa" ? "هزینه دریافت نشد؛ صفحه را تازه کنید." : "Cost unavailable. Refresh the page.", failure: "disabled" });
     const v = settings;
     try {
       if (kind === "image") {
@@ -171,7 +175,7 @@ export function useMediaTools(chat: ChatData | null, kind: MediaKind | "chat", l
   }
   function pickTemplate(tpl: Template) {
     const text = lang === "de" && tpl.contentDe ? tpl.contentDe : lang !== "fa" && tpl.contentEn ? tpl.contentEn : tpl.content;
-    if (kind === "image" && chat?.referenceRequiredCategories.includes(tpl.category)) {
+    if (kindOf === "image" && chat?.referenceRequiredCategories.includes(tpl.category)) {
       setSettings((v) => ({ ...v, puter: false }));
       if (!sourceImages.length) toast(s("This prompt applies to your own photo — upload a reference photo"), { icon: "📷" });
     }

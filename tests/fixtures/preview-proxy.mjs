@@ -5,7 +5,7 @@ import { createServer, request } from "node:http";
 
 const [port, ui] = [Number(process.argv[2] || 3150), Number(process.argv[3] || 3148)];
 const json = {
-  "/api/credits/costs": { costs: { chat: 2 } },
+  "/api/credits/costs": { costs: { chat: 2, image_standard: 5, image_hd: 10 } },
   "/api/app/dashboard": { firstName: null, recent: [], usage: { days: [3, 5, 2, 8, 4, 6, 9], thisWeek: 28, lastWeek: 19 }, commissionPercent: 0 },
   "/api/credits/usage-summary": { wallets: { aiCredits: 1240, mediaCredits: 300, voiceMinutes: 12 }, breakdown: [{ type: "voice_studio", count: 14, creditsSpent: 700 }, { type: "chat", count: 40, creditsSpent: 80 }], totalCreditsSpent30d: 780, sinceIso: "2026-11-12T00:00:00.000Z" },
   "/api/crm/contacts": { contacts: [
@@ -94,7 +94,7 @@ createServer((req, res) => {
       { id: "u2", title: "Synthetic studio B", currency: "IRT", bookedNights: 17, occupancyPercent: 57, gross: 12000000, expenseTotal: 2500000, netProfit: 9500000, managementFee: 2400000, ownerShare: 7100000, owner: null, icalConnected: false, bookings: [] }] }));
   }
   // Synthetic image generation (returns a bundled picture) and brand-memory save.
-  if (path === "/api/image/generate" && req.method === "POST") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ images: [{ id: "img1", url: "/art/student-hero.webp" }], credits_used: 5 })); }
+  if (path === "/api/image/generate" && req.method === "POST") { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ images: [{ id: "img1", url: `http://${req.headers.host}/art/student-hero.webp` }], credits_used: 5 })); }
   if (path === "/api/social/brand-profile" && req.method === "POST") { req.resume(); res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ ok: true })); }
   // Synthetic content-studio projects, kept in memory for this proxy run.
   if (path.startsWith("/api/social/content-projects") || path === "/api/social/source-extract") {
