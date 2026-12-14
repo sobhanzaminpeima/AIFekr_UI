@@ -1,0 +1,88 @@
+/* AIFekr Trade — MetaTrader-style workspace in the V2 design tokens. */
+.trd{display:flex;flex-direction:column;gap:10px;color:var(--text-primary);font-family:var(--font-sans);min-height:calc(100vh - 40px);padding:10px}
+.trd button{font:inherit;color:inherit;cursor:pointer}
+.trd-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface,#ffffff06)}
+.trd-brand{display:flex;align-items:center;gap:8px;flex:1;min-width:220px}
+.trd-brand strong{font-size:16px}
+.trd-paper{font-size:12px;color:var(--orange);background:#f5a36b1a;border:1px solid #f5a36b40;padding:2px 8px;border-radius:999px}
+.trd-demo{font-size:12px;color:var(--blue);border:1px solid var(--border-strong);padding:2px 8px;border-radius:999px}
+.trd-tf{display:flex;gap:2px;border:1px solid var(--border);border-radius:8px;padding:2px}
+.trd-tf button,.trd-tabs button{background:none;border:0;padding:5px 10px;border-radius:6px;font-size:13px;color:var(--text-secondary)}
+.trd-tf button.on,.trd-tabs button.on{background:var(--primary);color:#fff}
+.trd-score{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary)}
+.trd-score b{font-size:18px;color:var(--lime)}
+.trd-btn{border:1px solid var(--border-strong);background:#ffffff08;border-radius:8px;padding:7px 12px;font-size:13px}
+.trd-btn.primary{background:var(--brand-gradient,var(--primary));border-color:transparent;color:#fff}
+.trd-btn.small{padding:3px 8px;font-size:12px}.trd-btn.wide{width:100%}
+.trd-btn:disabled{opacity:.5;cursor:not-allowed}
+.trd-error{background:#f888881a;border:1px solid #f8888855;color:var(--danger);padding:8px 12px;border-radius:8px;display:flex;justify-content:space-between}
+.trd-error button{background:none;border:0}
+.trd-grid{display:grid;grid-template-columns:250px minmax(0,1fr) 330px;gap:10px;min-height:460px}
+.trd-watch,.trd-main,.trd-side,.trd-box{border:1px solid var(--border);border-radius:12px;background:var(--surface,#ffffff05);min-width:0}
+.trd-watch h3{font-size:13px;margin:0;padding:10px 12px;border-bottom:1px solid var(--border);color:var(--text-secondary)}
+.trd-watch ul{list-style:none;margin:0;padding:4px;overflow:auto;max-height:520px}
+.trd-watch li button{width:100%;display:grid;grid-template-columns:1fr 60px auto;align-items:center;gap:6px;background:none;border:0;padding:7px 8px;border-radius:8px;text-align:start}
+.trd-watch li button.on,.trd-watch li button:hover{background:#ea580c1f}
+.trd-watch .sym,.trd-watch .px{display:flex;flex-direction:column;line-height:1.25}
+.trd-watch .px{align-items:flex-end;font-variant-numeric:tabular-nums}
+.trd-watch small{font-size:11px;color:var(--text-muted)}
+.trd-spark{width:60px;height:20px}
+.pos{color:var(--success)!important}.neg{color:var(--danger)!important}.warn{color:var(--orange)}
+.trd-main{display:flex;flex-direction:column}
+.trd-chart-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--border)}
+.trd-last{font-variant-numeric:tabular-nums;font-weight:700}
+.trd-age{margin-inline-start:auto;font-size:12px;color:var(--text-muted)}.trd-age.stale{color:var(--danger)}
+.trd-chart{width:100%;height:100%;min-height:400px;flex:1;direction:ltr}
+.trd-grid line.trd-grid,.trd-chart .trd-grid{stroke:var(--border);stroke-width:1}
+.trd-axis{fill:var(--text-muted);font-size:11px;font-family:var(--font-sans)}
+.trd-tag{fill:#fff;font-size:10px;font-family:var(--font-sans)}
+.trd-up line,.trd-up rect{stroke:var(--success);fill:var(--success)}
+.trd-down line,.trd-down rect{stroke:var(--danger);fill:var(--danger)}
+.trd-side{display:flex;flex-direction:column}
+.trd-side .trd-tabs,.trd-box .trd-tabs{display:flex;gap:2px;padding:6px;border-bottom:1px solid var(--border)}
+.trd-pane{padding:12px;display:flex;flex-direction:column;gap:10px;overflow:auto;max-height:560px}
+.trd-field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-secondary)}
+.trd-field input,.trd-journal input,.trd-journal select{background:#ffffff0a;border:1px solid var(--border-strong);border-radius:8px;padding:7px 9px;color:var(--text-primary);font:inherit;font-size:13px}
+.trd-hint{font-size:12px;color:var(--text-muted);margin:0;line-height:1.7}
+.trd-report{display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:1.8}
+.trd-report p{margin:0}.trd-report .pre{white-space:pre-wrap}
+.trd-report details{border:1px solid var(--border);border-radius:8px;padding:6px 10px}
+.trd-report details.withheld summary{color:var(--orange)}
+.trd-stance{padding:6px 10px;border-radius:8px;background:#89bdd71a}
+.trd-scn{border-inline-start:3px solid var(--primary);padding:4px 10px;background:#ffffff05;border-radius:6px}
+.trd-scn em{font-style:normal;color:var(--text-secondary);margin-inline-start:8px;font-size:12px}
+.trd-scn small{color:var(--text-muted)}
+.trd-ev{margin:0;padding-inline-start:16px;font-size:12px}.trd-ev small{color:var(--text-muted)}
+.trd-disc{font-size:11px;color:var(--text-muted);line-height:1.7;margin:0}
+.trd-disc.foot{text-align:center;padding:0 12px 10px}
+.trd-kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.trd-kpis div{border:1px solid var(--border);border-radius:8px;padding:8px;display:flex;flex-direction:column}
+.trd-kpis span,.trd-kpis small{font-size:11px;color:var(--text-muted)}.trd-kpis b{font-size:18px}
+.trd-sim .bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:var(--border)}
+.trd-sim .bar i{display:block}.t{background:var(--success)}.s{background:var(--danger)}.o{background:var(--text-muted)}
+.trd-sim ul{list-style:none;padding:0;margin:10px 0;font-size:13px;display:grid;gap:4px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:6px}
+.trd-box{min-height:120px}
+.trd-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.trd-table th,.trd-table td{padding:6px 10px;border-bottom:1px solid var(--border);text-align:start}
+.trd-table th{color:var(--text-muted);font-weight:500;font-size:12px}
+.trd-empty{color:var(--text-muted);font-size:13px;padding:14px;margin:0;text-align:center}
+.trd-journal{padding:8px;display:grid;gap:6px}
+.trd-jrow{display:grid;grid-template-columns:140px 120px 1fr;gap:8px;align-items:center;font-size:13px}
+.trd-modal{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:80;padding:16px}
+.trd-ticket{width:min(520px,100%);background:var(--bg);border:1px solid var(--border-strong);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;max-height:90vh;overflow:auto}
+.trd-ticket header{display:flex;justify-content:space-between;align-items:center}
+.trd-ticket header button{background:none;border:0;font-size:20px}
+.trd-side-toggle{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.trd-side-toggle button{border:1px solid var(--border-strong);background:none;border-radius:8px;padding:8px}
+.trd-side-toggle .on.buy{background:#62cf9433;border-color:var(--success)}.trd-side-toggle .on.sell{background:#f8888833;border-color:var(--danger)}
+.trd-row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.trd-actions{display:flex;gap:8px;flex-wrap:wrap}
+.trd-check{border:1px solid var(--border-strong);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.trd-check.PASS{border-color:var(--success)}.trd-check.BLOCK{border-color:var(--danger)}
+.trd-check .v{font-weight:700}.trd-check.PASS .v{color:var(--success)}.trd-check.BLOCK .v{color:var(--danger)}
+.trd-check ul{margin:0;padding-inline-start:16px;font-size:13px;line-height:1.8}
+.trd-nudge{background:#f5a36b1a;border:1px solid var(--orange);border-radius:10px;padding:10px;font-size:13px}
+.trd-nudge p{margin:0 0 8px}.trd-nudge div{display:flex;gap:8px}
+@media (max-width:1100px){.trd-grid{grid-template-columns:220px minmax(0,1fr)}.trd-side{grid-column:1/-1}}
+@media (max-width:720px){.trd-grid{grid-template-columns:1fr}.trd-watch ul{max-height:220px}.trd-chart{min-height:280px}.trd-row3{grid-template-columns:1fr}.trd-jrow{grid-template-columns:1fr}.trd-table{font-size:12px}.trd-box{overflow-x:auto}}

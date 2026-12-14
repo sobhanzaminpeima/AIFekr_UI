@@ -1,0 +1,347 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useApp } from "./providers";
+
+/**
+ * AIFekr Trade: a MetaTrader-style workspace (watchlist, chart, analysis, toolbox) that never places
+ * a real order. The order ticket only opens paper positions kept in this browser.
+ */
+
+type Candle = { t: number; o: number; h: number; l: number; c: number };
+type Row = { symbol: string; label: string; class: string; last: number | null; changePct: number | null; spark: number[]; asOf: string | null };
+type Side = "buy" | "sell";
+type Check = { verdict: "PASS" | "BLOCK"; reasons: string[]; warnings: string[]; rewardRisk: number | null; size: { qty: number; riskAtStop: number } };
+type Sim = { pTarget: number; pStop: number; pOpen: number; replays: number };
+type Evidence = { id: string; label: string; value: number | string; unit?: string; source: string };
+type Report = { sections: { id: string; title: string; text: string; status: string }[]; summary: string; stance: string; scenarios: { name: string; likelihood: string; why: string; invalidation: string }[]; evidence: Evidence[]; disclaimer: string };
+type Position = { id: string; symbol: string; side: Side; qty: number; entry: number; stop: number; target: number; openedAt: number; closedAt?: number; exit?: number; r?: number; note?: string; mood?: string };
+type Settings = { equity: number; riskPct: number; dailyLossLimitPct: number; maxTradesPerDay: number; minRewardRisk: number };
+
+const INTERVALS = ["15min", "1h", "4h", "1day"] as const;
+const DISCLAIMER = "این محتوا تحلیلی و آموزشی است و توصیهٔ سرمایه‌گذاری نیست. عملکرد گذشته تضمین آینده نیست. معامله می‌تواند به از دست رفتن تمام سرمایه منجر شود. AIFekr هیچ معامله‌ای به جای شما انجام نمی‌دهد.";
+const DEFAULTS: Settings = { equity: 10_000, riskPct: 1, dailyLossLimitPct: 3, maxTradesPerDay: 3, minRewardRisk: 1.5 };
+/** Account value of a 1.0 price move per unit, and the smallest quantity step, per market class. */
+const CONTRACT: Record<string, { valuePerPoint: number; qtyStep: number; unit: string }> = {
+  forex: { valuePerPoint: 100_000, qtyStep: 0.01, unit: "لات" },
+  metal: { valuePerPoint: 100, qtyStep: 0.01, unit: "لات" },
+  crypto: { valuePerPoint: 1, qtyStep: 0.0001, unit: "واحد" },
+  stock: { valuePerPoint: 1, qtyStep: 1, unit: "سهم" },
+};
+
+// ── demo data (local prototype only; live mode reads /api/trade) ─────────────
+const DEMO: { symbol: string; label: string; class: string; base: number }[] = [
+  { symbol: "EURUSD", label: "یورو / دلار", class: "forex", base: 1.085 },
+  { symbol: "GBPUSD", label: "پوند / دلار", class: "forex", base: 1.27 },
+  { symbol: "USDJPY", label: "دلار / ین", class: "forex", base: 151.2 },
+  { symbol: "XAUUSD", label: "طلا", class: "metal", base: 2630 },
+  { symbol: "BTCUSD", label: "بیت‌کوین", class: "crypto", base: 98_000 },
+  { symbol: "ETHUSD", label: "اتریوم", class: "crypto", base: 3600 },
+  { symbol: "SPY", label: "S&P 500 (SPY)", class: "stock", base: 590 },
+  { symbol: "NVDA", label: "انویدیا", class: "stock", base: 138 },
+];
+function demoCandles(symbol: string, n = 160): Candle[] {
+  let seed = [...symbol].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) >>> 0;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  let p = DEMO.find((d) => d.symbol === symbol)?.base ?? 100;
+  const start = Date.UTC(2026, 11, 8);
+  return Array.from({ length: n }, (_, i) => {
+    const o = p, c = o * (1 + (rnd() - 0.49) * 0.008);
+    p = c;
+    return { t: start + i * 3_600_000, o, h: Math.max(o, c) * (1 + rnd() * 0.002), l: Math.min(o, c) * (1 - rnd() * 0.002), c };
+  });
+}
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+const dp = (x: number) => (x >= 1000 ? 2 : x >= 10 ? 3 : 5);
+const fmt = (x: number | null | undefined, d?: number) => (x == null || !Number.isFinite(x) ? "—" : x.toLocaleString("en-US", { minimumFractionDigits: d ?? dp(x), maximumFractionDigits: d ?? dp(x) }));
+const pct = (x: number) => `${(x * 100).toFixed(1)}٪`;
+function useStored<T>(key: string, initial: T): [T, (v: T) => void] {
+  const [v, setV] = useState<T>(initial);
+  useEffect(() => { try { const raw = localStorage.getItem(key); if (raw) setV(JSON.parse(raw)); } catch { /* keep default */ } }, [key]);
+  const set = useCallback((next: T) => { setV(next); try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* storage full */ } }, [key]);
+  return [v, set];
+}
+async function api<T>(url: string, body?: unknown): Promise<T> {
+  const r = await fetch(url, { method: body ? "POST" : "GET", credentials: "include", cache: "no-store", headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  return j as T;
+}
+function localCheck(side: Side, entry: number, stop: number, target: number, s: Settings, cls: string, todayR: number, tradesToday: number): Check {
+  const { valuePerPoint, qtyStep } = CONTRACT[cls] ?? CONTRACT.stock;
+  const reasons: string[] = [], warnings: string[] = [];
+  const perUnit = Math.abs(entry - stop) * valuePerPoint;
+  const qty = perUnit > 0 ? Math.floor((s.equity * s.riskPct) / 100 / perUnit / qtyStep + 1e-9) * qtyStep : 0;
+  if (side === "buy" ? stop >= entry : stop <= entry) reasons.push("حد ضرر سمت اشتباه ورود است");
+  if (side === "buy" ? target <= entry : target >= entry) reasons.push("هدف سمت اشتباه ورود است");
+  const rr = Math.abs(target - entry) / Math.abs(entry - stop || 1);
+  if (rr < s.minRewardRisk) reasons.push(`نسبت ریوارد به ریسک ${rr.toFixed(2)} کمتر از حداقل ${s.minRewardRisk} است`);
+  if (todayR * s.riskPct <= -s.dailyLossLimitPct) reasons.push("به حد زیان روزانه رسیده‌ای؛ تا فردا معامله‌ای ثبت نمی‌شود");
+  if (tradesToday >= s.maxTradesPerDay) reasons.push(`امروز ${tradesToday} معامله کرده‌ای؛ سقف تو ${s.maxTradesPerDay} است`);
+  if (qty <= 0) reasons.push("با این حد ضرر حتی کوچک‌ترین حجم هم از بودجهٔ ریسک بیشتر است");
+  return { verdict: reasons.length ? "BLOCK" : "PASS", reasons, warnings, rewardRisk: rr, size: { qty: Number(qty.toFixed(6)), riskAtStop: qty * perUnit } };
+}
+
+// ── chart ────────────────────────────────────────────────────────────────────
+function CandleChart({ candles, lines }: { candles: Candle[]; lines: { price: number; color: string; label: string }[] }) {
+  const view = candles.slice(-110);
+  if (!view.length) return <div className="trd-empty">داده‌ای برای نمایش نیست</div>;
+  const W = 1000, H = 430, padR = 74, padT = 14, padB = 22;
+  const prices = [...view.flatMap((c) => [c.h, c.l]), ...lines.map((l) => l.price)];
+  const max = Math.max(...prices), min = Math.min(...prices), span = max - min || 1;
+  const y = (p: number) => padT + ((max - p) / span) * (H - padT - padB);
+  const step = (W - padR) / view.length, bw = Math.max(1.5, step * 0.62);
+  const ticks = Array.from({ length: 6 }, (_, i) => min + (span * i) / 5);
+  return (
+    <svg className="trd-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="نمودار کندل">
+      {ticks.map((p) => (
+        <g key={p}><line x1={0} x2={W - padR} y1={y(p)} y2={y(p)} className="trd-grid" /><text x={W - padR + 6} y={y(p) + 4} className="trd-axis">{fmt(p)}</text></g>
+      ))}
+      {view.map((c, i) => {
+        const x = i * step + step / 2, up = c.c >= c.o;
+        return (
+          <g key={c.t} className={up ? "trd-up" : "trd-down"}>
+            <line x1={x} x2={x} y1={y(c.h)} y2={y(c.l)} />
+            <rect x={x - bw / 2} y={y(Math.max(c.o, c.c))} width={bw} height={Math.max(1, Math.abs(y(c.o) - y(c.c)))} />
+          </g>
+        );
+      })}
+      {lines.map((l) => (
+        <g key={l.label}><line x1={0} x2={W - padR} y1={y(l.price)} y2={y(l.price)} stroke={l.color} strokeDasharray="6 4" strokeWidth={1.4} />
+          <rect x={W - padR + 2} y={y(l.price) - 9} width={padR - 4} height={18} rx={4} fill={l.color} /><text x={W - padR + 6} y={y(l.price) + 4} className="trd-tag">{l.label} {fmt(l.price)}</text></g>
+      ))}
+    </svg>
+  );
+}
+function Spark({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const max = Math.max(...values), min = Math.min(...values), s = max - min || 1;
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * 60},${18 - ((v - min) / s) * 16}`).join(" ");
+  return <svg className="trd-spark" viewBox="0 0 60 20" aria-hidden><polyline points={pts} fill="none" stroke={values.at(-1)! >= values[0] ? "var(--success)" : "var(--danger)"} strokeWidth={1.4} /></svg>;
+}
+
+// ── workspace ────────────────────────────────────────────────────────────────
+export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
+  const { tl } = useApp();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [symbol, setSymbol] = useState("XAUUSD");
+  const [interval, setTf] = useState<(typeof INTERVALS)[number]>("1h");
+  const [candles, setCandles] = useState<Candle[]>([]);
+  const [ageMin, setAgeMin] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [tab, setTab] = useState<"analysis" | "risk" | "sim">("analysis");
+  const [toolbox, setToolbox] = useState<"positions" | "history" | "journal">("positions");
+  const [settings, setSettings] = useStored<Settings>("aifekr-trade-settings", DEFAULTS);
+  const [positions, setPositions] = useStored<Position[]>("aifekr-trade-paper", []);
+  const [ticket, setTicket] = useState(false);
+  const [side, setSide] = useState<Side>("buy");
+  const [stop, setStop] = useState("");
+  const [target, setTarget] = useState("");
+  const [check, setCheck] = useState<Check | null>(null);
+  const [sim, setSim] = useState<Sim | null>(null);
+  const [question, setQuestion] = useState("");
+  const [report, setReport] = useState<Report | null>(null);
+  const [busy, setBusy] = useState("");
+  const [nudge, setNudge] = useState("");
+
+  const meta = rows.find((r) => r.symbol === symbol);
+  const last = candles.at(-1)?.c ?? null;
+  const cls = meta?.class ?? "stock";
+  const today = new Date().toISOString().slice(0, 10);
+  const todays = positions.filter((p) => new Date(p.openedAt).toISOString().slice(0, 10) === today);
+  const todayR = todays.reduce((a, p) => a + (p.r ?? 0), 0);
+  const lastLoss = positions.filter((p) => p.r !== undefined && p.r < 0).sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0))[0];
+  const open = positions.filter((p) => p.closedAt === undefined);
+  const closed = positions.filter((p) => p.closedAt !== undefined).sort((a, b) => b.closedAt! - a.closedAt!);
+  const discipline = useMemo(() => {
+    let s = 60 + (todays.length <= settings.maxTradesPerDay ? 10 : -20) + (todays.every((p) => p.note) ? 15 : 0) + (todayR * settings.riskPct > -settings.dailyLossLimitPct ? 10 : -15);
+    if (!todays.length) s += 5;
+    return Math.max(0, Math.min(100, s));
+  }, [todays, todayR, settings]);
+
+  // watchlist
+  useEffect(() => {
+    if (demo) { setRows(DEMO.map((d) => { const c = demoCandles(d.symbol); const l = c.at(-1)!.c, p = c.at(-2)!.c; return { symbol: d.symbol, label: d.label, class: d.class, last: l, changePct: (l / p - 1) * 100, spark: c.slice(-20).map((x) => x.c), asOf: null }; })); return; }
+    api<{ universe: Row[] }>(`/api/trade/market?interval=${interval}`).then((j) => setRows(j.universe)).catch((e) => setError(e.message));
+  }, [demo, interval]);
+  // chart
+  useEffect(() => {
+    setCheck(null); setSim(null); setReport(null);
+    if (demo) { setCandles(demoCandles(symbol)); setAgeMin(12); return; }
+    api<{ candles: Candle[]; ageMin: number | null }>(`/api/trade/market?symbol=${symbol}&interval=${interval}`).then((j) => { setCandles(j.candles); setAgeMin(j.ageMin); }).catch((e) => setError(e.message));
+  }, [demo, symbol, interval]);
+  // F9 opens the ticket, as in MetaTrader.
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "F9") { e.preventDefault(); setTicket(true); } if (e.key === "Escape") setTicket(false); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
+  // A suggested stop/target from recent volatility (1 and 2 average bar ranges).
+  useEffect(() => {
+    if (!last || !candles.length) return;
+    const rng = candles.slice(-14).reduce((a, c) => a + (c.h - c.l), 0) / Math.min(14, candles.length);
+    setStop((side === "buy" ? last - rng * 1.5 : last + rng * 1.5).toFixed(dp(last)));
+    setTarget((side === "buy" ? last + rng * 3 : last - rng * 3).toFixed(dp(last)));
+  }, [last, side, candles]);
+
+  const entry = last ?? 0, s = Number(stop), tg = Number(target);
+  async function runCheck() {
+    if (!last) return;
+    setBusy("check");
+    const minutesSinceLastLoss = lastLoss?.closedAt ? (Date.now() - lastLoss.closedAt) / 60_000 : undefined;
+    try {
+      const c = demo ? localCheck(side, entry, s, tg, settings, cls, todayR, todays.length) : await api<Check>("/api/trade/check", {
+        side, entry, stop: s, target: tg, equity: settings.equity, riskPct: settings.riskPct, ...CONTRACT[cls] && { valuePerPoint: CONTRACT[cls].valuePerPoint, qtyStep: CONTRACT[cls].qtyStep },
+        rules: { maxRiskPct: settings.riskPct, dailyLossLimitPct: settings.dailyLossLimitPct, maxTradesPerDay: settings.maxTradesPerDay, minRewardRisk: settings.minRewardRisk },
+        state: { realizedTodayPct: todayR * settings.riskPct, tradesToday: todays.length, ...(minutesSinceLastLoss !== undefined ? { minutesSinceLastLoss } : {}) },
+      });
+      if (minutesSinceLastLoss !== undefined && minutesSinceLastLoss < 15) setNudge(`${Math.round(minutesSinceLastLoss)} دقیقه از باخت قبلی گذشته. این الگو معمولاً معاملهٔ انتقامی است. ۱۰ دقیقه صبر کنی؟`);
+      setCheck(c);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
+  }
+  async function runSim() {
+    if (!last) return;
+    setBusy("sim"); setTab("sim");
+    try {
+      if (demo) {
+        // Same idea as the server: resample this chart's own bars, stop counted first.
+        const shapes = candles.slice(1).map((b, i) => ({ h: b.h / candles[i].c, l: b.l / candles[i].c, c: b.c / candles[i].c }));
+        let st = 19 >>> 0; const rnd = () => ((st = (st * 1664525 + 1013904223) >>> 0) / 4294967296);
+        let T = 0, S = 0; const N = 10_000;
+        for (let r = 0; r < N; r++) { let p = entry; for (let k = 0; k < 24; k++) { const sh = shapes[Math.floor(rnd() * shapes.length)]; const hi = p * sh.h, lo = p * sh.l; if (side === "buy" ? lo <= s : hi >= s) { S++; break; } if (side === "buy" ? hi >= tg : lo <= tg) { T++; break; } p *= sh.c; } }
+        setSim({ pTarget: T / N, pStop: S / N, pOpen: (N - T - S) / N, replays: N });
+      } else setSim(await api<Sim>("/api/trade/simulate", { symbol, interval, side, entry, stop: s, target: tg, horizonBars: 24 }));
+    } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
+  }
+  async function runResearch() {
+    setBusy("research"); setTab("analysis");
+    try {
+      if (demo) {
+        await new Promise((r) => setTimeout(r, 500));
+        setReport({ summary: "نمونهٔ نمایشی: داده‌ها و متن این گزارش ساختگی است و فقط شکل گزارش را نشان می‌دهد.", stance: "صبر", disclaimer: DISCLAIMER,
+          sections: [{ id: "technical", title: "تحلیل تکنیکال", status: "ok", text: "• MA20 زیر MA50 است [E7]\n• RSI نزدیک میانه است [E8]" }, { id: "risk", title: "ریسک (نگاه بدبینانه)", status: "ok", text: "• پیش از خبر مهم وارد نشو\n• حد ضرر را بر پایهٔ ATR بگذار [E9]" }, { id: "quant", title: "کوانت و پیش‌بینی احتمالاتی", status: "withheld", text: "این بخش حذف شد چون شامل عددی بود که در داده‌ها وجود نداشت." }],
+          scenarios: [{ name: "صعودی", likelihood: "کمتر", why: "شکست مقاومت [E11]", invalidation: "بستن زیر حمایت [E12]" }, { name: "خنثی", likelihood: "بیشتر", why: "دامنهٔ محدود [E10]", invalidation: "خروج از دامنه" }, { name: "نزولی", likelihood: "برابر", why: "روند میانگین‌ها [E7]", invalidation: "بستن بالای مقاومت [E11]" }],
+          evidence: [{ id: "E1", label: "آخرین قیمت", value: fmt(last), source: "نمونه" }] });
+      } else setReport(await api<Report>("/api/trade/research", { symbol, interval, question: question || `${meta?.label ?? symbol} الان چه وضعی دارد؟` }));
+    } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
+  }
+  function openPaper() {
+    if (!check || check.verdict !== "PASS" || !last) return;
+    setPositions([...positions, { id: crypto.randomUUID(), symbol, side, qty: check.size.qty, entry, stop: s, target: tg, openedAt: Date.now() }]);
+    setTicket(false); setCheck(null); setToolbox("positions");
+  }
+  function closePaper(p: Position) {
+    const px = p.symbol === symbol && last ? last : p.entry;
+    const r = ((p.side === "buy" ? px - p.entry : p.entry - px) / Math.abs(p.entry - p.stop));
+    setPositions(positions.map((x) => (x.id === p.id ? { ...x, closedAt: Date.now(), exit: px, r } : x)));
+    setToolbox("journal");
+  }
+  const lines = [
+    ...(ticket || check ? [{ price: s, color: "var(--danger)", label: "SL" }, { price: tg, color: "var(--success)", label: "TP" }] : []),
+    ...open.filter((p) => p.symbol === symbol).flatMap((p) => [{ price: p.entry, color: "var(--blue)", label: "ورود" }, { price: p.stop, color: "var(--danger)", label: "SL" }, { price: p.target, color: "var(--success)", label: "TP" }]),
+  ].filter((l) => Number.isFinite(l.price) && l.price > 0);
+
+  return (
+    <div className="trd" dir="rtl">
+      <header className="trd-top">
+        <div className="trd-brand"><strong>AIFekr Trade</strong><span className="trd-paper">{tl("حساب آزمایشی — پول واقعی درگیر نیست", "Paper account — no real money")}</span>{demo && <span className="trd-demo">{tl("دادهٔ نمایشی", "Demo data")}</span>}</div>
+        <div className="trd-tf" role="tablist" aria-label="تایم‌فریم">{INTERVALS.map((i) => <button key={i} role="tab" aria-selected={i === interval} className={i === interval ? "on" : ""} onClick={() => setTf(i)}>{i === "15min" ? "M15" : i === "1h" ? "H1" : i === "4h" ? "H4" : "D1"}</button>)}</div>
+        <div className="trd-score" title="امتیاز انضباط امروز: برای رعایت برنامه، نه برای تعداد معامله"><span>{tl("انضباط امروز", "Discipline")}</span><b>{discipline}</b></div>
+        <button className="trd-btn primary" onClick={() => setTicket(true)}>{tl("سفارش آزمایشی (F9)", "Paper order (F9)")}</button>
+      </header>
+      {error && <div className="trd-error" role="alert">{error} <button onClick={() => setError("")}>×</button></div>}
+      <div className="trd-grid">
+        <aside className="trd-watch" aria-label="دیده‌بان بازار">
+          <h3>{tl("دیده‌بان بازار", "Market watch")}</h3>
+          <ul>{rows.map((r) => (
+            <li key={r.symbol}><button className={r.symbol === symbol ? "on" : ""} onClick={() => setSymbol(r.symbol)}>
+              <span className="sym"><b>{r.symbol}</b><small>{r.label}</small></span><Spark values={r.spark} />
+              <span className="px"><b>{fmt(r.last)}</b><small className={(r.changePct ?? 0) >= 0 ? "pos" : "neg"}>{r.changePct == null ? "—" : `${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(2)}٪`}</small></span>
+            </button></li>))}</ul>
+        </aside>
+        <main className="trd-main" id="main">
+          <div className="trd-chart-head"><b>{symbol}</b><span>{meta?.label}</span><span className="trd-last">{fmt(last)}</span>
+            <span className={`trd-age ${ageMin != null && ageMin > 180 ? "stale" : ""}`}>{tl("منبع", "Source")}: {demo ? "نمونه" : "Twelve Data"} · {ageMin == null ? "بدون داده" : `آخرین کندل ${Math.round(ageMin)} دقیقه پیش`}</span></div>
+          <CandleChart candles={candles} lines={lines} />
+        </main>
+        <aside className="trd-side" aria-label="پنل تحلیل">
+          <div className="trd-tabs" role="tablist">{(["analysis", "risk", "sim"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "analysis" ? "تحلیل AI" : t === "risk" ? "ریسک" : "ماشین زمان"}</button>)}</div>
+          {tab === "analysis" && (
+            <div className="trd-pane">
+              <label className="trd-field"><span>{tl("سؤالت دربارهٔ این نماد", "Your question")}</span><input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={`${meta?.label ?? symbol} امروز چه وضعی دارد؟`} maxLength={300} /></label>
+              <button className="trd-btn primary wide" disabled={busy === "research"} onClick={runResearch}>{busy === "research" ? "چهار تحلیلگر در حال کارند…" : "گزارش چندعاملی بگیر"}</button>
+              {report && (
+                <div className="trd-report">
+                  <div className={`trd-stance s-${report.stance}`}>{tl("موضع", "Stance")}: <b>{report.stance}</b></div>
+                  <p>{report.summary}</p>
+                  {report.scenarios.map((sc) => <div key={sc.name} className="trd-scn"><b>{sc.name}</b><em>{sc.likelihood}</em><p>{sc.why}</p><small>باطل می‌شود اگر: {sc.invalidation}</small></div>)}
+                  {report.sections.map((sec) => <details key={sec.id} open={sec.status === "ok"} className={sec.status}><summary>{sec.title}{sec.status !== "ok" && " — حذف شد"}</summary><p className="pre">{sec.text}</p></details>)}
+                  <details><summary>{tl("شواهد و منابع", "Evidence")} ({report.evidence.length})</summary><ul className="trd-ev">{report.evidence.map((e) => <li key={e.id}><b>[{e.id}]</b> {e.label}: {String(e.value)}{e.unit ?? ""} <small>{e.source}</small></li>)}</ul></details>
+                  <p className="trd-disc">{report.disclaimer}</p>
+                </div>
+              )}
+            </div>
+          )}
+          {tab === "risk" && (
+            <div className="trd-pane">
+              <p className="trd-hint">{tl("قوانین خودت؛ هر سفارش آزمایشی با این‌ها سنجیده می‌شود.", "Your own rules; every paper order is checked against them.")}</p>
+              {([["equity", "موجودی حساب ($)"], ["riskPct", "ریسک هر معامله (٪)"], ["dailyLossLimitPct", "حد زیان روزانه (٪)"], ["maxTradesPerDay", "حداکثر معامله در روز"], ["minRewardRisk", "حداقل ریوارد به ریسک"]] as const).map(([k, label]) => (
+                <label key={k} className="trd-field"><span>{label}</span><input type="number" inputMode="decimal" value={settings[k]} min={0} step="any" onChange={(e) => setSettings({ ...settings, [k]: Math.max(0, Number(e.target.value)) })} /></label>
+              ))}
+              <div className="trd-kpis"><div><span>امروز</span><b>{todays.length}/{settings.maxTradesPerDay}</b><small>معامله</small></div><div><span>نتیجهٔ امروز</span><b className={todayR >= 0 ? "pos" : "neg"}>{todayR.toFixed(2)}R</b><small>کوچک‌تر از انضباط</small></div></div>
+            </div>
+          )}
+          {tab === "sim" && (
+            <div className="trd-pane">
+              <p className="trd-hint">قبل از ورود، ادامهٔ بازار را ۱۰,۰۰۰ بار از روی کندل‌های خود همین نماد بازسازی می‌کنیم (۲۴ کندل بعد). این شبیه‌سازی است، نه پیش‌بینی.</p>
+              <button className="trd-btn wide" disabled={busy === "sim"} onClick={runSim}>{busy === "sim" ? "در حال شبیه‌سازی…" : "اجرای ماشین زمان با SL/TP فعلی"}</button>
+              {sim && <div className="trd-sim"><div className="bar"><i className="t" style={{ width: pct(sim.pTarget) }} /><i className="s" style={{ width: pct(sim.pStop) }} /><i className="o" style={{ width: pct(sim.pOpen) }} /></div>
+                <ul><li><span className="dot t" />رسیدن به هدف اول: <b>{pct(sim.pTarget)}</b></li><li><span className="dot s" />خوردن حد ضرر اول: <b>{pct(sim.pStop)}</b></li><li><span className="dot o" />باز ماندن: <b>{pct(sim.pOpen)}</b></li></ul>
+                <p className="trd-hint">{Math.abs(sim.pTarget - sim.pStop) < 0.08 ? "نزدیک به شیر یا خط. لبه‌ای دیده نمی‌شود." : sim.pTarget > sim.pStop ? "در گذشتهٔ نزدیک، هدف زودتر رسیده؛ تضمینی برای آینده نیست." : "حد ضرر زودتر می‌خورد؛ در این ستاپ احتیاط کن."}</p></div>}
+            </div>
+          )}
+        </aside>
+      </div>
+      <section className="trd-box" aria-label="جعبه‌ابزار">
+        <div className="trd-tabs">{(["positions", "history", "journal"] as const).map((t) => <button key={t} className={toolbox === t ? "on" : ""} onClick={() => setToolbox(t)}>{t === "positions" ? `معاملات آزمایشی (${open.length})` : t === "history" ? "تاریخچه" : "ژورنال"}</button>)}</div>
+        {toolbox === "positions" && (open.length ? <table className="trd-table"><thead><tr><th>نماد</th><th>جهت</th><th>حجم</th><th>ورود</th><th>SL</th><th>TP</th><th>R جاری</th><th /></tr></thead><tbody>{open.map((p) => { const px = p.symbol === symbol && last ? last : p.entry; const r = (p.side === "buy" ? px - p.entry : p.entry - px) / Math.abs(p.entry - p.stop); return <tr key={p.id}><td>{p.symbol}</td><td className={p.side === "buy" ? "pos" : "neg"}>{p.side === "buy" ? "خرید" : "فروش"}</td><td>{p.qty}</td><td>{fmt(p.entry)}</td><td>{fmt(p.stop)}</td><td>{fmt(p.target)}</td><td className={r >= 0 ? "pos" : "neg"}>{r.toFixed(2)}R</td><td><button className="trd-btn small" onClick={() => closePaper(p)}>بستن</button></td></tr>; })}</tbody></table> : <p className="trd-empty">معاملهٔ آزمایشی بازی نداری. با F9 یکی بساز.</p>)}
+        {toolbox === "history" && (closed.length ? <table className="trd-table"><thead><tr><th>نماد</th><th>جهت</th><th>ورود</th><th>خروج</th><th>نتیجه</th></tr></thead><tbody>{closed.map((p) => <tr key={p.id}><td>{p.symbol}</td><td>{p.side === "buy" ? "خرید" : "فروش"}</td><td>{fmt(p.entry)}</td><td>{fmt(p.exit)}</td><td className={(p.r ?? 0) >= 0 ? "pos" : "neg"}>{(p.r ?? 0).toFixed(2)}R</td></tr>)}</tbody></table> : <p className="trd-empty">هنوز معامله‌ای بسته نشده.</p>)}
+        {toolbox === "journal" && (
+          <div className="trd-journal">{closed.length ? closed.slice(0, 8).map((p) => (
+            <div key={p.id} className="trd-jrow"><b>{p.symbol} · {(p.r ?? 0).toFixed(2)}R</b>
+              <select value={p.mood ?? ""} onChange={(e) => setPositions(positions.map((x) => (x.id === p.id ? { ...x, mood: e.target.value } : x)))} aria-label="حس تو"><option value="">حس تو؟</option><option>آرام</option><option>عجول</option><option>ترسیده</option><option>طمع</option></select>
+              <input value={p.note ?? ""} placeholder="دلیل ورود و درس این معامله در یک جمله" onChange={(e) => setPositions(positions.map((x) => (x.id === p.id ? { ...x, note: e.target.value } : x)))} /></div>
+          )) : <p className="trd-empty">بعد از بستن هر معامله، اینجا دلیل و حس خودت را بنویس. همین عادت بیشترین اثر را دارد.</p>}</div>
+        )}
+      </section>
+      <p className="trd-disc foot">{DISCLAIMER}</p>
+
+      {ticket && (
+        <div className="trd-modal" role="dialog" aria-modal="true" aria-label="سفارش آزمایشی" onClick={(e) => e.target === e.currentTarget && setTicket(false)}>
+          <div className="trd-ticket">
+            <header><b>سفارش آزمایشی · {symbol}</b><button aria-label="بستن" onClick={() => setTicket(false)}>×</button></header>
+            <p className="trd-paper">{tl("فقط در حساب آزمایشی ثبت می‌شود. AIFekr هیچ معامله‌ای را در بروکر انجام نمی‌دهد.", "Paper only. AIFekr never places broker orders.")}</p>
+            <div className="trd-side-toggle"><button className={side === "buy" ? "on buy" : ""} onClick={() => { setSide("buy"); setCheck(null); }}>خرید</button><button className={side === "sell" ? "on sell" : ""} onClick={() => { setSide("sell"); setCheck(null); }}>فروش</button></div>
+            <div className="trd-row3"><label className="trd-field"><span>ورود (بازار)</span><input value={fmt(last)} readOnly /></label>
+              <label className="trd-field"><span>حد ضرر</span><input type="number" step="any" value={stop} onChange={(e) => { setStop(e.target.value); setCheck(null); }} /></label>
+              <label className="trd-field"><span>هدف</span><input type="number" step="any" value={target} onChange={(e) => { setTarget(e.target.value); setCheck(null); }} /></label></div>
+            <div className="trd-actions"><button className="trd-btn" disabled={busy === "check"} onClick={runCheck}>چک‌لیست و محاسبهٔ حجم</button><button className="trd-btn" onClick={() => { setTicket(false); runSim(); }}>ماشین زمان</button></div>
+            {nudge && <div className="trd-nudge" role="alert"><p>{nudge}</p><div><button className="trd-btn primary" onClick={() => { setNudge(""); setTicket(false); }}>صبر می‌کنم</button><button className="trd-btn" onClick={() => setNudge("")}>ادامه با حجم استاندارد</button></div></div>}
+            {check && (
+              <div className={`trd-check ${check.verdict}`}>
+                <div className="v">{check.verdict === "PASS" ? "PASS — با قوانین تو سازگار است" : "BLOCK — با قوانین تو سازگار نیست"}</div>
+                <ul>
+                  <li>حجم: <b>{check.size.qty} {CONTRACT[cls]?.unit}</b> · ریسک در حد ضرر: <b>${check.size.riskAtStop.toFixed(2)}</b> ({((check.size.riskAtStop / settings.equity) * 100).toFixed(2)}٪)</li>
+                  {check.rewardRisk != null && <li>ریوارد به ریسک: <b>{check.rewardRisk.toFixed(2)}</b></li>}
+                  {check.reasons.map((r) => <li key={r} className="neg">✕ {r}</li>)}
+                  {check.warnings.map((w) => <li key={w} className="warn">! {w}</li>)}
+                </ul>
+                <button className="trd-btn primary wide" disabled={check.verdict !== "PASS"} onClick={openPaper}>ثبت در حساب آزمایشی</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

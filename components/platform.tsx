@@ -95,6 +95,7 @@ import { LiveTool, LiveTryFree } from "./live-tool";
 import { EmptyStateContext } from "./ui";
 import { LiveLogin, LiveRegister } from "./live-auth";
 import { useShell } from "./live-shell-context";
+import { TradeWorkspace } from "./trade-workspace";
 import { LivePayments } from "./live-payments";
 import { LiveTalk } from "./live-talk";
 import { LiveCompletePhone } from "./live-complete-phone";
@@ -202,6 +203,7 @@ function LivePlatform({ path, commandCenter }: { path: string; commandCenter: Co
         : /^\/(fitness\/)?checkout\/[^/]+$/.test(path) ? <LiveCheckout id={decodeURIComponent(path.split("/").pop()!)} />
         : path === "/chat" || path.startsWith("/chat/") ? <Chat />
         : path.startsWith("/assistants/") ? <AssistantChat />
+        : path === "/trade" ? <TradeWorkspace />
         : path === "/create" ? <Hub group="create" />
         : path === "/gallery" ? <LiveGallery />
         : path === "/image/gallery" ? <ModuleWorkspace module={findModule("/image/generate")!} path="/image/generate/gallery" />
@@ -291,6 +293,7 @@ function PlatformContent({ path }: { path: string }) {
       </>
     );
   else if (path === "/owner/login") content = <Auth />;
+  else if (path === "/trade") content = <TradeWorkspace demo />;
   else if (path === "/admin/users/requests") content = <><EconomyOrders showPricing={false} /><GamingShorts admin /></>;
   else if (path === "/admin/users") content = <AdminUsers />;
   else if (/^\/admin\/users\/[^/]+$/.test(path))

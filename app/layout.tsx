@@ -6,6 +6,7 @@ import "./live-app.css";
 import "./workspace-reference.css";
 import "./command-center.css";
 import "./estate-v2.css";
+import "./trade.css";
 import { Providers } from "@/components/providers";
 import type { Locale } from "@/lib/i18n";
 export const metadata: Metadata = {
