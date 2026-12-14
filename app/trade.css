@@ -103,3 +103,20 @@
 .trd-live-badge{font-size:12px;color:var(--text-muted)}.trd-live-badge.live{color:var(--success)}.trd-live-badge.delayed{color:var(--orange)}
 /* Desktop: the ticket docks over the corner so SL/TP stay draggable on the chart. */
 @media (min-width:721px){.trd-modal{inset:auto auto 16px 16px;background:none;padding:0;pointer-events:none;place-items:end start}.trd-ticket{pointer-events:auto;width:400px;box-shadow:0 12px 40px #000a}}
+/* news & calendar */
+.trd-h{margin:4px 0 0;font-size:13px;display:flex;gap:8px;align-items:baseline}.trd-h small{color:var(--text-muted);font-weight:400}
+.trd-cal,.trd-news{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.trd-cal li{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;font-size:12.5px;padding:6px 8px;border-radius:8px;background:#ffffff05}
+.trd-cal li.past{opacity:.55}
+.trd-cal .imp{width:8px;height:8px;border-radius:50%;background:var(--orange)}.trd-cal li.high .imp{background:var(--danger)}
+.trd-cal .t small{display:block;color:var(--text-muted);font-size:11px}
+.trd-cal .when{font-size:11px;color:var(--text-secondary);white-space:nowrap}
+.trd-news li{font-size:12.5px;line-height:1.6;padding:6px 8px;border-radius:8px;background:#ffffff05}
+.trd-news a{color:var(--text-primary);text-decoration:none}.trd-news a:hover{text-decoration:underline}
+.trd-news small{display:block;color:var(--text-muted);font-size:11px}
+.trd-newsbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;padding:8px 12px;border-radius:10px;border:1px solid var(--orange);background:#f5a36b14}
+.trd-newsbar.block{border-color:var(--danger);background:#f8888814}
+.trd-newsbar .trd-btn{margin-inline-start:auto}
+.trd-event line{stroke:var(--orange);stroke-dasharray:2 4;stroke-width:1.2}.trd-event.high line{stroke:var(--danger)}
+.trd-event text{fill:var(--text-muted);font-size:10px;font-family:var(--font-sans)}
+.trd-hint.warn{color:var(--orange)}

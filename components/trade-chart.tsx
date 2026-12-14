@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export type Candle = { t: number; o: number; h: number; l: number; c: number };
+export type ChartEvent = { at: number; label: string; impact: "high" | "medium" | "low" | "holiday" };
 export type ChartLine = { id: string; price: number; color: string; label: string; draggable?: boolean };
 
 const W = 1000, H = 440, PAD_R = 78, PAD_T = 12, PAD_B = 26;
@@ -15,7 +16,8 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
  * return to the latest bar, crosshair with OHLC, and draggable SL/TP lines. The last candle may be
  * the forming one (dashed outline) and the live price is marked on the axis.
  */
-export function TradeChart({ candles, lines, livePrice, formingT, onLineDrag }: {
+export function TradeChart({ candles, lines, livePrice, formingT, onLineDrag, events = [] }: {
+  events?: ChartEvent[];
   candles: Candle[];
   lines: ChartLine[];
   livePrice?: number | null;
@@ -109,6 +111,17 @@ export function TradeChart({ candles, lines, livePrice, formingT, onLineDrag }: 
             <g key={c.t} className={`${up ? "trd-up" : "trd-down"}${forming ? " trd-forming" : ""}`}>
               <line x1={x} x2={x} y1={y(c.h)} y2={y(c.l)} />
               <rect x={x - bw / 2} y={y(Math.max(c.o, c.c))} width={bw} height={Math.max(1, Math.abs(y(c.o) - y(c.c)))} />
+            </g>
+          );
+        })}
+        {view.length > 1 && events.map((ev) => {
+          const barMs = view[1].t - view[0].t;
+          const x = ((ev.at - view[0].t) / barMs) * step + step / 2;
+          if (x < 0 || x > W - PAD_R) return null;
+          return (
+            <g key={`${ev.at}-${ev.label}`} className={`trd-event ${ev.impact}`}>
+              <line x1={x} x2={x} y1={PAD_T} y2={H - PAD_B} />
+              <text x={x + 3} y={PAD_T + 10}>{ev.label}</text>
             </g>
           );
         })}

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./providers";
-import { TradeChart, type ChartLine } from "./trade-chart";
+import { TradeChart, type ChartEvent, type ChartLine } from "./trade-chart";
 
 /**
  * AIFekr Trade: a MetaTrader-style workspace (watchlist, chart, analysis, toolbox) that never places
@@ -16,6 +16,8 @@ type Sim = { pTarget: number; pStop: number; pOpen: number; replays: number };
 type Evidence = { id: string; label: string; value: number | string; unit?: string; source: string };
 type Report = { sections: { id: string; title: string; text: string; status: string }[]; summary: string; stance: string; scenarios: { name: string; likelihood: string; why: string; invalidation: string }[]; evidence: Evidence[]; disclaimer: string };
 type Position = { id: string; symbol: string; side: Side; qty: number; entry: number; stop: number; target: number; openedAt: number; closedAt?: number; exit?: number; r?: number; note?: string; mood?: string };
+type EconEvent = { id: string; title: string; currency: string; at: number; impact: "high" | "medium" | "low" | "holiday"; forecast: string | null; previous: string | null };
+type Headline = { title: string; url: string; source: string };
 type Settings = { equity: number; riskPct: number; dailyLossLimitPct: number; maxTradesPerDay: number; minRewardRisk: number };
 
 const INTERVALS = ["15min", "1h", "4h", "1day"] as const;
@@ -99,7 +101,11 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   const [candles, setCandles] = useState<Candle[]>([]);
   const [ageMin, setAgeMin] = useState<number | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"analysis" | "risk" | "sim">("analysis");
+  const [tab, setTab] = useState<"analysis" | "news" | "risk" | "sim">("analysis");
+  const [events, setEvents] = useState<EconEvent[]>([]);
+  const [calStale, setCalStale] = useState(false);
+  const [headlines, setHeadlines] = useState<Headline[] | null>(null);
+  const [clock, setClock] = useState(() => Date.now());
   const [toolbox, setToolbox] = useState<"positions" | "history" | "journal">("positions");
   const [settings, setSettings] = useStored<Settings>("aifekr-trade-settings", DEFAULTS);
   const [positions, setPositions] = useStored<Position[]>("aifekr-trade-paper", []);
@@ -183,6 +189,29 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
     return () => { stop = true; window.clearInterval(id); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demo, symbol, interval]);
+  // Economic calendar (refreshed every 10 min) and headlines for the open symbol.
+  useEffect(() => {
+    if (demo) {
+      const h = Math.floor(Date.now() / 3_600_000) * 3_600_000;
+      setEvents([
+        { id: "d1", title: "CPI m/m (نمونه)", currency: "USD", at: h + 50 * 60_000, impact: "high", forecast: "0.3%", previous: "0.2%" },
+        { id: "d2", title: "FOMC Statement (نمونه)", currency: "USD", at: h + 26 * 3_600_000, impact: "high", forecast: null, previous: null },
+        { id: "d3", title: "German ZEW (نمونه)", currency: "EUR", at: h - 5 * 3_600_000, impact: "medium", forecast: "8.1", previous: "7.4" },
+      ].filter((e) => e.currency === "USD" || symbol.includes(e.currency)) as EconEvent[]);
+      setHeadlines([{ title: "نمونهٔ تیتر: بازارها پیش از انتشار تورم آمریکا محتاط‌اند", url: "https://example.com", source: "example.com" }]);
+      return;
+    }
+    setHeadlines(null);
+    const load = () => api<{ events: EconEvent[]; stale: boolean }>(`/api/trade/calendar?symbol=${symbol}`).then((j) => { setEvents(j.events); setCalStale(j.stale); }).catch(() => setCalStale(true));
+    load();
+    api<{ headlines: Headline[] }>(`/api/trade/news?symbol=${symbol}`).then((j) => setHeadlines(j.headlines)).catch(() => setHeadlines([]));
+    const id = window.setInterval(load, 10 * 60_000);
+    return () => window.clearInterval(id);
+  }, [demo, symbol]);
+  useEffect(() => { const id = window.setInterval(() => setClock(Date.now()), 30_000); return () => window.clearInterval(id); }, []);
+  const nextHigh = events.filter((e) => e.impact === "high").map((e) => ({ e, m: (e.at - clock) / 60_000 })).filter((x) => x.m > -30 && x.m < 24 * 60).sort((a, b) => Math.abs(a.m) - Math.abs(b.m))[0];
+  const inBlackout = !!nextHigh && Math.abs(nextHigh.m) <= 30;
+  const chartEvents: ChartEvent[] = events.filter((e) => e.impact !== "low").map((e) => ({ at: e.at, label: `${e.currency} ${e.title}`, impact: e.impact }));
   // F9 opens the ticket, as in MetaTrader.
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "F9") { e.preventDefault(); setTicket(true); } if (e.key === "Escape") setTicket(false); };
@@ -208,8 +237,8 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
     setBusy("check");
     const minutesSinceLastLoss = lastLoss?.closedAt ? (Date.now() - lastLoss.closedAt) / 60_000 : undefined;
     try {
-      const c = demo ? localCheck(side, entry, s, tg, settings, cls, todayR, todays.length) : await api<Check>("/api/trade/check", {
-        side, entry, stop: s, target: tg, equity: settings.equity, riskPct: settings.riskPct, ...CONTRACT[cls] && { valuePerPoint: CONTRACT[cls].valuePerPoint, qtyStep: CONTRACT[cls].qtyStep },
+      const c = demo ? (() => { const r = localCheck(side, entry, s, tg, settings, cls, todayR, todays.length); if (inBlackout) { r.verdict = "BLOCK"; r.reasons.push("داخل پنجرهٔ بدون معاملهٔ خبر مهم هستی"); } return r; })() : await api<Check>("/api/trade/check", {
+        symbol, side, entry, stop: s, target: tg, equity: settings.equity, riskPct: settings.riskPct, ...CONTRACT[cls] && { valuePerPoint: CONTRACT[cls].valuePerPoint, qtyStep: CONTRACT[cls].qtyStep },
         rules: { maxRiskPct: settings.riskPct, dailyLossLimitPct: settings.dailyLossLimitPct, maxTradesPerDay: settings.maxTradesPerDay, minRewardRisk: settings.minRewardRisk },
         state: { realizedTodayPct: todayR * settings.riskPct, tradesToday: todays.length, ...(minutesSinceLastLoss !== undefined ? { minutesSinceLastLoss } : {}) },
       });
@@ -285,6 +314,14 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
         <div className="trd-score" title="امتیاز انضباط امروز: برای رعایت برنامه، نه برای تعداد معامله"><span>{tl("انضباط امروز", "Discipline")}</span><b>{discipline}</b></div>
         <button className="trd-btn primary" onClick={() => setTicket(true)}>{tl("سفارش آزمایشی (F9)", "Paper order (F9)")}</button>
       </header>
+      {nextHigh && nextHigh.m > -30 && nextHigh.m < 120 && (
+        <div className={`trd-newsbar ${inBlackout ? "block" : ""}`} role="status">
+          {inBlackout ? "⛔ پنجرهٔ بدون معامله: " : "⏰ "}<b>{nextHigh.e.currency} {nextHigh.e.title}</b>{" "}
+          {nextHigh.m >= 0 ? `${Math.round(nextHigh.m)} دقیقه دیگر` : `${Math.round(-nextHigh.m)} دقیقه پیش منتشر شد`}
+          {inBlackout ? " — طبق قانون خودت تا ۳۰ دقیقه بعد از خبر سفارش ثبت نمی‌شود." : " — نوسان معمولاً بالا می‌رود؛ برنامه‌ات را مرور کن."}
+          <button className="trd-btn small" onClick={() => setTab("news")}>تقویم</button>
+        </div>
+      )}
       {error && <div className="trd-error" role="alert">{error} <button onClick={() => setError("")}>×</button></div>}
       <div className="trd-grid">
         <aside className="trd-watch" aria-label="دیده‌بان بازار">
@@ -299,11 +336,11 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
           <div className="trd-chart-head"><b>{symbol}</b><span>{meta?.label}</span><span className="trd-last">{fmt(last)}</span>
             <span className={`trd-live-badge ${liveState}`}>{liveState === "live" ? "● زنده" : liveState === "delayed" ? "● با تأخیر" : "○ آفلاین"}</span>
             <span className={`trd-age ${ageMin != null && ageMin > 180 ? "stale" : ""}`}>{tl("منبع", "Source")}: {demo ? "نمونه" : "Twelve Data"} · {ageMin == null ? "بدون داده" : `آخرین کندل ${Math.round(ageMin)} دقیقه پیش`}</span></div>
-          <TradeChart candles={chartCandles} lines={lines} livePrice={last} formingT={forming?.t ?? null}
+          <TradeChart events={chartEvents} candles={chartCandles} lines={lines} livePrice={last} formingT={forming?.t ?? null}
             onLineDrag={planning ? (id, price) => { (id === "sl" ? setStop : setTarget)(String(price)); setCheck(null); } : undefined} />
         </main>
         <aside className="trd-side" aria-label="پنل تحلیل">
-          <div className="trd-tabs" role="tablist">{(["analysis", "risk", "sim"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "analysis" ? "تحلیل AI" : t === "risk" ? "ریسک" : "ماشین زمان"}</button>)}</div>
+          <div className="trd-tabs" role="tablist">{(["analysis", "news", "risk", "sim"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "analysis" ? "تحلیل AI" : t === "news" ? `اخبار${nextHigh && nextHigh.m > 0 && nextHigh.m < 120 ? " •" : ""}` : t === "risk" ? "ریسک" : "ماشین زمان"}</button>)}</div>
           {tab === "analysis" && (
             <div className="trd-pane">
               <label className="trd-field"><span>{tl("سؤالت دربارهٔ این نماد", "Your question")}</span><input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={`${meta?.label ?? symbol} امروز چه وضعی دارد؟`} maxLength={300} /></label>
@@ -318,6 +355,24 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
                   <p className="trd-disc">{report.disclaimer}</p>
                 </div>
               )}
+            </div>
+          )}
+          {tab === "news" && (
+            <div className="trd-pane">
+              <h4 className="trd-h">{tl("تقویم اقتصادی این هفته", "This week's calendar")} <small>{currenciesLabel(symbol, cls)}</small></h4>
+              {calStale && <p className="trd-hint warn">تقویم به‌روز نیست؛ آخرین نسخهٔ موجود نمایش داده می‌شود.</p>}
+              {events.length ? <ul className="trd-cal">{events.map((e) => {
+                const m = (e.at - clock) / 60_000;
+                return <li key={e.id} className={`${e.impact}${m < 0 ? " past" : ""}`}>
+                  <span className="imp" aria-label={e.impact === "high" ? "اثر زیاد" : "اثر متوسط"} />
+                  <span className="t"><b>{e.currency}</b> {e.title}<small>{e.forecast ? `پیش‌بینی ${e.forecast}` : ""}{e.previous ? ` · قبلی ${e.previous}` : ""}</small></span>
+                  <span className="when">{m < 0 ? (m > -60 ? `${Math.round(-m)} دقیقه پیش` : new Date(e.at).toLocaleString("fa-IR", { weekday: "short", hour: "2-digit", minute: "2-digit" })) : m < 120 ? `${Math.round(m)} دقیقه دیگر` : new Date(e.at).toLocaleString("fa-IR", { weekday: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                </li>;
+              })}</ul> : <p className="trd-empty">رویداد مهمی برای این نماد در این هفته ثبت نشده.</p>}
+              <p className="trd-hint">قانون تو: ۳۰ دقیقه قبل و بعد از رویداد «اثر زیاد»، سفارش آزمایشی ثبت نمی‌شود. منبع: ForexFactory.</p>
+              <h4 className="trd-h">{tl("تیترهای اخیر", "Recent headlines")}</h4>
+              {headlines === null ? <p className="trd-hint">در حال دریافت…</p> : headlines.length ? <ul className="trd-news">{headlines.map((h) => <li key={h.url}><a href={h.url} target="_blank" rel="noopener noreferrer nofollow">{h.title}</a><small>{h.source}</small></li>)}</ul> : <p className="trd-empty">تیتری پیدا نشد.</p>}
+              <p className="trd-disc">تیترها از جست‌وجوی وب می‌آیند و AIFekr درستی آن‌ها را تأیید نمی‌کند.</p>
             </div>
           )}
           {tab === "risk" && (
@@ -382,4 +437,8 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
       )}
     </div>
   );
+}
+
+function currenciesLabel(symbol: string, cls: string): string {
+  return cls === "forex" ? `${symbol.slice(0, 3)} و ${symbol.slice(3, 6)}` : "USD";
 }
