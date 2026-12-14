@@ -15,7 +15,7 @@ import { V2Ask, V2Empty } from "./v2-kit";
 import type { PropertyRow, ViewingRow } from "@/lib/crm";
 import { byKey, funnel, kpis, projectProgress, type EDStage } from "@/lib/estate-dashboard";
 
-type Contact = { id: string; status: string; createdAt?: string | null };
+type Contact = { id: string; status: string; createdAt?: string | null; name?: string | null; source?: string | null; phone?: string | null };
 type Deal = { id: string; stageId: string; pipelineId?: string; status: string; value: number; currency?: string; wonAt?: string | null };
 type Pipeline = { id: string; name: string; stages: EDStage[] };
 type Task = { id: string; title: string; status: string; dueDate: string | null; contact?: { id: string; name: string } | null };
@@ -230,6 +230,14 @@ export function EstateV2Overview() {
               ) : <V2Empty text={t("پروژه‌ای ثبت نشده.", "No projects yet.")} action={{ href: "/crm?tab=projects", label: t("افزودن پروژه", "Add project") }} />}
             </section>
           </div>
+          <section className="v2-card re2-card">
+            <header><h2><Users size={18} aria-hidden="true" />{t("سرنخ‌ها و مشتریان اخیر", "Recent leads & clients")}</h2><Link href="/crm" className="v2-link">{t("همه", "All")}<ArrowUpRight size={14} aria-hidden="true" /></Link></header>
+            {contacts === null ? <div className="skeleton" /> : contacts.length ? (
+              <ul className="re2-leads">{[...contacts].sort((a, b) => +new Date(b.createdAt ?? 0) - +new Date(a.createdAt ?? 0)).slice(0, 6).map((c) => (
+                <li key={c.id}><Link href="/crm"><i aria-hidden="true">{(c.name || "?").trim().charAt(0)}</i><span><b>{c.name || t("بدون نام", "Unnamed")}</b><small>{[c.source, c.status && (fa ? ({ lead: "سرنخ", prospect: "مشتری بالقوه", customer: "مشتری", active: "فعال", inactive: "غیرفعال", lost: "ازدست‌رفته" } as Record<string, string>)[c.status] ?? c.status : c.status)].filter(Boolean).join(" · ")}</small></span>{c.createdAt && <time>{new Date(c.createdAt).toLocaleDateString(loc, { day: "numeric", month: "short" })}</time>}</Link></li>
+              ))}</ul>
+            ) : <V2Empty text={t("هنوز سرنخی ثبت نشده.", "No leads yet.")} action={{ href: "/crm", label: t("افزودن سرنخ", "Add a lead") }} />}
+          </section>
         </div>
 
         <aside className="re2-side">
@@ -256,7 +264,7 @@ export function EstateV2Overview() {
             <header><h2><CalendarClock size={18} aria-hidden="true" />{t("جلسات و پیگیری‌ها", "Meetings & follow-ups")}</h2></header>
             {views === null || tasks === null ? <div className="skeleton" /> : agenda.length ? (
               <ul className="re2-agenda">{agenda.map((a) => (
-                <li key={a.id}><Link href={a.href}><i aria-hidden="true"><a.icon size={17} /></i><span><b>{a.title}</b><small>{a.sub}</small></span><time>{when(a.at)}</time></Link></li>
+                <li key={a.id}><Link href={a.href}><i aria-hidden="true"><a.icon size={17} /></i><span><b>{a.title}</b><small>{a.sub}</small><time>{when(a.at)}</time></span></Link></li>
               ))}</ul>
             ) : <V2Empty text={t("جلسه یا پیگیری زمان‌داری ندارید.", "Nothing scheduled.")} action={{ href: "/crm?tab=viewings", label: t("ثبت بازدید", "Schedule a viewing") }} />}
             <Link href="/crm?tab=calendar" className="re2-more"><CalendarClock size={15} aria-hidden="true" />{t("تقویم و همه پیگیری‌ها", "Calendar and follow-ups")}</Link>
