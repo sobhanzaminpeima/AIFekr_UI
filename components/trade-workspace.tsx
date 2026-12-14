@@ -109,6 +109,32 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   const [toolbox, setToolbox] = useState<"positions" | "history" | "journal">("positions");
   const [settings, setSettings] = useStored<Settings>("aifekr-trade-settings", DEFAULTS);
   const [positions, setPositions] = useStored<Position[]>("aifekr-trade-paper", []);
+  // Server copy of the paper account so it follows the user across devices. On load the server wins
+  // (or receives this browser's copy if it has none); afterwards each change is saved 1.5 s later.
+  const [synced, setSynced] = useState<"off" | "loading" | "ok" | "error">("off");
+  useEffect(() => {
+    if (demo) return;
+    let gone = false;
+    setSynced("loading");
+    api<{ journal: { positions: Position[]; settings?: Settings } | null }>("/api/trade/journal").then((j) => {
+      if (gone) return;
+      if (j.journal && (j.journal.positions.length || j.journal.settings)) {
+        setPositions(j.journal.positions);
+        if (j.journal.settings) setSettings(j.journal.settings);
+      }
+      setSynced("ok");
+    }).catch(() => { if (!gone) setSynced("error"); });
+    return () => { gone = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo]);
+  useEffect(() => {
+    if (synced !== "ok") return;
+    const id = window.setTimeout(() => {
+      fetch("/api/trade/journal", { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ positions, settings }) })
+        .then((r) => { if (!r.ok) setSynced("error"); }).catch(() => setSynced("error"));
+    }, 1500);
+    return () => window.clearTimeout(id);
+  }, [positions, settings, synced]);
   const [ticket, setTicket] = useState(false);
   const [side, setSide] = useState<Side>("buy");
   const [stop, setStop] = useState("");

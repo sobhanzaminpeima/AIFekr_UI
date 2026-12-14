@@ -120,3 +120,5 @@
 .trd-event line{stroke:var(--orange);stroke-dasharray:2 4;stroke-width:1.2}.trd-event.high line{stroke:var(--danger)}
 .trd-event text{fill:var(--text-muted);font-size:10px;font-family:var(--font-sans)}
 .trd-hint.warn{color:var(--orange)}
+/* The site's floating guide button sits over the docked ticket's lower corner; hide it while the ticket is open. */
+body:has(.trd-ticket) [aria-label="راهنمای AIFekr"],body:has(.trd-ticket) [aria-label="AIFekr guide"]{display:none!important}
