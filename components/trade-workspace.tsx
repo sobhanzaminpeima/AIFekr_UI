@@ -1,6 +1,7 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./providers";
+import { TradeChart, type ChartLine } from "./trade-chart";
 
 /**
  * AIFekr Trade: a MetaTrader-style workspace (watchlist, chart, analysis, toolbox) that never places
@@ -82,37 +83,6 @@ function localCheck(side: Side, entry: number, stop: number, target: number, s: 
   return { verdict: reasons.length ? "BLOCK" : "PASS", reasons, warnings, rewardRisk: rr, size: { qty: Number(qty.toFixed(6)), riskAtStop: qty * perUnit } };
 }
 
-// ── chart ────────────────────────────────────────────────────────────────────
-function CandleChart({ candles, lines }: { candles: Candle[]; lines: { price: number; color: string; label: string }[] }) {
-  const view = candles.slice(-110);
-  if (!view.length) return <div className="trd-empty">داده‌ای برای نمایش نیست</div>;
-  const W = 1000, H = 430, padR = 74, padT = 14, padB = 22;
-  const prices = [...view.flatMap((c) => [c.h, c.l]), ...lines.map((l) => l.price)];
-  const max = Math.max(...prices), min = Math.min(...prices), span = max - min || 1;
-  const y = (p: number) => padT + ((max - p) / span) * (H - padT - padB);
-  const step = (W - padR) / view.length, bw = Math.max(1.5, step * 0.62);
-  const ticks = Array.from({ length: 6 }, (_, i) => min + (span * i) / 5);
-  return (
-    <svg className="trd-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="نمودار کندل">
-      {ticks.map((p) => (
-        <g key={p}><line x1={0} x2={W - padR} y1={y(p)} y2={y(p)} className="trd-grid" /><text x={W - padR + 6} y={y(p) + 4} className="trd-axis">{fmt(p)}</text></g>
-      ))}
-      {view.map((c, i) => {
-        const x = i * step + step / 2, up = c.c >= c.o;
-        return (
-          <g key={c.t} className={up ? "trd-up" : "trd-down"}>
-            <line x1={x} x2={x} y1={y(c.h)} y2={y(c.l)} />
-            <rect x={x - bw / 2} y={y(Math.max(c.o, c.c))} width={bw} height={Math.max(1, Math.abs(y(c.o) - y(c.c)))} />
-          </g>
-        );
-      })}
-      {lines.map((l) => (
-        <g key={l.label}><line x1={0} x2={W - padR} y1={y(l.price)} y2={y(l.price)} stroke={l.color} strokeDasharray="6 4" strokeWidth={1.4} />
-          <rect x={W - padR + 2} y={y(l.price) - 9} width={padR - 4} height={18} rx={4} fill={l.color} /><text x={W - padR + 6} y={y(l.price) + 4} className="trd-tag">{l.label} {fmt(l.price)}</text></g>
-      ))}
-    </svg>
-  );
-}
 function Spark({ values }: { values: number[] }) {
   if (values.length < 2) return null;
   const max = Math.max(...values), min = Math.min(...values), s = max - min || 1;
@@ -143,9 +113,11 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   const [report, setReport] = useState<Report | null>(null);
   const [busy, setBusy] = useState("");
   const [nudge, setNudge] = useState("");
+  const [forming, setForming] = useState<Candle | null>(null);
+  const [liveState, setLiveState] = useState<"live" | "delayed" | "off">("off");
 
   const meta = rows.find((r) => r.symbol === symbol);
-  const last = candles.at(-1)?.c ?? null;
+  const last = forming?.c ?? candles.at(-1)?.c ?? null;
   const cls = meta?.class ?? "stock";
   const today = new Date().toISOString().slice(0, 10);
   const todays = positions.filter((p) => new Date(p.openedAt).toISOString().slice(0, 10) === today);
@@ -170,6 +142,43 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
     if (demo) { setCandles(demoCandles(symbol)); setAgeMin(12); return; }
     api<{ candles: Candle[]; ageMin: number | null }>(`/api/trade/market?symbol=${symbol}&interval=${interval}`).then((j) => { setCandles(j.candles); setAgeMin(j.ageMin); }).catch((e) => setError(e.message));
   }, [demo, symbol, interval]);
+  // Realtime: poll the shared server snapshot (one vendor call per symbol every ~15 s for everyone).
+  useEffect(() => {
+    setForming(null);
+    let stop = false;
+    const merge = (closed: Candle[]) => setCandles((cur) => {
+      const byT = new Map(cur.map((c) => [c.t, c]));
+      for (const c of closed) byT.set(c.t, c);
+      return [...byT.values()].sort((a, b) => a.t - b.t).slice(-600);
+    });
+    if (demo) {
+      // Demo only: a random walk ticks the forming bar so the live behaviour can be seen.
+      const id = window.setInterval(() => {
+        const prev = demoLast.current;
+        if (!prev) return;
+        setForming((f0) => {
+          const f = f0 ?? { t: prev.t + 3_600_000, o: prev.c, h: prev.c, l: prev.c, c: prev.c };
+          const c = f.c * (1 + (Math.random() - 0.5) * 0.0012);
+          return { ...f, c, h: Math.max(f.h, c), l: Math.min(f.l, c) };
+        });
+        setLiveState("live");
+      }, 1500);
+      return () => window.clearInterval(id);
+    }
+    const tick = async () => {
+      try {
+        const j = await api<{ bars: Candle[]; forming: Candle | null; at: number }>(`/api/trade/live?symbol=${symbol}&interval=${interval}`);
+        if (stop) return;
+        merge(j.bars);
+        setForming(j.forming);
+        setLiveState(Date.now() - j.at < 60_000 ? "live" : "delayed");
+      } catch { if (!stop) setLiveState("off"); }
+    };
+    tick();
+    const id = window.setInterval(() => { if (!document.hidden) tick(); }, 15_000);
+    return () => { stop = true; window.clearInterval(id); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo, symbol, interval]);
   // F9 opens the ticket, as in MetaTrader.
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "F9") { e.preventDefault(); setTicket(true); } if (e.key === "Escape") setTicket(false); };
@@ -177,12 +186,17 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
     return () => window.removeEventListener("keydown", k);
   }, []);
   // A suggested stop/target from recent volatility (1 and 2 average bar ranges).
+  const ready = candles.length > 0;
+  const demoLast = useRef<Candle | null>(null);
+  demoLast.current = candles.at(-1) ?? null;
   useEffect(() => {
     if (!last || !candles.length) return;
     const rng = candles.slice(-14).reduce((a, c) => a + (c.h - c.l), 0) / Math.min(14, candles.length);
     setStop((side === "buy" ? last - rng * 1.5 : last + rng * 1.5).toFixed(dp(last)));
     setTarget((side === "buy" ? last + rng * 3 : last - rng * 3).toFixed(dp(last)));
-  }, [last, side, candles]);
+    // Only when the symbol, side or data set changes: live ticks must not move a level the trader set.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol, side, ready]);
 
   const entry = last ?? 0, s = Number(stop), tg = Number(target);
   async function runCheck() {
@@ -231,15 +245,19 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
     setTicket(false); setCheck(null); setToolbox("positions");
   }
   function closePaper(p: Position) {
-    const px = p.symbol === symbol && last ? last : p.entry;
+    // Only close at a real current price: switch to the position's chart first.
+    if (p.symbol !== symbol || !last) { setSymbol(p.symbol); setError(`برای بستن، قیمت فعلی ${p.symbol} لازم است؛ نمودارش باز شد، دوباره «بستن» را بزنید.`); return; }
+    const px = last;
     const r = ((p.side === "buy" ? px - p.entry : p.entry - px) / Math.abs(p.entry - p.stop));
     setPositions(positions.map((x) => (x.id === p.id ? { ...x, closedAt: Date.now(), exit: px, r } : x)));
     setToolbox("journal");
   }
-  const lines = [
-    ...(ticket || check ? [{ price: s, color: "var(--danger)", label: "SL" }, { price: tg, color: "var(--success)", label: "TP" }] : []),
-    ...open.filter((p) => p.symbol === symbol).flatMap((p) => [{ price: p.entry, color: "var(--blue)", label: "ورود" }, { price: p.stop, color: "var(--danger)", label: "SL" }, { price: p.target, color: "var(--success)", label: "TP" }]),
+  const planning = ticket || !!check;
+  const lines: ChartLine[] = [
+    ...(planning ? [{ id: "sl", price: s, color: "var(--danger)", label: "SL", draggable: true }, { id: "tp", price: tg, color: "var(--success)", label: "TP", draggable: true }] : []),
+    ...open.filter((p) => p.symbol === symbol).flatMap((p) => [{ id: `${p.id}-e`, price: p.entry, color: "var(--blue)", label: "ورود" }, { id: `${p.id}-s`, price: p.stop, color: "var(--danger)", label: "SL" }, { id: `${p.id}-t`, price: p.target, color: "var(--success)", label: "TP" }]),
   ].filter((l) => Number.isFinite(l.price) && l.price > 0);
+  const chartCandles = forming && candles.length && forming.t > candles.at(-1)!.t ? [...candles, forming] : candles;
 
   return (
     <div className="trd" dir="rtl">
@@ -261,8 +279,10 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
         </aside>
         <main className="trd-main" id="main">
           <div className="trd-chart-head"><b>{symbol}</b><span>{meta?.label}</span><span className="trd-last">{fmt(last)}</span>
+            <span className={`trd-live-badge ${liveState}`}>{liveState === "live" ? "● زنده" : liveState === "delayed" ? "● با تأخیر" : "○ آفلاین"}</span>
             <span className={`trd-age ${ageMin != null && ageMin > 180 ? "stale" : ""}`}>{tl("منبع", "Source")}: {demo ? "نمونه" : "Twelve Data"} · {ageMin == null ? "بدون داده" : `آخرین کندل ${Math.round(ageMin)} دقیقه پیش`}</span></div>
-          <CandleChart candles={candles} lines={lines} />
+          <TradeChart candles={chartCandles} lines={lines} livePrice={last} formingT={forming?.t ?? null}
+            onLineDrag={planning ? (id, price) => { (id === "sl" ? setStop : setTarget)(String(price)); setCheck(null); } : undefined} />
         </main>
         <aside className="trd-side" aria-label="پنل تحلیل">
           <div className="trd-tabs" role="tablist">{(["analysis", "risk", "sim"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "analysis" ? "تحلیل AI" : t === "risk" ? "ریسک" : "ماشین زمان"}</button>)}</div>
@@ -317,7 +337,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
       <p className="trd-disc foot">{DISCLAIMER}</p>
 
       {ticket && (
-        <div className="trd-modal" role="dialog" aria-modal="true" aria-label="سفارش آزمایشی" onClick={(e) => e.target === e.currentTarget && setTicket(false)}>
+        <div className="trd-modal" role="dialog" aria-modal="false" aria-label="سفارش آزمایشی" onClick={(e) => e.target === e.currentTarget && setTicket(false)}>
           <div className="trd-ticket">
             <header><b>سفارش آزمایشی · {symbol}</b><button aria-label="بستن" onClick={() => setTicket(false)}>×</button></header>
             <p className="trd-paper">{tl("فقط در حساب آزمایشی ثبت می‌شود. AIFekr هیچ معامله‌ای را در بروکر انجام نمی‌دهد.", "Paper only. AIFekr never places broker orders.")}</p>
