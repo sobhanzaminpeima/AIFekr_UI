@@ -115,6 +115,11 @@ export function Shell({
     const at = sidebarItems.findIndex(item => item.href === "/business");
     sidebarItems.splice(at + 1, 0, {href:"/accounting",label:tl("حسابداری و مالی","Accounting & finance"),icon:"Receipt"});
   }
+  // AIFekr Trade sits with the finance tools; shown only when the module is on for this user (server decides).
+  if(live && !admin && live.user.tradeEnabled){
+    const at = sidebarItems.findIndex(item => item.href === "/seo");
+    sidebarItems.splice(at < 0 ? sidebarItems.length : at, 0, {href:"/trade",label:tl("ترید و بازارها","Trading & markets"),icon:"TrendingUp"});
+  }
   // For students "/learn" opens their workspace, so the academy (courses and certificates) needs its own entry.
   if(live && !admin && live.user.studentWorkspaceEnabled){
     const at = sidebarItems.findIndex(item => item.href === "/learn");
@@ -123,7 +128,7 @@ export function Shell({
   const navGroups = [
     { label: tl("فضای کار", "Workspace"), paths: ["/home", "/chat"] },
     { label: tl("تولید محتوا", "Content creation"), paths: ["/create", "/video-factory"] },
-    { label: tl("کسب‌وکار", "Business"), paths: ["/business", "/accounting", "/seo"] },
+    { label: tl("کسب‌وکار", "Business"), paths: ["/business", "/accounting", "/trade", "/seo"] },
     { label: tl("یادگیری و سلامت", "Learning & health"), paths: ["/learn", "/academy", "/fit/dashboard"] },
   // Same rule as the classic sidebar (main sidebarAccess): student and
   // fitness-only accounts without a CRM plan do not see business tools.

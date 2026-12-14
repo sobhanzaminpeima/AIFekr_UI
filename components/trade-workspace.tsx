@@ -67,7 +67,7 @@ function useStored<T>(key: string, initial: T): [T, (v: T) => void] {
 async function api<T>(url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method: body ? "POST" : "GET", credentials: "include", cache: "no-store", headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { code: j.code as string | undefined });
   return j as T;
 }
 function localCheck(side: Side, entry: number, stop: number, target: number, s: Settings, cls: string, todayR: number, tradesToday: number): Check {
@@ -109,6 +109,14 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   const [toolbox, setToolbox] = useState<"positions" | "history" | "journal">("positions");
   const [settings, setSettings] = useStored<Settings>("aifekr-trade-settings", DEFAULTS);
   const [positions, setPositions] = useStored<Position[]>("aifekr-trade-paper", []);
+  // Trade plan (FREE / PRO) from the server; Pro-only actions answer code TRADE_UPGRADE.
+  const [me, setMe] = useState<{ tier: "FREE" | "PRO"; expiresAt: string | null; features: { fa: string; en: string; tier: string }[]; upgradeUrl: string } | null>(null);
+  const [upsell, setUpsell] = useState(false);
+  useEffect(() => {
+    if (demo) { setMe({ tier: "FREE", expiresAt: null, upgradeUrl: "/plans?category=TRADE", features: [{ fa: "۲۰ گزارش چندعاملی AI در روز (رایگان: ۱)", en: "20 AI reports", tier: "PRO" }, { fa: "ماشین زمان بدون محدودیت عملی (رایگان: ۵ بار در روز)", en: "Time machine", tier: "PRO" }, { fa: "پیش‌بینی احتمالاتی Kronos روی چارت", en: "Forecast", tier: "PRO" }, { fa: "ذخیرهٔ حساب آزمایشی روی همهٔ دستگاه‌ها", en: "Cloud journal", tier: "PRO" }] }); return; }
+    api<NonNullable<typeof me>>("/api/trade/me").then(setMe).catch(() => setMe(null));
+  }, [demo]);
+  const fail = (e: unknown) => { const err = e as Error & { code?: string }; if (err.code === "TRADE_UPGRADE") setUpsell(true); setError(err.message); };
   // Server copy of the paper account so it follows the user across devices. On load the server wins
   // (or receives this browser's copy if it has none); afterwards each change is saved 1.5 s later.
   const [synced, setSynced] = useState<"off" | "loading" | "ok" | "error">("off");
@@ -128,13 +136,13 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demo]);
   useEffect(() => {
-    if (synced !== "ok") return;
+    if (synced !== "ok" || me?.tier !== "PRO") return;
     const id = window.setTimeout(() => {
       fetch("/api/trade/journal", { method: "PUT", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ positions, settings }) })
         .then((r) => { if (!r.ok) setSynced("error"); }).catch(() => setSynced("error"));
     }, 1500);
     return () => window.clearTimeout(id);
-  }, [positions, settings, synced]);
+  }, [positions, settings, synced, me?.tier]);
   const [ticket, setTicket] = useState(false);
   const [side, setSide] = useState<Side>("buy");
   const [stop, setStop] = useState("");
@@ -270,7 +278,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
       });
       if (minutesSinceLastLoss !== undefined && minutesSinceLastLoss < 15) setNudge(`${Math.round(minutesSinceLastLoss)} دقیقه از باخت قبلی گذشته. این الگو معمولاً معاملهٔ انتقامی است. ۱۰ دقیقه صبر کنی؟`);
       setCheck(c);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
+    } catch (e) { fail(e); } finally { setBusy(""); }
   }
   async function runSim() {
     if (!last) return;
@@ -284,7 +292,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
         for (let r = 0; r < N; r++) { let p = entry; for (let k = 0; k < 24; k++) { const sh = shapes[Math.floor(rnd() * shapes.length)]; const hi = p * sh.h, lo = p * sh.l; if (side === "buy" ? lo <= s : hi >= s) { S++; break; } if (side === "buy" ? hi >= tg : lo <= tg) { T++; break; } p *= sh.c; } }
         setSim({ pTarget: T / N, pStop: S / N, pOpen: (N - T - S) / N, replays: N });
       } else setSim(await api<Sim>("/api/trade/simulate", { symbol, interval, side, entry, stop: s, target: tg, horizonBars: 24 }));
-    } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
+    } catch (e) { fail(e); } finally { setBusy(""); }
   }
   async function runResearch() {
     setBusy("research"); setTab("analysis");
@@ -296,7 +304,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
           scenarios: [{ name: "صعودی", likelihood: "کمتر", why: "شکست مقاومت [E11]", invalidation: "بستن زیر حمایت [E12]" }, { name: "خنثی", likelihood: "بیشتر", why: "دامنهٔ محدود [E10]", invalidation: "خروج از دامنه" }, { name: "نزولی", likelihood: "برابر", why: "روند میانگین‌ها [E7]", invalidation: "بستن بالای مقاومت [E11]" }],
           evidence: [{ id: "E1", label: "آخرین قیمت", value: fmt(last), source: "نمونه" }] });
       } else setReport(await api<Report>("/api/trade/research", { symbol, interval, question: question || `${meta?.label ?? symbol} الان چه وضعی دارد؟` }));
-    } catch (e) { setError((e as Error).message); } finally { setBusy(""); }
+    } catch (e) { fail(e); } finally { setBusy(""); }
   }
   function openPaper() {
     if (!check || check.verdict !== "PASS" || !last) return;
@@ -335,7 +343,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   return (
     <div className="trd" dir="rtl">
       <header className="trd-top">
-        <div className="trd-brand"><strong>AIFekr Trade</strong><span className="trd-paper">{tl("حساب آزمایشی — پول واقعی درگیر نیست", "Paper account — no real money")}</span>{demo && <span className="trd-demo">{tl("دادهٔ نمایشی", "Demo data")}</span>}</div>
+        <div className="trd-brand"><strong>AIFekr Trade</strong><span className="trd-paper">{tl("حساب آزمایشی — پول واقعی درگیر نیست", "Paper account — no real money")}</span>{demo && <span className="trd-demo">{tl("دادهٔ نمایشی", "Demo data")}</span>}{me && (me.tier === "PRO" ? <span className="trd-tier pro" title={me.expiresAt ? `تا ${new Date(me.expiresAt).toLocaleDateString("fa-IR")}` : undefined}>Pro</span> : <button className="trd-tier" onClick={() => setUpsell(true)}>{tl("ارتقا به Pro", "Upgrade to Pro")}</button>)}</div>
         <div className="trd-tf" role="tablist" aria-label="تایم‌فریم">{INTERVALS.map((i) => <button key={i} role="tab" aria-selected={i === interval} className={i === interval ? "on" : ""} onClick={() => setTf(i)}>{i === "15min" ? "M15" : i === "1h" ? "H1" : i === "4h" ? "H4" : "D1"}</button>)}</div>
         <div className="trd-score" title="امتیاز انضباط امروز: برای رعایت برنامه، نه برای تعداد معامله"><span>{tl("انضباط امروز", "Discipline")}</span><b>{discipline}</b></div>
         <button className="trd-btn primary" onClick={() => setTicket(true)}>{tl("سفارش آزمایشی (F9)", "Paper order (F9)")}</button>
@@ -346,6 +354,14 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
           {nextHigh.m >= 0 ? `${Math.round(nextHigh.m)} دقیقه دیگر` : `${Math.round(-nextHigh.m)} دقیقه پیش منتشر شد`}
           {inBlackout ? " — طبق قانون خودت تا ۳۰ دقیقه بعد از خبر سفارش ثبت نمی‌شود." : " — نوسان معمولاً بالا می‌رود؛ برنامه‌ات را مرور کن."}
           <button className="trd-btn small" onClick={() => setTab("news")}>تقویم</button>
+        </div>
+      )}
+      {upsell && me && me.tier === "FREE" && (
+        <div className="trd-upsell" role="dialog" aria-label="Trade Pro">
+          <b>AIFekr Trade Pro</b>
+          <ul>{me.features.filter((f) => f.tier === "PRO").map((f) => <li key={f.en}>{f.fa}</li>)}</ul>
+          <p className="trd-disc">ابزار تمرین و تحلیل است؛ سفارش واقعی ثبت نمی‌کند و توصیهٔ سرمایه‌گذاری نیست.</p>
+          <div className="trd-row"><a className="trd-btn primary" href={me.upgradeUrl}>مشاهدهٔ پلن Trade Pro</a><button className="trd-btn" onClick={() => setUpsell(false)}>بعداً</button></div>
         </div>
       )}
       {error && <div className="trd-error" role="alert">{error} <button onClick={() => setError("")}>×</button></div>}

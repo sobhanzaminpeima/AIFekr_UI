@@ -20,6 +20,7 @@ const CATEGORY: Record<string, [string, string, string]> = {
   STUDENT: ["دانشجویی", "Student", "GraduationCap"],
   FITNESS: ["فیتنس", "Fitness", "Dumbbell"],
   VIDEO_FACTORY: ["تولید ویدیو", "Video", "Film"],
+  TRADE: ["ترید و بازارها", "Trading", "TrendingUp"],
 };
 const PERIOD: Record<string, [string, string]> = { monthly: ["یک ماه", "1 month"], quarterly: ["۳ ماه", "3 months"], semiannual: ["۶ ماه", "6 months"], annual: ["یک سال", "1 year"], custom: ["دورهٔ ویژه", "Special term"] };
 const features = (raw?: string | null) => {

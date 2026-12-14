@@ -122,3 +122,9 @@
 .trd-hint.warn{color:var(--orange)}
 /* The site's floating guide button sits over the docked ticket's lower corner; hide it while the ticket is open. */
 body:has(.trd-ticket) [aria-label="راهنمای AIFekr"],body:has(.trd-ticket) [aria-label="AIFekr guide"]{display:none!important}
+/* plan badge and upgrade card */
+.trd-tier{font-size:11.5px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid var(--orange);color:var(--orange);background:transparent;cursor:pointer}
+.trd-tier.pro{border-color:#22c55e;color:#22c55e;cursor:default}
+.trd-upsell{position:fixed;inset-inline-end:24px;bottom:24px;z-index:60;width:min(360px,calc(100vw - 32px));padding:16px;border-radius:14px;border:1px solid var(--orange);background:var(--surface,#161616);box-shadow:0 18px 50px #0008;display:grid;gap:8px;font-size:13px}
+.trd-upsell ul{margin:0;padding-inline-start:18px;display:grid;gap:4px}
+.trd-upsell .trd-row{display:flex;gap:8px}
