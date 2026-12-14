@@ -126,7 +126,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   const open = positions.filter((p) => p.closedAt === undefined);
   const closed = positions.filter((p) => p.closedAt !== undefined).sort((a, b) => b.closedAt! - a.closedAt!);
   const discipline = useMemo(() => {
-    let s = 60 + (todays.length <= settings.maxTradesPerDay ? 10 : -20) + (todays.every((p) => p.note) ? 15 : 0) + (todayR * settings.riskPct > -settings.dailyLossLimitPct ? 10 : -15);
+    let s = 60 + (todays.length <= settings.maxTradesPerDay ? 10 : -20) + (todays.filter((p) => p.closedAt).every((p) => p.note) ? 15 : 0) + (todayR * settings.riskPct > -settings.dailyLossLimitPct ? 10 : -15);
     if (!todays.length) s += 5;
     return Math.max(0, Math.min(100, s));
   }, [todays, todayR, settings]);
@@ -134,7 +134,11 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   // watchlist
   useEffect(() => {
     if (demo) { setRows(DEMO.map((d) => { const c = demoCandles(d.symbol); const l = c.at(-1)!.c, p = c.at(-2)!.c; return { symbol: d.symbol, label: d.label, class: d.class, last: l, changePct: (l / p - 1) * 100, spark: c.slice(-20).map((x) => x.c), asOf: null }; })); return; }
-    api<{ universe: Row[] }>(`/api/trade/market?interval=${interval}`).then((j) => setRows(j.universe)).catch((e) => setError(e.message));
+    const load = () => api<{ universe: Row[] }>(`/api/trade/market?interval=${interval}`).then((j) => setRows(j.universe)).catch((e) => setError(e.message));
+    load();
+    // The watchlist reads stored closed bars; refresh it once a minute while the tab is visible.
+    const id = window.setInterval(() => { if (!document.hidden) load(); }, 60_000);
+    return () => window.clearInterval(id);
   }, [demo, interval]);
   // chart
   useEffect(() => {
@@ -244,6 +248,20 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
     setPositions([...positions, { id: crypto.randomUUID(), symbol, side, qty: check.size.qty, entry, stop: s, target: tg, openedAt: Date.now() }]);
     setTicket(false); setCheck(null); setToolbox("positions");
   }
+  // Paper positions on the open chart close themselves at SL/TP, as a broker would (stop checked first).
+  useEffect(() => {
+    if (!last) return;
+    const hits = positions.filter((p) => p.closedAt === undefined && p.symbol === symbol && (p.side === "buy" ? last <= p.stop || last >= p.target : last >= p.stop || last <= p.target));
+    if (!hits.length) return;
+    setPositions(positions.map((p) => {
+      if (!hits.includes(p)) return p;
+      const stopHit = p.side === "buy" ? last <= p.stop : last >= p.stop;
+      const exit = stopHit ? p.stop : p.target;
+      return { ...p, closedAt: Date.now(), exit, r: (p.side === "buy" ? exit - p.entry : p.entry - exit) / Math.abs(p.entry - p.stop) };
+    }));
+    setToolbox("journal");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [last, symbol]);
   function closePaper(p: Position) {
     // Only close at a real current price: switch to the position's chart first.
     if (p.symbol !== symbol || !last) { setSymbol(p.symbol); setError(`برای بستن، قیمت فعلی ${p.symbol} لازم است؛ نمودارش باز شد، دوباره «بستن» را بزنید.`); return; }
