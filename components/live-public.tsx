@@ -14,7 +14,7 @@ const pick = (l: Locale, fa: string, en: string, de: string, tr: string) => ({ f
 const site = (s: SiteData | null) => s!;
 
 const FEATURE_ICON: Record<string, string> = {
-  "video-factory": "Clapperboard", startup: "Rocket", websites: "Globe", meetings: "Users", assistant: "MessagesSquare", agents: "Bot",
+  "video-factory": "Clapperboard", trade: "TrendingUp", startup: "Rocket", websites: "Globe", meetings: "Users", assistant: "MessagesSquare", agents: "Bot",
   crm: "Users", leads: "Magnet", social: "Share2", content: "Feather", "voice-studio": "AudioLines", images: "Image", video: "Clapperboard",
   voice: "Phone", accounting: "BookOpen", property: "Building2", education: "GraduationCap",
 };

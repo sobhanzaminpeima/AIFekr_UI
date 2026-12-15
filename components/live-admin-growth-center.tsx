@@ -73,7 +73,7 @@ const daysAgo = (n: number) => iso(new Date(Date.now() - n * 86_400_000));
 
 const MODULES: Record<string, Tx> = {
   "voice-studio": ["استودیوی صدا", "Voice Studio", "Voice Studio", "Ses Stüdyosu"], image: ["تولید تصویر", "Image creation", "Bilderstellung", "Görsel üretimi"],
-  video: ["تولید ویدئو", "Video creation", "Videoerstellung", "Video üretimi"], "video-factory": ["کارخانهٔ ویدئو", "Video Factory", "Video Factory", "Video Fabrikası"],
+  trade: ["ترید و بازارها", "Trading", "Trading", "Trading"], video: ["تولید ویدئو", "Video creation", "Videoerstellung", "Video üretimi"], "video-factory": ["کارخانهٔ ویدئو", "Video Factory", "Video Factory", "Video Fabrikası"],
   music: ["تولید موسیقی", "Music creation", "Musikerstellung", "Müzik üretimi"], chat: ["دستیار هوشمند", "AI assistant", "KI-Assistent", "Yapay zekâ asistanı"],
   crm: ["CRM و فروش", "CRM & sales", "CRM & Vertrieb", "CRM ve satış"], seo: ["محتوا و سئو", "Content & SEO", "Inhalte & SEO", "İçerik ve SEO"],
   social: ["شبکه‌های اجتماعی", "Social media", "Soziale Medien", "Sosyal medya"], "website-designer": ["طراحی وبسایت", "Website designer", "Website-Designer", "Web sitesi tasarımı"],
