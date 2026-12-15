@@ -110,13 +110,15 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   const [settings, setSettings] = useStored<Settings>("aifekr-trade-settings", DEFAULTS);
   const [positions, setPositions] = useStored<Position[]>("aifekr-trade-paper", []);
   // Trade plan (FREE / PRO) from the server; Pro-only actions answer code TRADE_UPGRADE.
-  const [me, setMe] = useState<{ tier: "FREE" | "PRO"; expiresAt: string | null; features: { fa: string; en: string; tier: string }[]; upgradeUrl: string } | null>(null);
-  const [upsell, setUpsell] = useState(false);
+  const [me, setMe] = useState<{ tier: "FREE" | "PRO"; expiresAt: string | null; features: { fa: string; en: string; tier: string }[]; upgradeUrl: string; offer?: ProOffer | null } | null>(null);
+  // Which gate opened the paywall: the headline speaks to what the user was just trying to do.
+  const [upsell, setUpsellReason] = useState<PaywallReason | null>(null);
+  const setUpsell = (v: boolean | PaywallReason) => setUpsellReason(v === true ? "badge" : v === false ? null : v);
   useEffect(() => {
     if (demo) { setMe({ tier: "FREE", expiresAt: null, upgradeUrl: "/plans?category=TRADE", features: [{ fa: "۲۰ گزارش چندعاملی AI در روز (رایگان: ۱)", en: "20 AI reports", tier: "PRO" }, { fa: "ماشین زمان بدون محدودیت عملی (رایگان: ۵ بار در روز)", en: "Time machine", tier: "PRO" }, { fa: "پیش‌بینی احتمالاتی Kronos روی چارت", en: "Forecast", tier: "PRO" }, { fa: "ذخیرهٔ حساب آزمایشی روی همهٔ دستگاه‌ها", en: "Cloud journal", tier: "PRO" }] }); return; }
     api<NonNullable<typeof me>>("/api/trade/me").then(setMe).catch(() => setMe(null));
   }, [demo]);
-  const fail = (e: unknown) => { const err = e as Error & { code?: string }; if (err.code === "TRADE_UPGRADE") setUpsell(true); setError(err.message); };
+  const fail = (e: unknown, gate: PaywallReason = "research") => { const err = e as Error & { code?: string }; if (err.code === "TRADE_UPGRADE" && me?.tier !== "PRO") { setUpsell(gate); return; } setError(err.message); };
   // Server copy of the paper account so it follows the user across devices. On load the server wins
   // (or receives this browser's copy if it has none); afterwards each change is saved 1.5 s later.
   const [synced, setSynced] = useState<"off" | "loading" | "ok" | "error">("off");
@@ -292,7 +294,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
         for (let r = 0; r < N; r++) { let p = entry; for (let k = 0; k < 24; k++) { const sh = shapes[Math.floor(rnd() * shapes.length)]; const hi = p * sh.h, lo = p * sh.l; if (side === "buy" ? lo <= s : hi >= s) { S++; break; } if (side === "buy" ? hi >= tg : lo <= tg) { T++; break; } p *= sh.c; } }
         setSim({ pTarget: T / N, pStop: S / N, pOpen: (N - T - S) / N, replays: N });
       } else setSim(await api<Sim>("/api/trade/simulate", { symbol, interval, side, entry, stop: s, target: tg, horizonBars: 24 }));
-    } catch (e) { fail(e); } finally { setBusy(""); }
+    } catch (e) { fail(e, "sim"); } finally { setBusy(""); }
   }
   async function runResearch() {
     setBusy("research"); setTab("analysis");
@@ -356,14 +358,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
           <button className="trd-btn small" onClick={() => setTab("news")}>تقویم</button>
         </div>
       )}
-      {upsell && me && me.tier === "FREE" && (
-        <div className="trd-upsell" role="dialog" aria-label="Trade Pro">
-          <b>AIFekr Trade Pro</b>
-          <ul>{me.features.filter((f) => f.tier === "PRO").map((f) => <li key={f.en}>{f.fa}</li>)}</ul>
-          <p className="trd-disc">ابزار تمرین و تحلیل است؛ سفارش واقعی ثبت نمی‌کند و توصیهٔ سرمایه‌گذاری نیست.</p>
-          <div className="trd-row"><a className="trd-btn primary" href={me.upgradeUrl}>مشاهدهٔ پلن Trade Pro</a><button className="trd-btn" onClick={() => setUpsell(false)}>بعداً</button></div>
-        </div>
-      )}
+      {upsell && me && me.tier === "FREE" && <TradePaywall reason={upsell} offer={me.offer ?? null} demo={demo} upgradeUrl={me.upgradeUrl} onClose={() => setUpsell(false)} />}
       {error && <div className="trd-error" role="alert">{error} <button onClick={() => setError("")}>×</button></div>}
       <div className="trd-grid">
         <aside className="trd-watch" aria-label="دیده‌بان بازار">
@@ -387,6 +382,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
             <div className="trd-pane">
               <label className="trd-field"><span>{tl("سؤالت دربارهٔ این نماد", "Your question")}</span><input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={`${meta?.label ?? symbol} امروز چه وضعی دارد؟`} maxLength={300} /></label>
               <button className="trd-btn primary wide" disabled={busy === "research"} onClick={runResearch}>{busy === "research" ? "چهار تحلیلگر در حال کارند…" : "گزارش چندعاملی بگیر"}</button>
+              {me?.tier === "FREE" && <button className="trd-lock" onClick={() => setUpsell("research")}>نسخهٔ رایگان: ۱ گزارش در روز · <b>Pro: ۲۰ گزارش + پیش‌بینی Kronos</b></button>}
               {report && (
                 <div className="trd-report">
                   <div className={`trd-stance s-${report.stance}`}>{tl("موضع", "Stance")}: <b>{report.stance}</b></div>
@@ -394,6 +390,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
                   {report.scenarios.map((sc) => <div key={sc.name} className="trd-scn"><b>{sc.name}</b><em>{sc.likelihood}</em><p>{sc.why}</p><small>باطل می‌شود اگر: {sc.invalidation}</small></div>)}
                   {report.sections.map((sec) => <details key={sec.id} open={sec.status === "ok"} className={sec.status}><summary>{sec.title}{sec.status !== "ok" && " — حذف شد"}</summary><p className="pre">{sec.text}</p></details>)}
                   <details><summary>{tl("شواهد و منابع", "Evidence")} ({report.evidence.length})</summary><ul className="trd-ev">{report.evidence.map((e) => <li key={e.id}><b>[{e.id}]</b> {e.label}: {String(e.value)}{e.unit ?? ""} <small>{e.source}</small></li>)}</ul></details>
+                  {me?.tier === "FREE" && <button className="trd-peek" onClick={() => setUpsell("forecast")}><span>🔒 پیش‌بینی احتمالاتی Kronos برای همین نماد</span><small>بازهٔ محتمل قیمت در ۲۴ کندل بعد، روی چارت — در Trade Pro</small></button>}
                   <p className="trd-disc">{report.disclaimer}</p>
                 </div>
               )}
@@ -430,6 +427,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
             <div className="trd-pane">
               <p className="trd-hint">قبل از ورود، ادامهٔ بازار را ۱۰,۰۰۰ بار از روی کندل‌های خود همین نماد بازسازی می‌کنیم (۲۴ کندل بعد). این شبیه‌سازی است، نه پیش‌بینی.</p>
               <button className="trd-btn wide" disabled={busy === "sim"} onClick={runSim}>{busy === "sim" ? "در حال شبیه‌سازی…" : "اجرای ماشین زمان با SL/TP فعلی"}</button>
+              {me?.tier === "FREE" && <button className="trd-lock" onClick={() => setUpsell("sim")}>نسخهٔ رایگان: ۵ اجرا در روز · <b>Pro: ۲۰۰ اجرا</b></button>}
               {sim && <div className="trd-sim"><div className="bar"><i className="t" style={{ width: pct(sim.pTarget) }} /><i className="s" style={{ width: pct(sim.pStop) }} /><i className="o" style={{ width: pct(sim.pOpen) }} /></div>
                 <ul><li><span className="dot t" />رسیدن به هدف اول: <b>{pct(sim.pTarget)}</b></li><li><span className="dot s" />خوردن حد ضرر اول: <b>{pct(sim.pStop)}</b></li><li><span className="dot o" />باز ماندن: <b>{pct(sim.pOpen)}</b></li></ul>
                 <p className="trd-hint">{Math.abs(sim.pTarget - sim.pStop) < 0.08 ? "نزدیک به شیر یا خط. لبه‌ای دیده نمی‌شود." : sim.pTarget > sim.pStop ? "در گذشتهٔ نزدیک، هدف زودتر رسیده؛ تضمینی برای آینده نیست." : "حد ضرر زودتر می‌خورد؛ در این ستاپ احتیاط کن."}</p></div>}
@@ -439,6 +437,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
       </div>
       <section className="trd-box" aria-label="جعبه‌ابزار">
         <div className="trd-tabs">{(["positions", "history", "journal"] as const).map((t) => <button key={t} className={toolbox === t ? "on" : ""} onClick={() => setToolbox(t)}>{t === "positions" ? `معاملات آزمایشی (${open.length})` : t === "history" ? "تاریخچه" : "ژورنال"}</button>)}</div>
+        {me?.tier === "FREE" && !demo && <button className="trd-lock" onClick={() => setUpsell("sync")}>این حساب فقط روی همین مرورگر ذخیره است · <b>با Pro روی همهٔ دستگاه‌ها</b></button>}
         {toolbox === "positions" && (open.length ? <table className="trd-table"><thead><tr><th>نماد</th><th>جهت</th><th>حجم</th><th>ورود</th><th>SL</th><th>TP</th><th>R جاری</th><th /></tr></thead><tbody>{open.map((p) => { const px = p.symbol === symbol && last ? last : p.entry; const r = (p.side === "buy" ? px - p.entry : p.entry - px) / Math.abs(p.entry - p.stop); return <tr key={p.id}><td>{p.symbol}</td><td className={p.side === "buy" ? "pos" : "neg"}>{p.side === "buy" ? "خرید" : "فروش"}</td><td>{p.qty}</td><td>{fmt(p.entry)}</td><td>{fmt(p.stop)}</td><td>{fmt(p.target)}</td><td className={r >= 0 ? "pos" : "neg"}>{r.toFixed(2)}R</td><td><button className="trd-btn small" onClick={() => closePaper(p)}>بستن</button></td></tr>; })}</tbody></table> : <p className="trd-empty">معاملهٔ آزمایشی بازی نداری. با F9 یکی بساز.</p>)}
         {toolbox === "history" && (closed.length ? <table className="trd-table"><thead><tr><th>نماد</th><th>جهت</th><th>ورود</th><th>خروج</th><th>نتیجه</th></tr></thead><tbody>{closed.map((p) => <tr key={p.id}><td>{p.symbol}</td><td>{p.side === "buy" ? "خرید" : "فروش"}</td><td>{fmt(p.entry)}</td><td>{fmt(p.exit)}</td><td className={(p.r ?? 0) >= 0 ? "pos" : "neg"}>{(p.r ?? 0).toFixed(2)}R</td></tr>)}</tbody></table> : <p className="trd-empty">هنوز معامله‌ای بسته نشده.</p>)}
         {toolbox === "journal" && (
@@ -483,4 +482,62 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
 
 function currenciesLabel(symbol: string, cls: string): string {
   return cls === "forex" ? `${symbol.slice(0, 3)} و ${symbol.slice(3, 6)}` : "USD";
+}
+
+
+type ProOffer = { planCode: string; period: string; minor: number; currency: string; days: number };
+type PaywallReason = "research" | "sim" | "forecast" | "sync" | "badge";
+const PAYWALL_HEAD: Record<PaywallReason, [string, string]> = {
+  research: ["گزارش رایگان امروزت را گرفتی", "تحلیلی که شروع کردی را همین حالا ادامه بده؛ Pro روزی ۲۰ گزارش چندعاملی می‌دهد."],
+  sim: ["سهمیهٔ رایگان ماشین زمان امروز تمام شد", "قبل از هر سفارش، احتمال رسیدن به حد سود و ضرر را ببین؛ Pro روزی ۲۰۰ اجرا دارد."],
+  forecast: ["پیش‌بینی Kronos فقط در Trade Pro", "مدل پیش‌بینی بازار، بازهٔ محتمل قیمت را روی همین چارت نشان می‌دهد."],
+  sync: ["حساب آزمایشی‌ات فقط روی همین مرورگر است", "با Pro، معاملات و ژورنالت روی همهٔ دستگاه‌ها ذخیره می‌شود و گم نمی‌شود."],
+  badge: ["AIFekr Trade Pro", "همهٔ ابزارهای تحلیل، بدون سقف روزانه."],
+};
+const PAYWALL_ROWS: [string, string, string][] = [["گزارش چندعاملی AI", "۱ در روز", "۲۰ در روز"], ["ماشین زمان (شبیه‌سازی)", "۵ در روز", "۲۰۰ در روز"], ["پیش‌بینی Kronos روی چارت", "—", "✓"], ["ذخیره روی همهٔ دستگاه‌ها", "—", "✓"], ["چارت زنده، تقویم و چک‌لیست ریسک", "✓", "✓"]];
+function offerPrice(o: ProOffer) {
+  if (o.currency === "IRT") return { main: `${o.minor.toLocaleString("fa-IR")} تومان`, daily: `روزی حدود ${Math.round(o.minor / o.days / 1000).toLocaleString("fa-IR")} هزار تومان` };
+  const v = o.minor / 100; const f = (n: number) => n.toLocaleString("fa-IR", { style: "currency", currency: o.currency, maximumFractionDigits: 2 });
+  return { main: f(v), daily: `روزی حدود ${f(v / o.days)}` };
+}
+
+/** One-screen checkout: what the user was trying to do, Free vs Pro, the price, and one button that goes
+ *  straight to the gateway (quote → payment → redirect, back to /trade after paying). Always closable:
+ *  the free tier keeps working; only the gated action needs Pro. */
+function TradePaywall({ reason, offer, demo, upgradeUrl, onClose }: { reason: PaywallReason; offer: ProOffer | null; demo: boolean; upgradeUrl: string; onClose: () => void }) {
+  const [state, setState] = useState<"idle" | "busy" | "error">("idle");
+  const [msg, setMsg] = useState("");
+  const payRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { payRef.current?.focus(); const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, [onClose]);
+  const [head, sub] = PAYWALL_HEAD[reason];
+  const price = offer ? offerPrice(offer) : null;
+  async function pay() {
+    if (demo || !offer) { location.href = demo ? "/register?next=/trade" : upgradeUrl; return; }
+    setState("busy"); setMsg("");
+    try {
+      const post = async (url: string, body: object) => { const r = await fetch(url, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); const b = await r.json().catch(() => ({})); if (!r.ok) throw Error(typeof b.error === "string" && !/^[A-Z0-9_]+$/.test(b.error) ? b.error : "شروع پرداخت ممکن نشد"); return b; };
+      const { quote } = await post("/api/billing/quote", { plan: offer.planCode, period: offer.period, currency: offer.currency });
+      const b = await post("/api/payment/create", { plan: offer.planCode, period: offer.period, currency: offer.currency === "IRT" ? "IRR" : offer.currency, quoteId: quote?.id, returnPath: "/trade" });
+      if (!b.paymentUrl) throw Error("شروع پرداخت ممکن نشد");
+      location.href = b.paymentUrl;
+    } catch (e) { setState("error"); setMsg(e instanceof Error ? e.message : "خطا"); }
+  }
+  return (
+    <div className="trd-pw-back" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="trd-pw" role="dialog" aria-modal="true" aria-labelledby="trd-pw-h">
+        <button className="trd-pw-x" aria-label="بستن" onClick={onClose}>×</button>
+        <span className="trd-pw-tag">Trade Pro</span>
+        <h3 id="trd-pw-h">{head}</h3>
+        <p className="trd-pw-sub">{sub}</p>
+        <table className="trd-pw-cmp"><thead><tr><th></th><th>رایگان</th><th>Pro</th></tr></thead>
+          <tbody>{PAYWALL_ROWS.map(([f, a, b]) => <tr key={f}><td>{f}</td><td>{a}</td><td><b>{b}</b></td></tr>)}</tbody></table>
+        {price && <div className="trd-pw-price"><b>{price.main}</b><span>ماهانه · {price.daily}</span></div>}
+        <button ref={payRef} className="trd-pw-pay" disabled={state === "busy"} onClick={pay}>{state === "busy" ? "در حال انتقال به درگاه…" : demo ? "ثبت‌نام و شروع" : price ? "پرداخت و فعال‌سازی فوری" : "مشاهدهٔ پلن Trade Pro"}</button>
+        {state === "error" && <p className="trd-pw-err" role="alert">{msg} — <a href={upgradeUrl}>پرداخت از صفحهٔ پلن‌ها</a></p>}
+        <p className="trd-pw-trust">✓ فعال‌سازی خودکار بلافاصله بعد از پرداخت · ✓ بدون تمدید خودکار · ✓ پرداخت امن از درگاه رسمی</p>
+        <button className="trd-pw-later" onClick={onClose}>فعلاً با نسخهٔ رایگان ادامه می‌دهم</button>
+        <p className="trd-disc">ابزار تمرین و تحلیل است؛ سفارش واقعی ثبت نمی‌کند و توصیهٔ سرمایه‌گذاری نیست.</p>
+      </div>
+    </div>
+  );
 }
