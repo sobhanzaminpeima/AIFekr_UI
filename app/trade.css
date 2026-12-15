@@ -59,7 +59,7 @@
 .trd-kpis div{border:1px solid var(--border);border-radius:8px;padding:8px;display:flex;flex-direction:column}
 .trd-kpis span,.trd-kpis small{font-size:11px;color:var(--text-muted)}.trd-kpis b{font-size:18px}
 .trd-sim .bar{display:flex;height:12px;border-radius:999px;overflow:hidden;background:var(--border)}
-.trd-sim .bar i{display:block}.t{background:var(--success)}.s{background:var(--danger)}.o{background:var(--text-muted)}
+.trd-sim .bar i{display:block}.trd-sim .bar .t{background:var(--success)}.trd-sim .bar .s{background:var(--danger)}.trd-sim .bar .o{background:var(--text-muted)}
 .trd-sim ul{list-style:none;padding:0;margin:10px 0;font-size:13px;display:grid;gap:4px}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:6px}
 .trd-box{min-height:120px}
@@ -106,10 +106,10 @@
 /* news & calendar */
 .trd-h{margin:4px 0 0;font-size:13px;display:flex;gap:8px;align-items:baseline}.trd-h small{color:var(--text-muted);font-weight:400}
 .trd-cal,.trd-news{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.trd-cal li{display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;font-size:12.5px;padding:6px 8px;border-radius:8px;background:#ffffff05}
-.trd-cal li.past{opacity:.55}
-.trd-cal .imp{width:8px;height:8px;border-radius:50%;background:var(--orange)}.trd-cal li.high .imp{background:var(--danger)}
-.trd-cal .t small{display:block;color:var(--text-muted);font-size:11px}
+.trd-cal li{color:var(--text-primary);display:grid;grid-template-columns:10px 1fr auto;gap:8px;align-items:center;font-size:12.5px;padding:6px 8px;border-radius:8px;background:#ffffff05}
+.trd-cal li.cal-past{opacity:.55}
+.trd-cal .imp{width:8px;height:8px;border-radius:50%;background:var(--orange)}.trd-cal li.cal-high .imp{background:var(--danger)}
+.trd-cal .cal-title small{display:block;color:var(--text-muted);font-size:11px}
 .trd-cal .when{font-size:11px;color:var(--text-secondary);white-space:nowrap}
 .trd-news li{font-size:12.5px;line-height:1.6;padding:6px 8px;border-radius:8px;background:#ffffff05}
 .trd-news a{color:var(--text-primary);text-decoration:none}.trd-news a:hover{text-decoration:underline}
@@ -128,3 +128,6 @@ body:has(.trd-ticket) [aria-label="راهنمای AIFekr"],body:has(.trd-ticket)
 .trd-upsell{position:fixed;inset-inline-end:24px;bottom:24px;z-index:60;width:min(360px,calc(100vw - 32px));padding:16px;border-radius:14px;border:1px solid var(--orange);background:var(--surface,#161616);box-shadow:0 18px 50px #0008;display:grid;gap:8px;font-size:13px}
 .trd-upsell ul{margin:0;padding-inline-start:18px;display:grid;gap:4px}
 .trd-upsell .trd-row{display:flex;gap:8px}
+
+.trd-cal .cal-title b{color:var(--text-primary)}
+.trd-cal li.cal-high{border-inline-start:3px solid var(--danger)}

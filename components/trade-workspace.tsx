@@ -405,9 +405,9 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
               {calStale && <p className="trd-hint warn">تقویم به‌روز نیست؛ آخرین نسخهٔ موجود نمایش داده می‌شود.</p>}
               {events.length ? <ul className="trd-cal">{events.map((e) => {
                 const m = (e.at - clock) / 60_000;
-                return <li key={e.id} className={`${e.impact}${m < 0 ? " past" : ""}`}>
+                return <li key={e.id} className={`cal-${e.impact}${m < 0 ? " cal-past" : ""}`}>
                   <span className="imp" aria-label={e.impact === "high" ? "اثر زیاد" : "اثر متوسط"} />
-                  <span className="t"><b>{e.currency}</b> {e.title}<small>{e.forecast ? `پیش‌بینی ${e.forecast}` : ""}{e.previous ? ` · قبلی ${e.previous}` : ""}</small></span>
+                  <span className="cal-title"><b>{e.currency}</b> {e.title}<small>{e.forecast ? `پیش‌بینی ${e.forecast}` : ""}{e.previous ? ` · قبلی ${e.previous}` : ""}</small></span>
                   <span className="when">{m < 0 ? (m > -60 ? `${Math.round(-m)} دقیقه پیش` : new Date(e.at).toLocaleString("fa-IR", { weekday: "short", hour: "2-digit", minute: "2-digit" })) : m < 120 ? `${Math.round(m)} دقیقه دیگر` : new Date(e.at).toLocaleString("fa-IR", { weekday: "short", hour: "2-digit", minute: "2-digit" })}</span>
                 </li>;
               })}</ul> : <p className="trd-empty">رویداد مهمی برای این نماد در این هفته ثبت نشده.</p>}
