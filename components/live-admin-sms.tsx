@@ -14,7 +14,7 @@ type Tx = [string, string, string, string];
 type Row = Record<string, unknown>;
 type Config = { provider?: "smsir" | "onesms"; configured: boolean; keyHint: string | null; lineNumber: string; otpTemplateId: string; otpParam: string; source: string };
 type Broadcast = { id: string; text: string; audience: string; recipients: number; sent: number; failed: number; cost: number | null; status: string; error: string | null; createdAt: string };
-type State = { config: Config; phoneSignup: boolean; broadcasts: Broadcast[] };
+type State = { config: Config; phoneSignup: boolean; broadcasts: Broadcast[]; stats: Stats; quota: Quota };
 type Audience = { type: "users"; userIds: string[] } | { type: "phones"; phones: string[] } | { type: "segment"; segment: Row };
 
 const API = "/api/admin/sms";
@@ -52,7 +52,8 @@ export function LiveAdminSms() {
       </header>
       <Settings config={state.config} onSaved={load} />
       <PhoneSignup enabled={state.phoneSignup} configured={state.config.configured && !!state.config.otpTemplateId} onChanged={load} />
-      <Composer configured={state.config.configured && !!state.config.lineNumber} onSent={load} />
+      <AudienceCard stats={state.stats} quota={state.quota} />
+      <Composer configured={state.config.configured && !!state.config.lineNumber} quota={state.quota} onSent={load} />
       <History rows={state.broadcasts} />
     </div>
   );
@@ -127,62 +128,157 @@ function PhoneSignup({ enabled, configured, onChanged }: { enabled: boolean; con
 }
 
 const PLANS = ["FREE", "STUDENT_MONTHLY", "STUDENT_QUARTERLY", "PRO", "BUSINESS", "TEAM"];
+const LANGS: [string, Tx][] = [["fa", ["فارسی", "Persian", "Persisch", "Farsça"]], ["en", ["انگلیسی", "English", "Englisch", "İngilizce"]], ["de", ["آلمانی", "German", "Deutsch", "Almanca"]], ["tr", ["ترکی", "Turkish", "Türkisch", "Türkçe"]]];
 
-function Composer({ configured, onSent }: { configured: boolean; onSent: () => void }) {
+/** The same rule the server uses: an Iranian mobile in any common spelling, or null. Anything else is never sent to. */
+function iranMobile(raw: string): string | null {
+  const d = raw.replace(/[\s-]/g, "").replace(/[۰-۹]/g, (c) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(c)));
+  if (/^09\d{9}$/.test(d)) return d;
+  if (/^\+989\d{9}$/.test(d)) return "0" + d.slice(3);
+  if (/^989\d{9}$/.test(d)) return "0" + d.slice(2);
+  if (/^9\d{9}$/.test(d)) return "0" + d;
+  return null;
+}
+
+type Stats = { customers: number; withNumber: number; iranian: number; notIranian: number; optedOut: number; reachable: number; consented: number };
+type Quota = { used: number; cap: number; remaining: number };
+type Recipient = { id: string; name: string | null; email: string | null; mobile: string; consented: boolean; optedOut: boolean };
+type Reasons = { invalid: number; duplicate: number; optedOut: number; excluded: number };
+
+function AudienceCard({ stats, quota }: { stats: Stats; quota: Quota }) {
   const { tx, num } = useT();
-  const [kind, setKind] = useState<"users" | "phones" | "segment">("users");
+  const cells: [Tx, number, string?][] = [
+    [["مشتریان فعال", "Active customers", "Aktive Kunden", "Aktif müşteriler"], stats.customers],
+    [["دارای شمارهٔ موبایل ایران", "With an Iranian mobile", "Mit iranischer Handynummer", "İran cep numarası olan"], stats.iranian],
+    [["قابل ارسال امروز", "Reachable today", "Heute erreichbar", "Bugün ulaşılabilir"], stats.reachable, "good"],
+    [["با اجازهٔ پیام تبلیغاتی", "Agreed to marketing", "Mit Werbeeinwilligung", "Pazarlama izni olan"], stats.consented],
+    [["انصراف‌داده", "Opted out", "Abgemeldet", "Çıkmış"], stats.optedOut],
+    [["شمارهٔ غیرایرانی (کنار گذاشته می‌شود)", "Not an Iranian number (left out)", "Keine iranische Nummer (ausgelassen)", "İran numarası değil (dışarıda)"], stats.notIranian],
+  ];
+  const pct = quota.cap ? Math.min(100, Math.round((quota.used / quota.cap) * 100)) : 0;
+  return (
+    <section className="panel" aria-label={tx(["مخاطبان پیامک", "SMS audience", "SMS-Zielgruppe", "SMS kitlesi"])}>
+      <h2>{tx(["مخاطبان قابل ارسال", "Who you can reach", "Wen Sie erreichen können", "Ulaşabileceğiniz kişiler"])}</h2>
+      <dl className="domain-detail">
+        {cells.map(([label, value, tone]) => (<div key={label[1]}><dt>{tx(label)}</dt><dd className={tone === "good" ? "good" : undefined}>{num(value)}</dd></div>))}
+      </dl>
+      <p role="status" className={quota.remaining === 0 ? "plan-notice" : "muted"} style={{ marginBlockStart: 12 }}>
+        {tx(["سقف ارسال ۲۴ ساعت گذشته: ", "Last 24 hours: ", "Letzte 24 Stunden: ", "Son 24 saat: "])}{num(quota.used)} / {num(quota.cap)}{tx([" گیرنده", " recipients", " Empfänger", " alıcı"])} · {tx(["باقی‌مانده ", "left ", "übrig ", "kalan "])}{num(quota.remaining)}
+      </p>
+      <div role="progressbar" aria-valuemin={0} aria-valuemax={quota.cap} aria-valuenow={quota.used} aria-label={tx(["سقف روزانه", "Daily limit", "Tageslimit", "Günlük sınır"])} style={{ height: 6, borderRadius: 3, background: "var(--surface-2, #0002)", overflow: "hidden" }}>
+        <div style={{ width: `${pct}%`, height: "100%", background: pct >= 90 ? "var(--danger, #e5484d)" : "var(--accent, #ff6b00)" }} />
+      </div>
+      <p className="fine-print">{tx(["فقط شمارهٔ موبایل ایران (۰۹…) پیامک می‌گیرد. مدیران، حساب‌های مسدود و انصراف‌داده‌ها هیچ‌وقت در فهرست نیستند.", "Only Iranian mobile numbers (09…) get a message. Admins, blocked accounts and opted-out customers are never included.", "Nur iranische Handynummern (09…) erhalten eine Nachricht. Admins, gesperrte Konten und Abgemeldete sind nie dabei.", "Yalnızca İran cep numaraları (09…) mesaj alır. Yöneticiler, engelli hesaplar ve çıkanlar asla dahil edilmez."])}</p>
+    </section>
+  );
+}
+
+function Composer({ configured, quota, onSent }: { configured: boolean; quota: Quota; onSent: () => void }) {
+  const { tx, num } = useT();
+  const [kind, setKind] = useState<"one" | "users" | "segment" | "phones">("one");
+  const [one, setOne] = useState("");
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<{ id: string; name: string | null; phone: string | null; email: string | null }[]>([]);
+  const [found, setFound] = useState<Recipient[] | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [phones, setPhones] = useState("");
-  const [segment, setSegment] = useState<{ plans: string[]; paid: "" | "paid" | "unpaid"; days: string; consentedOnly: boolean }>({ plans: [], paid: "", days: "", consentedOnly: false });
+  const [segment, setSegment] = useState<{ plans: string[]; paid: "" | "paid" | "unpaid"; days: string; languages: string[]; consentedOnly: boolean }>({ plans: [], paid: "", days: "", languages: [], consentedOnly: false });
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<Row | null>(null);
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const audience = (): Audience => kind === "users" ? { type: "users", userIds: Object.keys(picked) }
+  const oneMobile = iranMobile(one);
+  const audience = (): Audience => kind === "one" ? { type: "phones", phones: oneMobile ? [oneMobile] : [] }
+    : kind === "users" ? { type: "users", userIds: Object.keys(picked) }
     : kind === "phones" ? { type: "phones", phones: phones.split(/[\s,،]+/).filter(Boolean) }
-    : { type: "segment", segment: { ...(segment.plans.length ? { plans: segment.plans } : {}), ...(segment.paid ? { paid: segment.paid } : {}), ...(Number(segment.days) > 0 ? { signedUpWithinDays: Number(segment.days) } : {}), ...(segment.consentedOnly ? { consentedOnly: true } : {}) } };
-  const reset = () => { setPreview(null); };
+    : { type: "segment", segment: { ...(segment.plans.length ? { plans: segment.plans } : {}), ...(segment.paid ? { paid: segment.paid } : {}), ...(Number(segment.days) > 0 ? { signedUpWithinDays: Number(segment.days) } : {}), ...(segment.languages.length ? { languages: segment.languages } : {}), ...(segment.consentedOnly ? { consentedOnly: true } : {}) } };
+  const hasAudience = kind === "one" ? !!oneMobile : kind === "users" ? Object.keys(picked).length > 0 : kind === "phones" ? phones.trim().length > 0 : true;
+  const reset = () => { setPreview(null); setAllowDuplicate(false); };
   const search = async () => {
-    const d = await call(`/api/admin/users?search=${encodeURIComponent(query)}&page=1`, "GET");
-    setFound(((d.users as Row[]) ?? []).map((u) => ({ id: String(u.id), name: (u.name as string) ?? null, phone: (u.phone as string) ?? null, email: (u.email as string) ?? null })));
+    const d = await call(`${API}/recipients?search=${encodeURIComponent(query.trim())}`, "GET");
+    setFound((d.users as Recipient[]) ?? []);
   };
   const run = async (work: () => Promise<void>) => { setBusy(true); try { await work(); } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); } };
 
+  const recipients = Number(preview?.recipients ?? 0);
+  const reasons = (preview?.reasons ?? { invalid: 0, duplicate: 0, optedOut: 0, excluded: 0 }) as Reasons;
+  const prevQuota = (preview?.quota ?? quota) as Quota;
+  const overQuota = !!preview && recipients > prevQuota.remaining;
+  const duplicate = !!preview?.duplicateRecent;
+  const canSend = !!preview && recipients > 0 && !overQuota && (!duplicate || allowDuplicate);
+  const modes: [typeof kind, Tx][] = [
+    ["one", ["یک نفر", "One person", "Eine Person", "Tek kişi"]],
+    ["users", ["چند کاربر", "Several users", "Mehrere Nutzer", "Birkaç kullanıcı"]],
+    ["segment", ["دسته‌ای از مشتریان", "A customer segment", "Kundensegment", "Müşteri segmenti"]],
+    ["phones", ["فهرست شماره‌ها", "A list of numbers", "Nummernliste", "Numara listesi"]],
+  ];
+  const reasonRows: [keyof Reasons, Tx][] = [
+    ["invalid", ["شمارهٔ موبایل ایران نبود", "not an Iranian mobile number", "keine iranische Handynummer", "İran cep numarası değil"]],
+    ["duplicate", ["شمارهٔ تکراری", "duplicate number", "doppelte Nummer", "yinelenen numara"]],
+    ["optedOut", ["از پیام تبلیغاتی انصراف داده", "opted out of marketing", "hat sich abgemeldet", "pazarlamadan çıkmış"]],
+    ["excluded", ["مدیر، مسدود یا حذف‌شده", "admin, blocked or removed", "Admin, gesperrt oder entfernt", "yönetici, engelli veya silinmiş"]],
+  ];
+
   return (
     <section className="panel">
-      <h2>{tx(["ارسال پیامک به کاربران", "Message users by SMS", "SMS an Nutzer", "Kullanıcılara SMS"])}</h2>
+      <h2>{tx(["ارسال پیامک", "Send an SMS", "SMS senden", "SMS gönder"])}</h2>
       {!configured && <p className="plan-notice">{tx(["برای ارسال، کلید و شمارهٔ خط را ذخیره کنید.", "Save the key and the line number to send.", "Zum Senden Schlüssel und Nummer speichern.", "Göndermek için anahtarı ve hat numarasını kaydedin."])}</p>}
-      <div className="chips" role="radiogroup">
-        {([["users", ["یک یا چند کاربر", "One or more users", "Ein oder mehrere Nutzer", "Bir veya birkaç kullanıcı"]], ["segment", ["دسته‌ای از مشتریان", "A customer segment", "Kundensegment", "Müşteri segmenti"]], ["phones", ["شماره‌های دلخواه", "Typed numbers", "Eingegebene Nummern", "Yazılan numaralar"]]] as [typeof kind, Tx][]).map(([k, label]) => (
+      <div className="chips" role="radiogroup" aria-label={tx(["گیرندگان", "Recipients", "Empfänger", "Alıcılar"])}>
+        {modes.map(([k, label]) => (
           <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? "selected" : ""} onClick={() => { setKind(k); reset(); }}>{tx(label)}</button>
         ))}
       </div>
-      {kind === "users" && (
+
+      {kind === "one" && (
         <div>
-          <div className="domain-actions">
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tx(["نام، ایمیل یا موبایل", "Name, email or mobile", "Name, E-Mail oder Handy", "Ad, e-posta veya cep"])} aria-label={tx(["جست‌وجوی کاربر", "Search users", "Nutzer suchen", "Kullanıcı ara"])} />
-            <Button disabled={busy || !query.trim()} onClick={() => void run(search)}>{tx(["جست‌وجو", "Search", "Suchen", "Ara"])}</Button>
-          </div>
-          {found.map((u) => (
-            <label className="toggle-row" key={u.id}>
-              <span><strong>{u.name || u.email || u.id}</strong> <bdi dir="ltr" className="muted">{u.phone || tx(["بدون موبایل", "no mobile", "keine Nummer", "numara yok"])}</bdi></span>
-              <input type="checkbox" disabled={!u.phone} checked={!!picked[u.id]} onChange={(e) => { reset(); setPicked((p) => { const n = { ...p }; if (e.target.checked) n[u.id] = u.name || u.email || u.id; else delete n[u.id]; return n; }); }} />
-            </label>
-          ))}
-          {!!Object.keys(picked).length && <p className="muted">{tx(["انتخاب‌شده: ", "Selected: ", "Ausgewählt: ", "Seçilen: "])}{Object.values(picked).join("، ")}</p>}
+          <label>{tx(["شمارهٔ موبایل گیرنده", "Recipient's mobile number", "Handynummer des Empfängers", "Alıcının cep numarası"])}
+            <input dir="ltr" inputMode="tel" autoComplete="off" value={one} onChange={(e) => { reset(); setOne(e.target.value); }} placeholder="09xxxxxxxxx" aria-invalid={!!one.trim() && !oneMobile} />
+          </label>
+          <p role="status" className={one.trim() && !oneMobile ? "plan-notice" : "muted"}>
+            {!one.trim() ? tx(["شمارهٔ ایرانی را با ۰۹، ‎+۹۸ یا ۹۸ وارد کنید.", "Enter an Iranian number as 09…, +98… or 98….", "Iranische Nummer als 09…, +98… oder 98… eingeben.", "İran numarasını 09…, +98… veya 98… olarak girin."])
+              : oneMobile ? <>{tx(["ارسال به ", "Will send to ", "Senden an ", "Gönderilecek: "])}<bdi dir="ltr">{oneMobile}</bdi></>
+              : tx(["این شمارهٔ موبایل ایران نیست؛ پیامک به آن فرستاده نمی‌شود.", "This is not an Iranian mobile number; nothing will be sent to it.", "Das ist keine iranische Handynummer; es wird nichts gesendet.", "Bu bir İran cep numarası değil; gönderim yapılmaz."])}
+          </p>
+          <small className="muted">{tx(["برای پیدا کردن شمارهٔ یک مشتری، از «چند کاربر» جست‌وجو کنید. شمارهٔ تایپ‌شده بدون بررسی انصراف فرستاده می‌شود؛ مسئولیتش با شماست.", "To find a customer's number, search under “Several users”. A typed number is sent without an opt-out check; that is your call.", "Die Nummer eines Kunden finden Sie über „Mehrere Nutzer“. Eine eingetippte Nummer wird ohne Abmelde-Prüfung gesendet.", "Bir müşterinin numarasını “Birkaç kullanıcı” altında arayın. Yazılan numara çıkış kontrolü olmadan gönderilir."])}</small>
         </div>
       )}
+
+      {kind === "users" && (
+        <div>
+          <form className="domain-actions" onSubmit={(e) => { e.preventDefault(); if (query.trim().length >= 2) void run(search); }}>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tx(["نام، ایمیل یا موبایل (حداقل ۲ حرف)", "Name, email or mobile (2+ characters)", "Name, E-Mail oder Handy (mind. 2 Zeichen)", "Ad, e-posta veya cep (en az 2 karakter)"])} aria-label={tx(["جست‌وجوی کاربر", "Search users", "Nutzer suchen", "Kullanıcı ara"])} />
+            <Button type="submit" disabled={busy || query.trim().length < 2}>{tx(["جست‌وجو", "Search", "Suchen", "Ara"])}</Button>
+          </form>
+          {found && !found.length && <p className="muted">{tx(["مشتری‌ای با شمارهٔ موبایل ایران پیدا نشد.", "No customer with an Iranian mobile number found.", "Kein Kunde mit iranischer Handynummer gefunden.", "İran cep numaralı müşteri bulunamadı."])}</p>}
+          {(found ?? []).map((u) => (
+            <label className="toggle-row" key={u.id}>
+              <span>
+                <strong>{u.name || u.email || u.id}</strong> <bdi dir="ltr" className="muted">{u.mobile}</bdi>
+                {u.optedOut ? <small className="muted"> · {tx(["انصراف داده", "opted out", "abgemeldet", "çıkmış"])}</small> : u.consented ? <small className="muted"> · {tx(["اجازهٔ تبلیغات دارد", "agreed to marketing", "Werbeeinwilligung", "pazarlama izni var"])}</small> : null}
+              </span>
+              <input type="checkbox" disabled={u.optedOut} checked={!!picked[u.id]} onChange={(e) => { reset(); setPicked((p) => { const n = { ...p }; if (e.target.checked) n[u.id] = u.name || u.email || u.mobile; else delete n[u.id]; return n; }); }} />
+            </label>
+          ))}
+          {!!Object.keys(picked).length && (
+            <p className="muted">{tx(["انتخاب‌شده: ", "Selected: ", "Ausgewählt: ", "Seçilen: "])}{num(Object.keys(picked).length)} — {Object.values(picked).join("، ")} <button type="button" className="link" onClick={() => { reset(); setPicked({}); }}>{tx(["پاک کردن انتخاب", "Clear", "Leeren", "Temizle"])}</button></p>
+          )}
+        </div>
+      )}
+
       {kind === "phones" && (
         <label>{tx(["شماره‌ها (هر خط یا با ویرگول)", "Numbers (one per line or comma-separated)", "Nummern (pro Zeile oder mit Komma)", "Numaralar (satır başına veya virgülle)"])}<textarea dir="ltr" rows={4} value={phones} onChange={(e) => { reset(); setPhones(e.target.value); }} /></label>
       )}
+
       {kind === "segment" && (
         <div className="domain-fields">
           <fieldset className="span-2"><legend>{tx(["پلن", "Plan", "Tarif", "Plan"])}</legend>
             <div className="chips">{PLANS.map((p) => <button key={p} type="button" className={segment.plans.includes(p) ? "selected" : ""} aria-pressed={segment.plans.includes(p)} onClick={() => { reset(); setSegment((s) => ({ ...s, plans: s.plans.includes(p) ? s.plans.filter((x) => x !== p) : [...s.plans, p] })); }}><bdi dir="ltr">{p}</bdi></button>)}</div>
             <small className="muted">{tx(["هیچ پلنی انتخاب نشود یعنی همهٔ پلن‌ها.", "No plan selected means every plan.", "Keine Auswahl = alle Tarife.", "Seçim yoksa tüm planlar."])}</small>
+          </fieldset>
+          <fieldset className="span-2"><legend>{tx(["زبان کاربر", "Customer language", "Sprache", "Dil"])}</legend>
+            <div className="chips">{LANGS.map(([code, label]) => <button key={code} type="button" className={segment.languages.includes(code) ? "selected" : ""} aria-pressed={segment.languages.includes(code)} onClick={() => { reset(); setSegment((s) => ({ ...s, languages: s.languages.includes(code) ? s.languages.filter((x) => x !== code) : [...s.languages, code] })); }}>{tx(label)}</button>)}</div>
+            <small className="muted">{tx(["هیچ زبانی انتخاب نشود یعنی همه.", "No language selected means all.", "Keine Auswahl = alle Sprachen.", "Seçim yoksa hepsi."])}</small>
           </fieldset>
           <label>{tx(["خرید", "Purchases", "Käufe", "Satın alma"])}
             <select value={segment.paid} onChange={(e) => { reset(); setSegment({ ...segment, paid: e.target.value as typeof segment.paid }); }}>
@@ -192,34 +288,56 @@ function Composer({ configured, onSent }: { configured: boolean; onSent: () => v
             </select>
           </label>
           <label>{tx(["ثبت‌نام در چند روز اخیر (خالی = همه)", "Signed up in the last N days (empty = all)", "In den letzten N Tagen registriert (leer = alle)", "Son N günde kaydolanlar (boş = hepsi)"])}<input inputMode="numeric" dir="ltr" value={segment.days} onChange={(e) => { reset(); setSegment({ ...segment, days: e.target.value.replace(/\D/g, "") }); }} /></label>
-          <label className="toggle-row"><span>{tx(["فقط کسانی که اجازهٔ پیام تبلیغاتی داده‌اند", "Only customers who agreed to marketing messages", "Nur mit Werbeeinwilligung", "Yalnızca pazarlama izni verenler"])}</span><input type="checkbox" checked={segment.consentedOnly} onChange={(e) => { reset(); setSegment({ ...segment, consentedOnly: e.target.checked }); }} /></label>
+          <label className="toggle-row span-2"><span>{tx(["فقط کسانی که اجازهٔ پیام تبلیغاتی داده‌اند", "Only customers who agreed to marketing messages", "Nur mit Werbeeinwilligung", "Yalnızca pazarlama izni verenler"])}</span><input type="checkbox" checked={segment.consentedOnly} onChange={(e) => { reset(); setSegment({ ...segment, consentedOnly: e.target.checked }); }} /></label>
         </div>
       )}
-      <p className="fine-print">{tx(["کاربرانی که از پیام‌های تبلیغاتی انصراف داده‌اند، مدیران و حساب‌های مسدود هیچ‌وقت در فهرست نیستند.", "Customers who opted out of marketing, admins and blocked accounts are never included.", "Abgemeldete Kunden, Admins und gesperrte Konten sind nie dabei.", "Pazarlamadan çıkanlar, yöneticiler ve engelli hesaplar asla dahil edilmez."])}</p>
+
       <label>{tx(["متن پیامک", "Message text", "Nachrichtentext", "Mesaj metni"])}
         <textarea rows={4} maxLength={600} value={text} onChange={(e) => { reset(); setText(e.target.value); }} />
         <small className="muted">{num(text.length)} / {num(600)} · {tx(["حدود ", "about ", "etwa ", "yaklaşık "])}{num(Math.max(1, Math.ceil(text.length / 70)))} {tx(["پیامک برای هر نفر", "SMS per person", "SMS pro Person", "kişi başı SMS"])}</small>
       </label>
       <div className="domain-actions">
-        <Button disabled={busy || !configured || text.trim().length < 2} onClick={() => void run(async () => setPreview(await call(API + "/send", "POST", { audience: audience(), text, preview: true })))}>{tx(["پیش‌نمایش گیرندگان", "Preview recipients", "Empfänger anzeigen", "Alıcıları önizle"])}</Button>
-        {preview && Number(preview.recipients) > 0 && <Button variant="primary" disabled={busy} onClick={() => setConfirming(true)}>{tx(["ارسال به ", "Send to ", "Senden an ", "Gönder: "])}{num(Number(preview.recipients))}{tx([" نفر", " people", " Personen", " kişi"])}</Button>}
+        <Button disabled={busy || !configured || text.trim().length < 2 || !hasAudience} onClick={() => void run(async () => setPreview(await call(API + "/send", "POST", { audience: audience(), text, preview: true })))}>{tx(["پیش‌نمایش گیرندگان", "Preview recipients", "Empfänger anzeigen", "Alıcıları önizle"])}</Button>
+        {canSend && <Button variant="primary" disabled={busy} onClick={() => setConfirming(true)}>{tx(["ارسال به ", "Send to ", "Senden an ", "Gönder: "])}{num(recipients)}{tx([" نفر", " people", " Personen", " kişi"])}</Button>}
       </div>
+
       {preview && (
-        <p role="status">
-          {num(Number(preview.recipients))} {tx(["گیرنده با شمارهٔ معتبر", "recipients with a valid number", "Empfänger mit gültiger Nummer", "geçerli numaralı alıcı"])}
-          {Number(preview.skipped) > 0 && <> · {num(Number(preview.skipped))} {tx(["کنار گذاشته شد (بدون شماره، انصراف یا تکراری)", "left out (no number, opted out or duplicate)", "ausgelassen (keine Nummer, abgemeldet oder doppelt)", "dışarıda (numara yok, çıkmış veya yinelenen)"])}</>}
-          {((preview.sample as string[]) ?? []).length > 0 && <> · <bdi dir="ltr">{(preview.sample as string[]).join(", ")}</bdi></>}
-        </p>
+        <div role="status">
+          <p>
+            <strong>{num(recipients)}</strong> {tx(["گیرندهٔ دارای شمارهٔ موبایل ایران", "recipients with an Iranian mobile number", "Empfänger mit iranischer Handynummer", "İran cep numaralı alıcı"])}
+            {recipients > 0 && <> · {tx(["حدود ", "about ", "etwa ", "yaklaşık "])}{num(Number(preview.estimatedMessages))} {tx(["پیامک در مجموع", "messages in total", "Nachrichten insgesamt", "toplam mesaj"])}</>}
+            {((preview.sample as string[]) ?? []).length > 0 && <> · <bdi dir="ltr">{(preview.sample as string[]).join(", ")}</bdi></>}
+          </p>
+          {Number(preview.skipped) > 0 && (
+            <ul className="muted">
+              {reasonRows.filter(([k]) => reasons[k] > 0).map(([k, label]) => <li key={k}>{num(reasons[k])} {tx([" کنار گذاشته شد: ", " left out: ", " ausgelassen: ", " dışarıda: "])}{tx(label)}</li>)}
+            </ul>
+          )}
+          {recipients === 0 && <p className="plan-notice">{tx(["هیچ گیرندهٔ معتبری نیست.", "There is no valid recipient.", "Es gibt keinen gültigen Empfänger.", "Geçerli alıcı yok."])}</p>}
+          {overQuota && <p className="plan-notice" role="alert">{tx(["از سقف ۲۴ ساعت بیشتر می‌شود؛ فقط ", "This passes the 24-hour limit; only ", "Das überschreitet das 24-Stunden-Limit; nur ", "24 saatlik sınırı aşar; yalnızca "])}{num(prevQuota.remaining)}{tx([" گیرندهٔ دیگر مجاز است. دسته را کوچک‌تر کنید.", " more recipients are allowed. Narrow the audience.", " weitere Empfänger erlaubt. Zielgruppe verkleinern.", " alıcıya daha izin var. Kitleyi daraltın."])}</p>}
+          {duplicate && (
+            <label className="toggle-row plan-notice">
+              <span>{tx(["همین متن در ۲۴ ساعت گذشته به چند نفر فرستاده شده است. مطمئن هستید دوباره می‌فرستید؟", "This exact text already went to several people in the last 24 hours. Send it again anyway?", "Dieser Text ging in den letzten 24 Stunden schon an mehrere Personen. Trotzdem erneut senden?", "Bu metin son 24 saatte birkaç kişiye zaten gitti. Yine de tekrar gönderilsin mi?"])}</span>
+              <input type="checkbox" checked={allowDuplicate} onChange={(e) => setAllowDuplicate(e.target.checked)} />
+            </label>
+          )}
+        </div>
       )}
+
       {confirming && preview && (
         <Modal title={tx(["تأیید ارسال", "Confirm send", "Senden bestätigen", "Gönderimi onayla"])} onClose={() => !busy && setConfirming(false)}>
-          <p>{tx(["این پیامک واقعاً به ", "This SMS really goes to ", "Diese SMS geht wirklich an ", "Bu SMS gerçekten "])}{num(Number(preview.recipients))}{tx([" نفر فرستاده می‌شود و هزینهٔ آن از اعتبار پنل کم می‌شود. قابل برگشت نیست.", " people and is charged to the panel credit. It cannot be undone.", " Personen und wird vom Guthaben abgezogen. Nicht rückgängig zu machen.", " kişiye gider ve panel kredisinden düşülür. Geri alınamaz."])}</p>
+          <p>{tx(["این پیامک واقعاً به ", "This SMS really goes to ", "Diese SMS geht wirklich an ", "Bu SMS gerçekten "])}{num(recipients)}{tx([" نفر فرستاده می‌شود و هزینهٔ آن از اعتبار پنل کم می‌شود. قابل برگشت نیست.", " people and is charged to the panel credit. It cannot be undone.", " Personen und wird vom Guthaben abgezogen. Nicht rückgängig zu machen.", " kişiye gider ve panel kredisinden düşülür. Geri alınamaz."])}</p>
           <blockquote style={{ whiteSpace: "pre-wrap" }}>{text}</blockquote>
           <div className="domain-actions">
             <Button variant="primary" disabled={busy} onClick={() => void run(async () => {
-              const r = await call(API + "/send", "POST", { audience: audience(), text, confirmCount: Number(preview.recipients) });
-              toast.success(`${tx(["فرستاده شد: ", "Sent: ", "Gesendet: ", "Gönderildi: "])}${num(Number(r.sent))} · ${tx(["ناموفق: ", "failed: ", "fehlgeschlagen: ", "başarısız: "])}${num(Number(r.failed))}`);
-              setConfirming(false); setPreview(null); setText(""); onSent();
+              try {
+                const r = await call(API + "/send", "POST", { audience: audience(), text, confirmCount: recipients, ...(duplicate && allowDuplicate ? { allowDuplicate: true } : {}) });
+                toast.success(`${tx(["فرستاده شد: ", "Sent: ", "Gesendet: ", "Gönderildi: "])}${num(Number(r.sent))} · ${tx(["ناموفق: ", "failed: ", "fehlgeschlagen: ", "başarısız: "])}${num(Number(r.failed))}`);
+                setConfirming(false); setPreview(null); setAllowDuplicate(false); setText(""); onSent();
+              } catch (e) {
+                // The audience or today's quota changed since the preview: close and make the admin look again.
+                setConfirming(false); setPreview(null); throw e;
+              }
             })}>{tx(["ارسال", "Send", "Senden", "Gönder"])}</Button>
             <Button disabled={busy} onClick={() => setConfirming(false)}>{tx(["انصراف", "Cancel", "Abbrechen", "Vazgeç"])}</Button>
           </div>
@@ -231,7 +349,7 @@ function Composer({ configured, onSent }: { configured: boolean; onSent: () => v
 
 function History({ rows }: { rows: Broadcast[] }) {
   const { tx, num, when } = useT();
-  const kind = (a: string) => { try { const t = (JSON.parse(a) as { type?: string }).type; return t === "users" ? tx(["کاربران انتخابی", "Picked users", "Ausgewählte Nutzer", "Seçili kullanıcılar"]) : t === "phones" ? tx(["شماره‌های دلخواه", "Typed numbers", "Eingegebene Nummern", "Yazılan numaralar"]) : tx(["دسته", "Segment", "Segment", "Segment"]); } catch { return "—"; } };
+  const kind = (a: string) => { try { const t = (JSON.parse(a) as { type?: string }).type; return t === "single" ? tx(["یک نفر", "One person", "Eine Person", "Tek kişi"]) : t === "users" ? tx(["کاربران انتخابی", "Picked users", "Ausgewählte Nutzer", "Seçili kullanıcılar"]) : t === "phones" ? tx(["شماره‌های دلخواه", "Typed numbers", "Eingegebene Nummern", "Yazılan numaralar"]) : tx(["دسته", "Segment", "Segment", "Segment"]); } catch { return "—"; } };
   return (
     <section className="panel">
       <h2>{tx(["ارسال‌های اخیر", "Recent sends", "Letzte Sendungen", "Son gönderimler"])}</h2>
