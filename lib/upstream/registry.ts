@@ -1748,6 +1748,13 @@ export const adminDefinitions: [string, string, string, string, string[]?][] = [
     ["VoiceStudioGeneration", "AiModelPricing", "VoiceStudioProject"],
   ],
   [
+    "trade",
+    "ترید و بازارها",
+    "Trading & markets",
+    "overview",
+    ["User", "Payment", "TradeCandle"],
+  ],
+  [
     "voice-agent",
     "مدیریت مرکز تماس",
     "Call center operations",
