@@ -11,7 +11,7 @@ import { Button, Empty, Icon, Modal } from "./ui";
  * an extension adds to the current expiry and never shortens paid time).
  */
 type Tx = [string, string, string, string];
-type TradeUser = { id: string; name: string | null; email: string | null; phone: string | null; role: string; tradePlan: string; tradePlanExpiry: string | null; proActive: boolean };
+type TradeUser = { id: string; name: string | null; email: string | null; phone: string | null; role: string; tradePlan: string; tradePlanExpiry: string | null; plan?: string; planExpiry?: string | null; proActive: boolean; proVia?: "platform" | "trade" | null };
 type Stats = { activePro: number; expiringIn7Days: number; sales30d: number; salesByGateway30d: Record<string, number>; access: string; moduleEnabled: boolean };
 type Plan = { user: TradeUser; action: "grant" | "revoke" };
 const DAY_CHOICES = [7, 30, 90, 180, 365];
@@ -89,11 +89,12 @@ export function LiveAdminTrade() {
             return <tr key={r.id}>
               <td><Link href={"/admin/users/" + encodeURIComponent(r.id)}>{who(r)}</Link><small><bdi dir="ltr">{r.email || r.phone}</bdi></small></td>
               <td>{admin ? <span className="badge">{tx(["ادمین (همیشه Pro)", "Admin (always Pro)", "Admin (immer Pro)", "Yönetici (her zaman Pro)"])}</span>
+                : r.proVia === "platform" ? <span className="badge green">{tx(["Pro از پلن حرفه‌ای", "Pro via Professional plan", "Pro über Professional-Tarif", "Professional plan ile Pro"])}</span>
                 : <span className={"badge " + (r.proActive ? "green" : "")}>{r.proActive ? "Pro" : r.tradePlan === "PRO" ? tx(["منقضی", "Expired", "Abgelaufen", "Süresi doldu"]) : tx(["رایگان", "Free", "Kostenlos", "Ücretsiz"])}</span>}</td>
-              <td>{r.tradePlan === "PRO" ? date(r.tradePlanExpiry) : "—"}</td>
+              <td>{r.proVia === "platform" ? date(r.planExpiry ?? null) : r.tradePlan === "PRO" ? date(r.tradePlanExpiry) : "—"}</td>
               <td className="row-actions">
-                <Button onClick={() => { setDays(30); setPlan({ user: r, action: "grant" }); }}>{r.proActive ? tx(["تمدید", "Extend", "Verlängern", "Uzat"]) : tx(["Pro کن", "Make Pro", "Auf Pro setzen", "Pro yap"])}</Button>
-                {r.proActive && <Button variant="danger" onClick={() => setPlan({ user: r, action: "revoke" })}>{tx(["لغو", "Revoke", "Entziehen", "İptal"])}</Button>}
+                <Button onClick={() => { setDays(30); setPlan({ user: r, action: "grant" }); }}>{r.proVia === "trade" ? tx(["تمدید", "Extend", "Verlängern", "Uzat"]) : tx(["Pro کن", "Make Pro", "Auf Pro setzen", "Pro yap"])}</Button>
+                {r.proVia === "trade" && <Button variant="danger" onClick={() => setPlan({ user: r, action: "revoke" })}>{tx(["لغو", "Revoke", "Entziehen", "İptal"])}</Button>}
               </td>
             </tr>;
           })}</tbody>
@@ -101,9 +102,9 @@ export function LiveAdminTrade() {
         {pages > 1 && <div className="pagination"><span /><div><Button disabled={page <= 1} onClick={() => setPage(page - 1)}>{tx(["قبلی", "Previous", "Zurück", "Önceki"])}</Button><span>{n(page)} / {n(pages)}</span><Button disabled={page >= pages} onClick={() => setPage(page + 1)}>{tx(["بعدی", "Next", "Weiter", "Sonraki"])}</Button></div></div>}
       </section>
       {plan && (
-        <Modal title={plan.action === "grant" ? (plan.user.proActive ? tx(["تمدید Trade Pro", "Extend Trade Pro", "Trade Pro verlängern", "Trade Pro uzat"]) : tx(["فعال‌سازی دستی Trade Pro", "Grant Trade Pro", "Trade Pro vergeben", "Trade Pro ver"])) : tx(["لغو Trade Pro", "Revoke Trade Pro", "Trade Pro entziehen", "Trade Pro iptal"])} onClose={() => setPlan(null)}>
+        <Modal title={plan.action === "grant" ? (plan.user.proVia === "trade" ? tx(["تمدید Trade Pro", "Extend Trade Pro", "Trade Pro verlängern", "Trade Pro uzat"]) : tx(["فعال‌سازی دستی Trade Pro", "Grant Trade Pro", "Trade Pro vergeben", "Trade Pro ver"])) : tx(["لغو Trade Pro", "Revoke Trade Pro", "Trade Pro entziehen", "Trade Pro iptal"])} onClose={() => setPlan(null)}>
           {plan.action === "grant" ? <>
-            <p>{tx([`Trade Pro برای ${who(plan.user)} بدون پرداخت فعال می‌شود${plan.user.proActive ? " و به تاریخ پایان فعلی اضافه می‌شود" : ""}.`, `Trade Pro is granted to ${who(plan.user)} without payment${plan.user.proActive ? ", added to the current end date" : ""}.`, `Trade Pro wird ${who(plan.user)} ohne Zahlung gewährt${plan.user.proActive ? " und an das aktuelle Enddatum angehängt" : ""}.`, `Trade Pro ${who(plan.user)} için ödemesiz verilir${plan.user.proActive ? " ve mevcut bitişe eklenir" : ""}.`])}</p>
+            <p>{tx([`Trade Pro برای ${who(plan.user)} بدون پرداخت فعال می‌شود${plan.user.proVia === "trade" ? " و به تاریخ پایان فعلی اضافه می‌شود" : ""}.`, `Trade Pro is granted to ${who(plan.user)} without payment${plan.user.proVia === "trade" ? ", added to the current end date" : ""}.`, `Trade Pro wird ${who(plan.user)} ohne Zahlung gewährt${plan.user.proVia === "trade" ? " und an das aktuelle Enddatum angehängt" : ""}.`, `Trade Pro ${who(plan.user)} için ödemesiz verilir${plan.user.proVia === "trade" ? " ve mevcut bitişe eklenir" : ""}.`])}</p>
             <div className="domain-toolbar" role="radiogroup" aria-label={tx(["مدت", "Duration", "Dauer", "Süre"])}>{DAY_CHOICES.map((d) => <Button key={d} variant={days === d ? "primary" : undefined} aria-pressed={days === d} onClick={() => setDays(d)}>{n(d)} {tx(["روز", "days", "Tage", "gün"])}</Button>)}</div>
           </> : <p>{tx([`Trade Pro ${who(plan.user)} همین حالا لغو می‌شود. پرداخت‌ها برگشت داده نمی‌شوند.`, `${who(plan.user)}'s Trade Pro ends now. Payments are not refunded.`, `Trade Pro von ${who(plan.user)} endet sofort. Zahlungen werden nicht erstattet.`, `${who(plan.user)} için Trade Pro şimdi biter. Ödemeler iade edilmez.`])}</p>}
           <input aria-label={tx(["یادداشت", "Note", "Notiz", "Not"])} placeholder={tx(["دلیل (برای گزارش ممیزی، اختیاری)", "Reason (for the audit log, optional)", "Grund (für das Protokoll, optional)", "Neden (denetim kaydı için, isteğe bağlı)"])} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
