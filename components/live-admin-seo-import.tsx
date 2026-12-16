@@ -2,10 +2,12 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Icon } from "./ui";
+import { useApp } from "./providers";
 
 /**
- * GA4 / Search Console CSV import (part of /admin/ai-visibility). The browser reads the file and
- * POSTs it to /api/admin/seo-import, which parses it and returns the report; nothing is stored.
+ * GA4 / Search Console CSV import. Admin (/admin/ai-visibility) posts to /api/admin/seo-import with
+ * AIFekr's brand; customers (/seo overview) post to /api/seo/import with their own brand terms.
+ * The browser reads the file and the server which parses it and returns the report; nothing is stored.
  * Each report shows where its numbers came from (file, property, dates, sha256).
  */
 type Tx = [string, string, string, string];
@@ -36,7 +38,10 @@ const ERR: Record<string, Tx> = {
   TOO_LARGE: ["فایل بزرگ‌تر از ۲ مگابایت است.", "The file is larger than 2 MB.", "Datei größer als 2 MB.", "Dosya 2 MB'tan büyük."],
 };
 
-export function SeoImport({ tx, n }: { tx: (c: Tx) => string; n: (v: number) => string }) {
+export function SeoImport({ customer = false }: { customer?: boolean }) {
+  const { locale, n } = useApp();
+  const tx = (c: Tx) => c[locale === "fa" ? 0 : locale === "de" ? 2 : locale === "tr" ? 3 : 1];
+  const [brand, setBrand] = useState("");
   const [reports, setReports] = useState<Report[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -47,7 +52,7 @@ export function SeoImport({ tx, n }: { tx: (c: Tx) => string; n: (v: number) => 
     for (const file of Array.from(files)) {
       if (file.size > 2_000_000) { toast.error(`${file.name}: ${tx(ERR.TOO_LARGE)}`); continue; }
       try {
-        const r = await fetch("/api/admin/seo-import", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: file.name, text: await file.text() }) });
+        const r = await fetch(customer ? "/api/seo/import" : "/api/admin/seo-import", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: file.name, text: await file.text(), ...(customer ? { brand } : {}) }) });
         const d = await r.json().catch(() => ({}));
         if (!r.ok) toast.error(`${file.name}: ${tx(ERR[d.code] ?? ["خواندن فایل انجام نشد.", "Could not read the file.", "Datei nicht lesbar.", "Dosya okunamadı."])}`);
         else next.push(d as Report);
@@ -71,6 +76,7 @@ export function SeoImport({ tx, n }: { tx: (c: Tx) => string; n: (v: number) => 
         "Upload CSV exports of GA4 reports (pages, events, organic Google search) or Search Console. Files are only read and analysed; nothing is stored on the server.",
         "Laden Sie CSV-Exporte aus GA4 oder Search Console hoch. Dateien werden nur gelesen, nichts wird gespeichert.",
         "GA4 veya Search Console CSV dışa aktarımlarını yükleyin. Dosyalar yalnızca okunur, hiçbir şey saklanmaz."])}</p>
+      {customer && <label className="field">{tx(["نام برند شما (برای جدا کردن جست‌وجوهای برند؛ با ویرگول جدا کنید)", "Your brand names (to separate brand searches; comma-separated)", "Ihre Markennamen (kommagetrennt)", "Marka adlarınız (virgülle ayırın)"])}<input value={brand} maxLength={300} placeholder="acme, آکمه" onChange={e => setBrand(e.target.value)} /></label>}
       {reports.map(r => <ReportView key={r.provenance.sha256} r={r} tx={tx} n={n} />)}
     </section>
   );

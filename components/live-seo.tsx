@@ -10,6 +10,7 @@ import { LivePaidForm } from "./live-paid-form";
 import { lastSeoMarket, seoResearchInput, seoTopics } from "@/lib/seo-contract";
 import { SeoDashboard } from "./seo-charts";
 import { SeoHistory } from "./live-seo-history";
+import { SeoImport } from "./live-admin-seo-import";
 import {
   field,
   LiveForm,
@@ -283,7 +284,7 @@ function SiteTools({
   const v2 = useV2();
   if (view === "verify") return <Verification id={id} onChange={onChange} />;
   // In V2 the overview above already shows health, trend and Search Console; keep only the audit history here.
-  if (view === "overview") return v2 ? <Audits id={id} /> : <><SearchConsoleState /><SeoDashboard siteId={id} /><Audits id={id} /></>;
+  if (view === "overview") return v2 ? <><Audits id={id} /><SeoImport customer /></> : <><SearchConsoleState /><SeoDashboard siteId={id} /><Audits id={id} /><SeoImport customer /></>;
   if (view === "sites") return <Audits id={id} />;
   if (
     [

@@ -92,7 +92,7 @@ export function LiveAiVisibility() {
       </div>
 
       <SearchConsole gsc={data.searchConsole} tx={tx} n={n} />
-      <SeoImport tx={tx} n={n} />
+      <SeoImport />
 
       <section className="panel">
         <h2>{tx(["ورود از دستیارهای هوش مصنوعی", "Arrivals from AI assistants", "Zugänge von KI-Assistenten", "AI asistanlarından gelenler"])}</h2>
