@@ -140,7 +140,7 @@ function iranMobile(raw: string): string | null {
   return null;
 }
 
-type Stats = { customers: number; withNumber: number; iranian: number; notIranian: number; optedOut: number; reachable: number; consented: number };
+type Stats = { customers: number; withNumber: number; iranian: number; notIranian: number; optedOut: number; reachable: number; consented: number; zeroCredit?: number };
 type Quota = { used: number; cap: number; remaining: number };
 type Recipient = { id: string; name: string | null; email: string | null; mobile: string; consented: boolean; optedOut: boolean };
 type Reasons = { invalid: number; duplicate: number; optedOut: number; excluded: number };
@@ -152,6 +152,7 @@ function AudienceCard({ stats, quota }: { stats: Stats; quota: Quota }) {
     [["دارای شمارهٔ موبایل ایران", "With an Iranian mobile", "Mit iranischer Handynummer", "İran cep numarası olan"], stats.iranian],
     [["قابل ارسال امروز", "Reachable today", "Heute erreichbar", "Bugün ulaşılabilir"], stats.reachable, "good"],
     [["با اجازهٔ پیام تبلیغاتی", "Agreed to marketing", "Mit Werbeeinwilligung", "Pazarlama izni olan"], stats.consented],
+    [["اعتبارشان تمام شده", "Out of credits", "Ohne Credits", "Kredisi bitmiş"], stats.zeroCredit ?? 0],
     [["انصراف‌داده", "Opted out", "Abgemeldet", "Çıkmış"], stats.optedOut],
     [["شمارهٔ غیرایرانی (کنار گذاشته می‌شود)", "Not an Iranian number (left out)", "Keine iranische Nummer (ausgelassen)", "İran numarası değil (dışarıda)"], stats.notIranian],
   ];
@@ -181,7 +182,7 @@ function Composer({ configured, quota, onSent }: { configured: boolean; quota: Q
   const [found, setFound] = useState<Recipient[] | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [phones, setPhones] = useState("");
-  const [segment, setSegment] = useState<{ plans: string[]; paid: "" | "paid" | "unpaid"; days: string; languages: string[]; consentedOnly: boolean }>({ plans: [], paid: "", days: "", languages: [], consentedOnly: false });
+  const [segment, setSegment] = useState<{ plans: string[]; paid: "" | "paid" | "unpaid"; days: string; languages: string[]; consentedOnly: boolean; zeroCredits: boolean }>({ plans: [], paid: "", days: "", languages: [], consentedOnly: false, zeroCredits: false });
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<Row | null>(null);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
@@ -192,7 +193,7 @@ function Composer({ configured, quota, onSent }: { configured: boolean; quota: Q
   const audience = (): Audience => kind === "one" ? { type: "phones", phones: oneMobile ? [oneMobile] : [] }
     : kind === "users" ? { type: "users", userIds: Object.keys(picked) }
     : kind === "phones" ? { type: "phones", phones: phones.split(/[\s,،]+/).filter(Boolean) }
-    : { type: "segment", segment: { ...(segment.plans.length ? { plans: segment.plans } : {}), ...(segment.paid ? { paid: segment.paid } : {}), ...(Number(segment.days) > 0 ? { signedUpWithinDays: Number(segment.days) } : {}), ...(segment.languages.length ? { languages: segment.languages } : {}), ...(segment.consentedOnly ? { consentedOnly: true } : {}) } };
+    : { type: "segment", segment: { ...(segment.plans.length ? { plans: segment.plans } : {}), ...(segment.paid ? { paid: segment.paid } : {}), ...(Number(segment.days) > 0 ? { signedUpWithinDays: Number(segment.days) } : {}), ...(segment.languages.length ? { languages: segment.languages } : {}), ...(segment.consentedOnly ? { consentedOnly: true } : {}), ...(segment.zeroCredits ? { zeroCredits: true } : {}) } };
   const hasAudience = kind === "one" ? !!oneMobile : kind === "users" ? Object.keys(picked).length > 0 : kind === "phones" ? phones.trim().length > 0 : true;
   const reset = () => { setPreview(null); setAllowDuplicate(false); };
   const search = async () => {
@@ -289,6 +290,7 @@ function Composer({ configured, quota, onSent }: { configured: boolean; quota: Q
           </label>
           <label>{tx(["ثبت‌نام در چند روز اخیر (خالی = همه)", "Signed up in the last N days (empty = all)", "In den letzten N Tagen registriert (leer = alle)", "Son N günde kaydolanlar (boş = hepsi)"])}<input inputMode="numeric" dir="ltr" value={segment.days} onChange={(e) => { reset(); setSegment({ ...segment, days: e.target.value.replace(/\D/g, "") }); }} /></label>
           <label className="toggle-row span-2"><span>{tx(["فقط کسانی که اجازهٔ پیام تبلیغاتی داده‌اند", "Only customers who agreed to marketing messages", "Nur mit Werbeeinwilligung", "Yalnızca pazarlama izni verenler"])}</span><input type="checkbox" checked={segment.consentedOnly} onChange={(e) => { reset(); setSegment({ ...segment, consentedOnly: e.target.checked }); }} /></label>
+          <label className="toggle-row span-2"><span>{tx(["فقط کسانی که اعتبارشان صفر شده", "Only customers whose credits ran out", "Nur Kunden ohne Credits", "Yalnızca kredisi bitenler"])}</span><input type="checkbox" checked={segment.zeroCredits} onChange={(e) => { reset(); setSegment({ ...segment, zeroCredits: e.target.checked }); }} /></label>
         </div>
       )}
 
