@@ -156,3 +156,22 @@ body:has(.trd-ticket) [aria-label="راهنمای AIFekr"],body:has(.trd-ticket)
 .trd-pw-trust{margin:0;text-align:center;color:var(--muted,#aaa);font-size:11.5px;line-height:1.8}
 .trd-pw-later{border:0;background:transparent;color:var(--muted,#999);font-size:12px;text-decoration:underline;cursor:pointer}
 @media (max-width:640px){.trd-pw-back{align-items:end;padding:0}.trd-pw{width:100%;border-radius:18px 18px 0 0;max-height:92vh}}
+
+/* Probable signals */
+.trd-signals{display:grid;gap:10px}
+.trd-sig-notice{margin:0;padding:8px 10px;border-radius:8px;background:#f59e0b14;border:1px solid #f59e0b55;font-size:12px;line-height:1.8}
+.trd-sig-none{padding:14px;border-radius:12px;border:1px dashed #ffffff30;display:grid;gap:6px;font-size:13px}.trd-sig-none p{margin:0;color:var(--muted,#aaa);line-height:1.8}
+.trd-sig{padding:12px;border-radius:12px;border:1px solid #ffffff1f;background:#ffffff06;display:grid;gap:7px;font-size:12.5px}
+.trd-sig.best{border-color:var(--orange);background:linear-gradient(135deg,#f9731614,transparent)}
+.trd-sig header{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.trd-sig header b{font-size:14px}.trd-sig header small{color:var(--muted,#999);font-weight:400}
+.trd-sig-tag{width:100%;font-size:11px;font-weight:800;color:var(--orange)}
+.trd-sig-side{padding:1px 8px;border-radius:999px;font-weight:700;font-size:11.5px}.trd-sig-side.buy{background:#22c55e22;color:#22c55e}.trd-sig-side.sell{background:#ef444422;color:#f87171}
+.trd-sig-grade{margin-inline-start:auto;font-size:11px;color:var(--muted,#aaa)}.trd-sig-grade.strong{color:#22c55e}
+.trd-sig-meta,.trd-sig-why{margin:0;color:var(--muted,#aaa);line-height:1.7}
+.trd-sig-odds{display:flex;height:8px;border-radius:999px;overflow:hidden;background:#ffffff10}.trd-sig-odds div{flex-grow:0;flex-shrink:0}.trd-sig-odds .t{background:#22c55e}.trd-sig-odds .o{background:#94a3b8}.trd-sig-odds .s{background:#ef4444}
+.trd-sig-legend{margin:0;line-height:1.8}.trd-sig-legend .t,.trd-sig-levels .t{color:#22c55e}.trd-sig-legend .s,.trd-sig-levels .s{color:#f87171}
+.trd-sig-levels{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0}.trd-sig-levels div{padding:6px;border-radius:8px;background:#ffffff08;text-align:center}.trd-sig-levels dt{font-size:11px;color:var(--muted,#999)}.trd-sig-levels dd{margin:2px 0 0;font-weight:700;direction:ltr}
+.trd-sig-record{margin:0;font-size:12.5px}
+.trd-sig-hist{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:12px}.trd-sig-hist li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #ffffff0d}
+.trd-sig-hist .o-target{color:#22c55e}.trd-sig-hist .o-stop{color:#f87171}.trd-sig-hist .o-open,.trd-sig-hist .o-timeout{color:var(--muted,#aaa)}
+.trd-muted{margin:0;color:var(--muted,#aaa);font-size:12.5px;line-height:1.8}

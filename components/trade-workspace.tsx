@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./providers";
 import { TradeChart, type ChartEvent, type ChartLine } from "./trade-chart";
+import { TradeSignals, type Signal } from "./trade-signals";
 
 /**
  * AIFekr Trade: a MetaTrader-style workspace (watchlist, chart, analysis, toolbox) that never places
@@ -101,7 +102,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   const [candles, setCandles] = useState<Candle[]>([]);
   const [ageMin, setAgeMin] = useState<number | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"analysis" | "news" | "risk" | "sim">("analysis");
+  const [tab, setTab] = useState<"signals" | "analysis" | "news" | "risk" | "sim">("signals");
   const [events, setEvents] = useState<EconEvent[]>([]);
   const [calStale, setCalStale] = useState(false);
   const [headlines, setHeadlines] = useState<Headline[] | null>(null);
@@ -147,6 +148,13 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   }, [positions, settings, synced, me?.tier]);
   const [ticket, setTicket] = useState(false);
   const [side, setSide] = useState<Side>("buy");
+  const pendingLevels = useRef<{ symbol: string; side: Side; stop: number; target: number } | null>(null);
+  // "Practise this signal": open its market and timeframe with its levels in the order ticket.
+  function practiseSignal(sg: Signal) {
+    if (sg.stop == null || sg.target == null) return;
+    pendingLevels.current = { symbol: sg.symbol, side: sg.side, stop: sg.stop, target: sg.target };
+    setSymbol(sg.symbol); setTf(sg.interval); setSide(sg.side); setStop(String(sg.stop)); setTarget(String(sg.target)); setCheck(null);
+  }
   const [stop, setStop] = useState("");
   const [target, setTarget] = useState("");
   const [check, setCheck] = useState<Check | null>(null);
@@ -260,6 +268,8 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   demoLast.current = candles.at(-1) ?? null;
   useEffect(() => {
     if (!last || !candles.length) return;
+    const pend = pendingLevels.current;
+    if (pend && pend.symbol === symbol && pend.side === side) { setStop(String(pend.stop)); setTarget(String(pend.target)); pendingLevels.current = null; return; }
     const rng = candles.slice(-14).reduce((a, c) => a + (c.h - c.l), 0) / Math.min(14, candles.length);
     setStop((side === "buy" ? last - rng * 1.5 : last + rng * 1.5).toFixed(dp(last)));
     setTarget((side === "buy" ? last + rng * 3 : last - rng * 3).toFixed(dp(last)));
@@ -377,7 +387,8 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
             onLineDrag={planning ? (id, price) => { (id === "sl" ? setStop : setTarget)(String(price)); setCheck(null); } : undefined} />
         </main>
         <aside className="trd-side" aria-label="پنل تحلیل">
-          <div className="trd-tabs" role="tablist">{(["analysis", "news", "risk", "sim"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "analysis" ? "تحلیل AI" : t === "news" ? `اخبار${nextHigh && nextHigh.m > 0 && nextHigh.m < 120 ? " •" : ""}` : t === "risk" ? "ریسک" : "ماشین زمان"}</button>)}</div>
+          <div className="trd-tabs" role="tablist">{(["signals", "analysis", "news", "risk", "sim"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "signals" ? "سیگنال‌ها" : t === "analysis" ? "تحلیل AI" : t === "news" ? `اخبار${nextHigh && nextHigh.m > 0 && nextHigh.m < 120 ? " •" : ""}` : t === "risk" ? "ریسک" : "ماشین زمان"}</button>)}</div>
+          {tab === "signals" && <div className="trd-pane"><TradeSignals demo={demo} onUpgrade={() => setUpsell("signals")} onUse={practiseSignal} /></div>}
           {tab === "analysis" && (
             <div className="trd-pane">
               <label className="trd-field"><span>{tl("سؤالت دربارهٔ این نماد", "Your question")}</span><input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={`${meta?.label ?? symbol} امروز چه وضعی دارد؟`} maxLength={300} /></label>
@@ -486,15 +497,16 @@ function currenciesLabel(symbol: string, cls: string): string {
 
 
 type ProOffer = { planCode: string; period: string; minor: number; currency: string; days: number };
-type PaywallReason = "research" | "sim" | "forecast" | "sync" | "badge";
+type PaywallReason = "research" | "sim" | "forecast" | "sync" | "badge" | "signals";
 const PAYWALL_HEAD: Record<PaywallReason, [string, string]> = {
   research: ["گزارش رایگان امروزت را گرفتی", "تحلیلی که شروع کردی را همین حالا ادامه بده؛ Pro روزی ۲۰ گزارش چندعاملی می‌دهد."],
   sim: ["سهمیهٔ رایگان ماشین زمان امروز تمام شد", "قبل از هر سفارش، احتمال رسیدن به حد سود و ضرر را ببین؛ Pro روزی ۲۰۰ اجرا دارد."],
   forecast: ["پیش‌بینی Kronos فقط در Trade Pro", "مدل پیش‌بینی بازار، بازهٔ محتمل قیمت را روی همین چارت نشان می‌دهد."],
   sync: ["حساب آزمایشی‌ات فقط روی همین مرورگر است", "با Pro، معاملات و ژورنالت روی همهٔ دستگاه‌ها ذخیره می‌شود و گم نمی‌شود."],
+  signals: ["سیگنال‌های امروز را کامل ببین", "نقطهٔ ورود، حد ضرر و هدف همهٔ سیگنال‌های احتمالی امروز، هر کدام با کارنامهٔ تاریخی همان نماد."],
   badge: ["AIFekr Trade Pro", "همهٔ ابزارهای تحلیل، بدون سقف روزانه."],
 };
-const PAYWALL_ROWS: [string, string, string][] = [["گزارش چندعاملی AI", "۱ در روز", "۲۰ در روز"], ["ماشین زمان (شبیه‌سازی)", "۵ در روز", "۲۰۰ در روز"], ["پیش‌بینی Kronos روی چارت", "—", "✓"], ["ذخیره روی همهٔ دستگاه‌ها", "—", "✓"], ["چارت زنده، تقویم و چک‌لیست ریسک", "✓", "✓"]];
+const PAYWALL_ROWS: [string, string, string][] = [["سیگنال‌های احتمالی روزانه", "فقط بهترین (بدون سطوح)", "همه + ورود/ضرر/هدف"], ["گزارش چندعاملی AI", "۱ در روز", "۲۰ در روز"], ["ماشین زمان (شبیه‌سازی)", "۵ در روز", "۲۰۰ در روز"], ["پیش‌بینی Kronos روی چارت", "—", "✓"], ["ذخیره روی همهٔ دستگاه‌ها", "—", "✓"], ["چارت زنده، تقویم و چک‌لیست ریسک", "✓", "✓"]];
 function offerPrice(o: ProOffer) {
   if (o.currency === "IRT") return { main: `${o.minor.toLocaleString("fa-IR")} تومان`, daily: `روزی حدود ${Math.round(o.minor / o.days / 1000).toLocaleString("fa-IR")} هزار تومان` };
   const v = o.minor / 100; const f = (n: number) => n.toLocaleString("fa-IR", { style: "currency", currency: o.currency, maximumFractionDigits: 2 });
