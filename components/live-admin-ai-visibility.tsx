@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "./providers";
 import { Button, Empty, Icon } from "./ui";
+import { SeoImport } from "./live-admin-seo-import";
 
 /**
  * SEO & AI visibility (/admin/ai-visibility) on GET /api/admin/ai-visibility:
@@ -91,6 +92,7 @@ export function LiveAiVisibility() {
       </div>
 
       <SearchConsole gsc={data.searchConsole} tx={tx} n={n} />
+      <SeoImport tx={tx} n={n} />
 
       <section className="panel">
         <h2>{tx(["ورود از دستیارهای هوش مصنوعی", "Arrivals from AI assistants", "Zugänge von KI-Assistenten", "AI asistanlarından gelenler"])}</h2>
