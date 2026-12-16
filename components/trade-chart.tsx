@@ -8,7 +8,7 @@ export type ChartLine = { id: string; price: number; color: string; label: strin
 const W = 1000, H = 440, PAD_R = 78, PAD_T = 12, PAD_B = 26;
 const MIN_BARS = 20, MAX_BARS = 400;
 const dp = (x: number) => (x >= 1000 ? 2 : x >= 10 ? 3 : 5);
-const fmt = (x: number) => x.toLocaleString("en-US", { minimumFractionDigits: dp(x), maximumFractionDigits: dp(x) });
+const fmtAt = (x: number, d?: number) => x.toLocaleString("en-US", { minimumFractionDigits: d ?? dp(x), maximumFractionDigits: d ?? dp(x) });
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /**
@@ -16,7 +16,8 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
  * return to the latest bar, crosshair with OHLC, and draggable SL/TP lines. The last candle may be
  * the forming one (dashed outline) and the live price is marked on the axis.
  */
-export function TradeChart({ candles, lines, livePrice, formingT, onLineDrag, events = [] }: {
+export function TradeChart({ candles, lines, livePrice, formingT, onLineDrag, events = [], decimals }: {
+  decimals?: number;
   events?: ChartEvent[];
   candles: Candle[];
   lines: ChartLine[];
@@ -24,6 +25,7 @@ export function TradeChart({ candles, lines, livePrice, formingT, onLineDrag, ev
   formingT?: number | null;
   onLineDrag?: (id: string, price: number) => void;
 }) {
+  const fmt = (x: number) => fmtAt(x, decimals);
   const svg = useRef<SVGSVGElement>(null);
   const [count, setCount] = useState(110);
   const [offset, setOffset] = useState(0); // bars hidden on the right; 0 = following the latest bar
@@ -74,7 +76,7 @@ export function TradeChart({ candles, lines, livePrice, formingT, onLineDrag, ev
     setHover(p);
     const d = drag.current;
     if (!d) return;
-    if (d.kind === "line") onLineDrag?.(d.id, Number(priceAt(clamp(p.y, PAD_T, H - PAD_B)).toFixed(dp(max))));
+    if (d.kind === "line") onLineDrag?.(d.id, Number(priceAt(clamp(p.y, PAD_T, H - PAD_B)).toFixed(decimals ?? dp(max))));
     else setOffset(clamp(d.startOffset + Math.round((p.x - d.startX) / step), 0, Math.max(0, total - MIN_BARS)));
   };
   const onUp = () => { drag.current = null; };

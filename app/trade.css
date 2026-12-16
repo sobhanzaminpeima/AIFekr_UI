@@ -175,3 +175,5 @@ body:has(.trd-ticket) [aria-label="راهنمای AIFekr"],body:has(.trd-ticket)
 .trd-sig-hist{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:12px}.trd-sig-hist li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid #ffffff0d}
 .trd-sig-hist .o-target{color:#22c55e}.trd-sig-hist .o-stop{color:#f87171}.trd-sig-hist .o-open,.trd-sig-hist .o-timeout{color:var(--muted,#aaa)}
 .trd-muted{margin:0;color:var(--muted,#aaa);font-size:12.5px;line-height:1.8}
+.trd-place{margin-top:8px;padding:12px;border:0;border-radius:10px;font-weight:800;font-size:14px;color:#fff;cursor:pointer}
+.trd-place.buy{background:#16a34a}.trd-place.sell{background:#dc2626}.trd-place:disabled{opacity:.6;cursor:wait}

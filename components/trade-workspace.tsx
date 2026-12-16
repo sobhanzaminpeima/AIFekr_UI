@@ -57,6 +57,9 @@ function demoCandles(symbol: string, n = 160): Candle[] {
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 const dp = (x: number) => (x >= 1000 ? 2 : x >= 10 ? 3 : 5);
+/** Quoted precision per instrument (a pip/tick), so every price on screen and in an order matches the market's own quote. */
+const priceDp = (symbol: string) => (/JPY$/.test(symbol) ? 3 : /^(EUR|GBP|AUD|NZD|USD)(USD|CHF|CAD|EUR|GBP)$/.test(symbol) ? 5 : 2);
+const roundPx = (x: number, symbol: string) => Number(x.toFixed(priceDp(symbol)));
 const fmt = (x: number | null | undefined, d?: number) => (x == null || !Number.isFinite(x) ? "—" : x.toLocaleString("en-US", { minimumFractionDigits: d ?? dp(x), maximumFractionDigits: d ?? dp(x) }));
 const pct = (x: number) => `${(x * 100).toFixed(1)}٪`;
 function useStored<T>(key: string, initial: T): [T, (v: T) => void] {
@@ -148,12 +151,15 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   }, [positions, settings, synced, me?.tier]);
   const [ticket, setTicket] = useState(false);
   const [side, setSide] = useState<Side>("buy");
+  // True while the ticket shows the suggested levels; any manual edit, drag or signal turns it off.
+  const autoLevels = useRef(true);
   const pendingLevels = useRef<{ symbol: string; side: Side; stop: number; target: number } | null>(null);
   // "Practise this signal": open its market and timeframe with its levels in the order ticket.
   function practiseSignal(sg: Signal) {
     if (sg.stop == null || sg.target == null) return;
+    autoLevels.current = false;
     pendingLevels.current = { symbol: sg.symbol, side: sg.side, stop: sg.stop, target: sg.target };
-    setSymbol(sg.symbol); setTf(sg.interval); setSide(sg.side); setStop(String(sg.stop)); setTarget(String(sg.target)); setCheck(null);
+    setSymbol(sg.symbol); setTf(sg.interval); setSide(sg.side); setStop(sg.stop.toFixed(priceDp(sg.symbol))); setTarget(sg.target.toFixed(priceDp(sg.symbol))); setCheck(null);
   }
   const [stop, setStop] = useState("");
   const [target, setTarget] = useState("");
@@ -269,17 +275,24 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   useEffect(() => {
     if (!last || !candles.length) return;
     const pend = pendingLevels.current;
-    if (pend && pend.symbol === symbol && pend.side === side) { setStop(String(pend.stop)); setTarget(String(pend.target)); pendingLevels.current = null; return; }
-    const rng = candles.slice(-14).reduce((a, c) => a + (c.h - c.l), 0) / Math.min(14, candles.length);
-    setStop((side === "buy" ? last - rng * 1.5 : last + rng * 1.5).toFixed(dp(last)));
-    setTarget((side === "buy" ? last + rng * 3 : last - rng * 3).toFixed(dp(last)));
+    if (pend && pend.symbol === symbol && pend.side === side) { setStop(pend.stop.toFixed(priceDp(symbol))); setTarget(pend.target.toFixed(priceDp(symbol))); pendingLevels.current = null; autoLevels.current = false; return; }
+    const d = defaultLevels(last);
+    setStop(d.stop); setTarget(d.target); autoLevels.current = true;
     // Only when the symbol, side or data set changes: live ticks must not move a level the trader set.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, side, ready]);
 
-  const entry = last ?? 0, s = Number(stop), tg = Number(target);
+  /** Suggested levels: stop 1.5 average ranges away, target twice that (2R), at the instrument's precision. */
+  function defaultLevels(px: number) {
+    const rng = candles.slice(-14).reduce((a, c) => a + (c.h - c.l), 0) / Math.max(1, Math.min(14, candles.length));
+    return { stop: (side === "buy" ? px - rng * 1.5 : px + rng * 1.5).toFixed(priceDp(symbol)), target: (side === "buy" ? px + rng * 3 : px - rng * 3).toFixed(priceDp(symbol)) };
+  }
+  const entry = last ?? 0;
+  let s = Number(stop), tg = Number(target);
   async function runCheck() {
     if (!last) return;
+    // Suggested levels follow the price: re-anchor them to the price at the moment of the order.
+    if (autoLevels.current) { const d = defaultLevels(last); s = Number(d.stop); tg = Number(d.target); setStop(d.stop); setTarget(d.target); }
     setBusy("check");
     const minutesSinceLastLoss = lastLoss?.closedAt ? (Date.now() - lastLoss.closedAt) / 60_000 : undefined;
     try {
@@ -290,7 +303,13 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
       });
       if (minutesSinceLastLoss !== undefined && minutesSinceLastLoss < 15) setNudge(`${Math.round(minutesSinceLastLoss)} دقیقه از باخت قبلی گذشته. این الگو معمولاً معاملهٔ انتقامی است. ۱۰ دقیقه صبر کنی؟`);
       setCheck(c);
-    } catch (e) { fail(e); } finally { setBusy(""); }
+      return { stop: s, target: tg, check: c, revenge: minutesSinceLastLoss !== undefined && minutesSinceLastLoss < 15 };
+    } catch (e) { fail(e); return null; } finally { setBusy(""); }
+  }
+  /** Buy/Sell: checks the order against the trader's rules and, when it passes, records it straight away. */
+  async function placeOrder() {
+    const res = await runCheck();
+    if (res && res.check.verdict === "PASS" && !res.revenge) openPaper(res.check, res.stop, res.target);
   }
   async function runSim() {
     if (!last) return;
@@ -318,9 +337,9 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
       } else setReport(await api<Report>("/api/trade/research", { symbol, interval, question: question || `${meta?.label ?? symbol} الان چه وضعی دارد؟` }));
     } catch (e) { fail(e); } finally { setBusy(""); }
   }
-  function openPaper() {
-    if (!check || check.verdict !== "PASS" || !last) return;
-    setPositions([...positions, { id: crypto.randomUUID(), symbol, side, qty: check.size.qty, entry, stop: s, target: tg, openedAt: Date.now() }]);
+  function openPaper(c: Check | null = check, stopPx = s, targetPx = tg) {
+    if (!c || c.verdict !== "PASS" || !last) return;
+    setPositions([...positions, { id: crypto.randomUUID(), symbol, side, qty: c.size.qty, entry: roundPx(entry, symbol), stop: roundPx(stopPx, symbol), target: roundPx(targetPx, symbol), openedAt: Date.now() }]);
     setTicket(false); setCheck(null); setToolbox("positions");
   }
   // Paper positions on the open chart close themselves at SL/TP, as a broker would (stop checked first).
@@ -376,15 +395,15 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
           <ul>{rows.map((r) => (
             <li key={r.symbol}><button className={r.symbol === symbol ? "on" : ""} onClick={() => setSymbol(r.symbol)}>
               <span className="sym"><b>{r.symbol}</b><small>{r.label}</small></span><Spark values={r.spark} />
-              <span className="px"><b>{fmt(r.last)}</b><small className={(r.changePct ?? 0) >= 0 ? "pos" : "neg"}>{r.changePct == null ? "—" : `${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(2)}٪`}</small></span>
+              <span className="px"><b>{fmt(r.last, priceDp(r.symbol))}</b><small className={(r.changePct ?? 0) >= 0 ? "pos" : "neg"}>{r.changePct == null ? "—" : `${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(2)}٪`}</small></span>
             </button></li>))}</ul>
         </aside>
         <main className="trd-main" id="main">
-          <div className="trd-chart-head"><b>{symbol}</b><span>{meta?.label}</span><span className="trd-last">{fmt(last)}</span>
+          <div className="trd-chart-head"><b>{symbol}</b><span>{meta?.label}</span><span className="trd-last">{fmt(last, priceDp(symbol))}</span>
             <span className={`trd-live-badge ${liveState}`}>{liveState === "live" ? "● زنده" : liveState === "delayed" ? "● با تأخیر" : "○ آفلاین"}</span>
             <span className={`trd-age ${ageMin != null && ageMin > 180 ? "stale" : ""}`}>{tl("منبع", "Source")}: {demo ? "نمونه" : "Twelve Data"} · {ageMin == null ? "بدون داده" : `آخرین کندل ${Math.round(ageMin)} دقیقه پیش`}</span></div>
-          <TradeChart events={chartEvents} candles={chartCandles} lines={lines} livePrice={last} formingT={forming?.t ?? null}
-            onLineDrag={planning ? (id, price) => { (id === "sl" ? setStop : setTarget)(String(price)); setCheck(null); } : undefined} />
+          <TradeChart decimals={priceDp(symbol)} events={chartEvents} candles={chartCandles} lines={lines} livePrice={last} formingT={forming?.t ?? null}
+            onLineDrag={planning ? (id, price) => { (id === "sl" ? setStop : setTarget)(price.toFixed(priceDp(symbol))); autoLevels.current = false; setCheck(null); } : undefined} />
         </main>
         <aside className="trd-side" aria-label="پنل تحلیل">
           <div className="trd-tabs" role="tablist">{(["signals", "analysis", "news", "risk", "sim"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "signals" ? "سیگنال‌ها" : t === "analysis" ? "تحلیل AI" : t === "news" ? `اخبار${nextHigh && nextHigh.m > 0 && nextHigh.m < 120 ? " •" : ""}` : t === "risk" ? "ریسک" : "ماشین زمان"}</button>)}</div>
@@ -449,7 +468,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
       <section className="trd-box" aria-label="جعبه‌ابزار">
         <div className="trd-tabs">{(["positions", "history", "journal"] as const).map((t) => <button key={t} className={toolbox === t ? "on" : ""} onClick={() => setToolbox(t)}>{t === "positions" ? `معاملات آزمایشی (${open.length})` : t === "history" ? "تاریخچه" : "ژورنال"}</button>)}</div>
         {me?.tier === "FREE" && !demo && <button className="trd-lock" onClick={() => setUpsell("sync")}>این حساب فقط روی همین مرورگر ذخیره است · <b>با Pro روی همهٔ دستگاه‌ها</b></button>}
-        {toolbox === "positions" && (open.length ? <table className="trd-table"><thead><tr><th>نماد</th><th>جهت</th><th>حجم</th><th>ورود</th><th>SL</th><th>TP</th><th>R جاری</th><th /></tr></thead><tbody>{open.map((p) => { const px = p.symbol === symbol && last ? last : p.entry; const r = (p.side === "buy" ? px - p.entry : p.entry - px) / Math.abs(p.entry - p.stop); return <tr key={p.id}><td>{p.symbol}</td><td className={p.side === "buy" ? "pos" : "neg"}>{p.side === "buy" ? "خرید" : "فروش"}</td><td>{p.qty}</td><td>{fmt(p.entry)}</td><td>{fmt(p.stop)}</td><td>{fmt(p.target)}</td><td className={r >= 0 ? "pos" : "neg"}>{r.toFixed(2)}R</td><td><button className="trd-btn small" onClick={() => closePaper(p)}>بستن</button></td></tr>; })}</tbody></table> : <p className="trd-empty">معاملهٔ آزمایشی بازی نداری. با F9 یکی بساز.</p>)}
+        {toolbox === "positions" && (open.length ? <table className="trd-table"><thead><tr><th>نماد</th><th>جهت</th><th>حجم</th><th>ورود</th><th>SL</th><th>TP</th><th>R جاری</th><th /></tr></thead><tbody>{open.map((p) => { const px = p.symbol === symbol && last ? last : p.entry; const r = (p.side === "buy" ? px - p.entry : p.entry - px) / Math.abs(p.entry - p.stop); return <tr key={p.id}><td>{p.symbol}</td><td className={p.side === "buy" ? "pos" : "neg"}>{p.side === "buy" ? "خرید" : "فروش"}</td><td>{p.qty}</td><td>{fmt(p.entry, priceDp(p.symbol))}</td><td>{fmt(p.stop, priceDp(p.symbol))}</td><td>{fmt(p.target, priceDp(p.symbol))}</td><td className={r >= 0 ? "pos" : "neg"}>{r.toFixed(2)}R</td><td><button className="trd-btn small" onClick={() => closePaper(p)}>بستن</button></td></tr>; })}</tbody></table> : <p className="trd-empty">معاملهٔ آزمایشی بازی نداری. با F9 یکی بساز.</p>)}
         {toolbox === "history" && (closed.length ? <table className="trd-table"><thead><tr><th>نماد</th><th>جهت</th><th>ورود</th><th>خروج</th><th>نتیجه</th></tr></thead><tbody>{closed.map((p) => <tr key={p.id}><td>{p.symbol}</td><td>{p.side === "buy" ? "خرید" : "فروش"}</td><td>{fmt(p.entry)}</td><td>{fmt(p.exit)}</td><td className={(p.r ?? 0) >= 0 ? "pos" : "neg"}>{(p.r ?? 0).toFixed(2)}R</td></tr>)}</tbody></table> : <p className="trd-empty">هنوز معامله‌ای بسته نشده.</p>)}
         {toolbox === "journal" && (
           <div className="trd-journal">{closed.length ? closed.slice(0, 8).map((p) => (
@@ -467,10 +486,11 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
             <header><b>سفارش آزمایشی · {symbol}</b><button aria-label="بستن" onClick={() => setTicket(false)}>×</button></header>
             <p className="trd-paper">{tl("فقط در حساب آزمایشی ثبت می‌شود. AIFekr هیچ معامله‌ای را در بروکر انجام نمی‌دهد.", "Paper only. AIFekr never places broker orders.")}</p>
             <div className="trd-side-toggle"><button className={side === "buy" ? "on buy" : ""} onClick={() => { setSide("buy"); setCheck(null); }}>خرید</button><button className={side === "sell" ? "on sell" : ""} onClick={() => { setSide("sell"); setCheck(null); }}>فروش</button></div>
-            <div className="trd-row3"><label className="trd-field"><span>ورود (بازار)</span><input value={fmt(last)} readOnly /></label>
-              <label className="trd-field"><span>حد ضرر</span><input type="number" step="any" value={stop} onChange={(e) => { setStop(e.target.value); setCheck(null); }} /></label>
-              <label className="trd-field"><span>هدف</span><input type="number" step="any" value={target} onChange={(e) => { setTarget(e.target.value); setCheck(null); }} /></label></div>
-            <div className="trd-actions"><button className="trd-btn" disabled={busy === "check"} onClick={runCheck}>چک‌لیست و محاسبهٔ حجم</button><button className="trd-btn" onClick={() => { setTicket(false); runSim(); }}>ماشین زمان</button></div>
+            <div className="trd-row3"><label className="trd-field"><span>ورود (بازار)</span><input value={fmt(last, priceDp(symbol))} readOnly /></label>
+              <label className="trd-field"><span>حد ضرر</span><input type="number" step="any" value={stop} onChange={(e) => { setStop(e.target.value); autoLevels.current = false; setCheck(null); }} /></label>
+              <label className="trd-field"><span>هدف</span><input type="number" step="any" value={target} onChange={(e) => { setTarget(e.target.value); autoLevels.current = false; setCheck(null); }} /></label></div>
+            <button className={"trd-btn wide trd-place " + side} disabled={busy === "check" || !last} onClick={placeOrder}>{busy === "check" ? "در حال بررسی…" : side === "buy" ? `ثبت خرید ${symbol} در ${fmt(last, priceDp(symbol))}` : `ثبت فروش ${symbol} در ${fmt(last, priceDp(symbol))}`}</button>
+            <div className="trd-actions"><button className="trd-btn" disabled={busy === "check"} onClick={() => void runCheck()}>فقط چک‌لیست و محاسبهٔ حجم</button><button className="trd-btn" onClick={() => { setTicket(false); runSim(); }}>ماشین زمان</button></div>
             {nudge && <div className="trd-nudge" role="alert"><p>{nudge}</p><div><button className="trd-btn primary" onClick={() => { setNudge(""); setTicket(false); }}>صبر می‌کنم</button><button className="trd-btn" onClick={() => setNudge("")}>ادامه با حجم استاندارد</button></div></div>}
             {check && (
               <div className={`trd-check ${check.verdict}`}>
@@ -481,7 +501,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
                   {check.reasons.map((r) => <li key={r} className="neg">✕ {r}</li>)}
                   {check.warnings.map((w) => <li key={w} className="warn">! {w}</li>)}
                 </ul>
-                <button className="trd-btn primary wide" disabled={check.verdict !== "PASS"} onClick={openPaper}>ثبت در حساب آزمایشی</button>
+                <button className="trd-btn primary wide" disabled={check.verdict !== "PASS"} onClick={() => openPaper()}>ثبت در حساب آزمایشی</button>
               </div>
             )}
           </div>
