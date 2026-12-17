@@ -51,6 +51,7 @@ export function LiveAdminSms() {
         <p className="muted">{tx(["تنظیم سامانهٔ پیامک (onesms یا sms.ir)، ثبت‌نام با موبایل و ارسال پیامک به کاربران.", "SMS provider settings (sms.ir), mobile sign-up, and messages to users.", "SMS-Anbieter (sms.ir), Registrierung per Handy und Nachrichten an Nutzer.", "SMS sağlayıcısı (sms.ir), cep telefonuyla kayıt ve kullanıcılara mesaj."])}</p>
       </header>
       <Settings config={state.config} onSaved={load} />
+      <WelcomeSms />
       <PhoneSignup enabled={state.phoneSignup} configured={state.config.configured && !!state.config.otpTemplateId} onChanged={load} />
       <AudienceCard stats={state.stats} quota={state.quota} />
       <Composer configured={state.config.configured && !!state.config.lineNumber} quota={state.quota} onSent={load} />
@@ -174,6 +175,42 @@ function AudienceCard({ stats, quota }: { stats: Stats; quota: Quota }) {
   );
 }
 
+/** Ready-made texts. {name} and {email} are filled only when one user is picked under "Several users". Never a password. */
+const TEMPLATES: { label: string; text: string }[] = [
+  { label: "خوش‌آمد", text: "{name} عزیز، به آی‌فکر خوش آمدید! حساب شما آماده است.\nورود: aifekr.com/login" },
+  { label: "اطلاعات حساب", text: "سلام {name}، حساب آی‌فکر شما ساخته شد.\nنام کاربری: {email}\nورود: aifekr.com/login\nرمز عبوری را که جداگانه دریافت کرده‌اید بعد از اولین ورود عوض کنید." },
+  { label: "فعال شدن بسته", text: "{name} عزیز، بخش ترید Pro و بستهٔ کامل بیزنس برای حساب آی‌فکر شما فعال شد.\nورود: aifekr.com/login" },
+  { label: "اعتبار تمام شده", text: "{name} عزیز، اعتبار آی‌فکر شما تمام شده است. برای ادامه، اعتبار تهیه کنید: aifekr.com/credits\nلغو۱۱" },
+  { label: "یادآوری", text: "{name} عزیز، ابزارهای تازهٔ آی‌فکر منتظر شما هستند: aifekr.com\nلغو۱۱" },
+];
+const fillVars = (text: string, u: Recipient) => text.replace(/\{name\}/g, (u.name ?? "").trim() || "کاربر").replace(/\{email\}/g, u.email ?? "");
+
+function WelcomeSms() {
+  const { tx, num } = useT();
+  const [s, setS] = useState<{ enabled: boolean; text: string; defaultText: string; sent: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => { call(API + "/welcome", "GET").then((d) => setS(d as never)).catch(() => setS(null)); }, []);
+  useEffect(load, [load]);
+  if (!s) return null;
+  const save = async (next: { enabled: boolean; text: string }) => {
+    setBusy(true);
+    try { await call(API + "/welcome", "PUT", next); toast.success(tx(["ذخیره شد", "Saved", "Gespeichert", "Kaydedildi"])); load(); }
+    catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <section className="panel">
+      <h2>{tx(["پیامک خوش‌آمد بعد از ثبت‌نام", "Welcome SMS after sign-up", "Willkommens-SMS nach Registrierung", "Kayıt sonrası hoş geldin SMS'i"])}</h2>
+      <p className="muted">{tx(["فقط برای کسانی که خودشان با موبایل ایرانی (+98) ثبت‌نام می‌کنند، یک بار. {name} با نام کاربر پر می‌شود. رمز عبور هرگز در پیامک نمی‌آید.", "Only for people who sign up themselves with an Iranian mobile (+98), once. {name} becomes the user's name. Passwords are never sent.", "Nur für Selbstregistrierungen mit iranischer Nummer (+98), einmalig. Passwörter werden nie gesendet.", "Yalnızca İran numarasıyla (+98) kendi kaydolanlara, bir kez. Şifre asla gönderilmez."])} · {tx(["تاکنون: ", "Sent so far: ", "Bisher: ", "Şimdiye kadar: "])}{num(s.sent)}</p>
+      <label className="toggle-row"><span>{tx(["فعال", "On", "Aktiv", "Açık"])}</span><input type="checkbox" disabled={busy} checked={s.enabled} onChange={(e) => void save({ enabled: e.target.checked, text: s.text })} /></label>
+      <label>{tx(["متن", "Text", "Text", "Metin"])}<textarea rows={3} maxLength={300} value={s.text} onChange={(e) => setS({ ...s, text: e.target.value })} /></label>
+      <div className="domain-actions">
+        <Button disabled={busy || s.text.trim().length < 10} onClick={() => void save({ enabled: s.enabled, text: s.text })}>{tx(["ذخیرهٔ متن", "Save text", "Text speichern", "Metni kaydet"])}</Button>
+        <button type="button" className="link" onClick={() => setS({ ...s, text: s.defaultText })}>{tx(["متن پیش‌فرض", "Default text", "Standardtext", "Varsayılan metin"])}</button>
+      </div>
+    </section>
+  );
+}
+
 function Composer({ configured, quota, onSent }: { configured: boolean; quota: Quota; onSent: () => void }) {
   const { tx, num } = useT();
   const [kind, setKind] = useState<"one" | "users" | "segment" | "phones">("one");
@@ -181,6 +218,7 @@ function Composer({ configured, quota, onSent }: { configured: boolean; quota: Q
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<Recipient[] | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>({});
+  const [people, setPeople] = useState<Record<string, Recipient>>({});
   const [phones, setPhones] = useState("");
   const [segment, setSegment] = useState<{ plans: string[]; paid: "" | "paid" | "unpaid"; days: string; languages: string[]; consentedOnly: boolean; zeroCredits: boolean }>({ plans: [], paid: "", days: "", languages: [], consentedOnly: false, zeroCredits: false });
   const [text, setText] = useState("");
@@ -196,6 +234,11 @@ function Composer({ configured, quota, onSent }: { configured: boolean; quota: Q
     : { type: "segment", segment: { ...(segment.plans.length ? { plans: segment.plans } : {}), ...(segment.paid ? { paid: segment.paid } : {}), ...(Number(segment.days) > 0 ? { signedUpWithinDays: Number(segment.days) } : {}), ...(segment.languages.length ? { languages: segment.languages } : {}), ...(segment.consentedOnly ? { consentedOnly: true } : {}), ...(segment.zeroCredits ? { zeroCredits: true } : {}) } };
   const hasAudience = kind === "one" ? !!oneMobile : kind === "users" ? Object.keys(picked).length > 0 : kind === "phones" ? phones.trim().length > 0 : true;
   const reset = () => { setPreview(null); setAllowDuplicate(false); };
+  const pickedIds = Object.keys(picked);
+  const single = kind === "users" && pickedIds.length === 1 ? people[pickedIds[0]] ?? null : null;
+  const hasVars = /\{(name|email)\}/.test(text);
+  const finalText = single ? fillVars(text, single) : text;
+  const varsBlocked = hasVars && !single;
   const search = async () => {
     const d = await call(`${API}/recipients?search=${encodeURIComponent(query.trim())}`, "GET");
     setFound((d.users as Recipient[]) ?? []);
@@ -258,7 +301,7 @@ function Composer({ configured, quota, onSent }: { configured: boolean; quota: Q
                 <strong>{u.name || u.email || u.id}</strong> <bdi dir="ltr" className="muted">{u.mobile}</bdi>
                 {u.optedOut ? <small className="muted"> · {tx(["انصراف داده", "opted out", "abgemeldet", "çıkmış"])}</small> : u.consented ? <small className="muted"> · {tx(["اجازهٔ تبلیغات دارد", "agreed to marketing", "Werbeeinwilligung", "pazarlama izni var"])}</small> : null}
               </span>
-              <input type="checkbox" disabled={u.optedOut} checked={!!picked[u.id]} onChange={(e) => { reset(); setPicked((p) => { const n = { ...p }; if (e.target.checked) n[u.id] = u.name || u.email || u.mobile; else delete n[u.id]; return n; }); }} />
+              <input type="checkbox" disabled={u.optedOut} checked={!!picked[u.id]} onChange={(e) => { reset(); setPicked((p) => { const n = { ...p }; if (e.target.checked) { n[u.id] = u.name || u.email || u.mobile; setPeople((q) => ({ ...q, [u.id]: u })); } else delete n[u.id]; return n; }); }} />
             </label>
           ))}
           {!!Object.keys(picked).length && (
@@ -294,12 +337,16 @@ function Composer({ configured, quota, onSent }: { configured: boolean; quota: Q
         </div>
       )}
 
+      <div className="chips" aria-label={tx(["پیام‌های آماده", "Ready-made messages", "Vorlagen", "Hazır mesajlar"])}>
+        {TEMPLATES.map((t) => <button key={t.label} type="button" onClick={() => { reset(); setText(t.text); }}>{t.label}</button>)}
+      </div>
+      {varsBlocked && <p className="plan-notice">{tx(["{name} و {email} فقط وقتی پر می‌شوند که در «چند کاربر» دقیقاً یک نفر را انتخاب کنید. برای ارسال گروهی آن‌ها را از متن بردارید.", "{name} and {email} are filled only when exactly one user is picked under “Several users”. Remove them for group sends.", "{name}/{email} nur bei genau einem gewählten Nutzer.", "{name}/{email} yalnızca tek kullanıcı seçiliyken doldurulur."])}</p>}
       <label>{tx(["متن پیامک", "Message text", "Nachrichtentext", "Mesaj metni"])}
         <textarea rows={4} maxLength={600} value={text} onChange={(e) => { reset(); setText(e.target.value); }} />
         <small className="muted">{num(text.length)} / {num(600)} · {tx(["حدود ", "about ", "etwa ", "yaklaşık "])}{num(Math.max(1, Math.ceil(text.length / 70)))} {tx(["پیامک برای هر نفر", "SMS per person", "SMS pro Person", "kişi başı SMS"])}</small>
       </label>
       <div className="domain-actions">
-        <Button disabled={busy || !configured || text.trim().length < 2 || !hasAudience} onClick={() => void run(async () => setPreview(await call(API + "/send", "POST", { audience: audience(), text, preview: true })))}>{tx(["پیش‌نمایش گیرندگان", "Preview recipients", "Empfänger anzeigen", "Alıcıları önizle"])}</Button>
+        <Button disabled={busy || !configured || text.trim().length < 2 || !hasAudience || varsBlocked} onClick={() => void run(async () => setPreview(await call(API + "/send", "POST", { audience: audience(), text: finalText, preview: true })))}>{tx(["پیش‌نمایش گیرندگان", "Preview recipients", "Empfänger anzeigen", "Alıcıları önizle"])}</Button>
         {canSend && <Button variant="primary" disabled={busy} onClick={() => setConfirming(true)}>{tx(["ارسال به ", "Send to ", "Senden an ", "Gönder: "])}{num(recipients)}{tx([" نفر", " people", " Personen", " kişi"])}</Button>}
       </div>
 
@@ -329,11 +376,11 @@ function Composer({ configured, quota, onSent }: { configured: boolean; quota: Q
       {confirming && preview && (
         <Modal title={tx(["تأیید ارسال", "Confirm send", "Senden bestätigen", "Gönderimi onayla"])} onClose={() => !busy && setConfirming(false)}>
           <p>{tx(["این پیامک واقعاً به ", "This SMS really goes to ", "Diese SMS geht wirklich an ", "Bu SMS gerçekten "])}{num(recipients)}{tx([" نفر فرستاده می‌شود و هزینهٔ آن از اعتبار پنل کم می‌شود. قابل برگشت نیست.", " people and is charged to the panel credit. It cannot be undone.", " Personen und wird vom Guthaben abgezogen. Nicht rückgängig zu machen.", " kişiye gider ve panel kredisinden düşülür. Geri alınamaz."])}</p>
-          <blockquote style={{ whiteSpace: "pre-wrap" }}>{text}</blockquote>
+          <blockquote style={{ whiteSpace: "pre-wrap" }}>{finalText}</blockquote>
           <div className="domain-actions">
             <Button variant="primary" disabled={busy} onClick={() => void run(async () => {
               try {
-                const r = await call(API + "/send", "POST", { audience: audience(), text, confirmCount: recipients, ...(duplicate && allowDuplicate ? { allowDuplicate: true } : {}) });
+                const r = await call(API + "/send", "POST", { audience: audience(), text: finalText, confirmCount: recipients, ...(duplicate && allowDuplicate ? { allowDuplicate: true } : {}) });
                 toast.success(`${tx(["فرستاده شد: ", "Sent: ", "Gesendet: ", "Gönderildi: "])}${num(Number(r.sent))} · ${tx(["ناموفق: ", "failed: ", "fehlgeschlagen: ", "başarısız: "])}${num(Number(r.failed))}`);
                 setConfirming(false); setPreview(null); setAllowDuplicate(false); setText(""); onSent();
               } catch (e) {
