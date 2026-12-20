@@ -27,6 +27,6 @@ export function GamingShortsBanner({ landing = false, compact = false }: { landi
       <img src={GAMING_NEON_ART} alt={fa ? "تصویر گرافیکی شهر نئونی در غروب با نماد پخش ویدیو" : "Illustration of a neon city at sunset with a video play symbol"} width={597} height={335} loading={landing ? "eager" : "lazy"} fetchPriority={landing ? "high" : "auto"} />
       <span className="gaming-feature-art-label">{fa ? "گیم‌پلی تو → داستان کوتاه تو" : "Your gameplay → your short story"}</span>
     </div>
-    <small className="gaming-feature-disclaimer">{fa ? "خدمت مستقل AIFekr؛ بدون وابستگی به سازندگان یا ناشران بازی‌ها. ورودی باید متعلق به شما یا دارای اجازهٔ استفاده باشد." : "An independent AIFekr service, not affiliated with Rockstar Games. Use footage you own or have permission to edit."}</small>
+    <small className="gaming-feature-disclaimer">{fa ? "خدمت مستقل AIFekr؛ بدون وابستگی به سازندگان یا ناشران بازی‌ها. ورودی باید متعلق به شما یا دارای اجازهٔ استفاده باشد." : "An independent AIFekr service, not affiliated with any game developer or publisher. Use footage you own or have permission to edit."}</small>
   </section>;
 }
