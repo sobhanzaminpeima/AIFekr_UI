@@ -62,7 +62,7 @@ export function CreditLedger() {
           <table>
             <caption className="sr-only">{t.intro}</caption>
             <thead><tr><th scope="col">{tl("تاریخ و زمان", "Date and time")}</th><th scope="col">{tl("نوع تراکنش", "Transaction type")}</th><th scope="col">{tl("تغییر اعتبار", "Credit change")}</th><th scope="col">{t.after}</th></tr></thead>
-            <tbody>{entries.map((e) => (
+            <tbody>{entries.filter((e) => e.delta !== 0).map((e) => (
               <tr key={e.id}>
                 <td><time dateTime={e.createdAt}>{when(e.createdAt)}</time><small>{t.receipt} <bdi dir="ltr">{e.id.slice(-8)}</bdi></small></td>
                 <td><strong>{e.settled ? creditModuleName(e.module, lang) : (TYPES[e.type] ?? TYPES.ADMIN_ADJUSTMENT)[IDX[lang]]}</strong>{!e.settled && e.module && <small>{creditModuleName(e.module, lang)}</small>}{e.wallet === "team" && <small>{t.team}</small>}</td>
