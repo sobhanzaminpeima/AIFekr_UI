@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "./providers";
 import { Button } from "./ui";
+import { automationName, reRuleName } from "@/lib/labels";
 import { AutomationBuilder, toggleRequest } from "./automation-builder";
 
 type Automation = { id: string; kind: string; name: string; trigger: { type: string; keywords: string[] }; condition: Record<string, unknown> | null; action: { type: string }; active: boolean; runs: number | null; manageAt: string };
@@ -78,9 +79,9 @@ export function AutomationOverview() {
       {list?.map((a) => (
         <div className="domain-card row-between" key={a.kind + a.id}>
           <div>
-            <strong>{a.name}</strong> <span className="badge">{tx(KIND[a.kind], a.kind)}</span>
+            <strong>{automationName(a.name, a.trigger.type, locale)}</strong> <span className="badge">{tx(KIND[a.kind], a.kind)}</span>
             <p>
-              {tx(TRIGGER[a.trigger.type], a.trigger.type)}
+              {reRuleName(a.trigger.type, locale) ?? tx(TRIGGER[a.trigger.type], a.trigger.type)}
               {a.trigger.keywords.length > 0 && <> «{a.trigger.keywords.join("، ")}»</>}
               {" → "}
               {tx(ACTION[a.action.type], a.action.type)}
