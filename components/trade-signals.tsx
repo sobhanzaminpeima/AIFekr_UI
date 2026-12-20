@@ -58,7 +58,6 @@ export function TradeSignals({ demo, onUse, onUpgrade }: { demo: boolean; onUse:
       {t.resolved ? <p className="trd-sig-record">{t.resolved.toLocaleString("fa-IR")} سیگنال نتیجه گرفته: {pct(t.hitRate ?? 0)} به حد سود رسیده · میانگین {r1(t.avgR ?? 0)} · {t.open.toLocaleString("fa-IR")} در جریان</p>
         : <p className="trd-muted">کارنامه از اولین روز انتشار ساخته می‌شود؛ هنوز سیگنالی به نتیجه نرسیده است.</p>}
       {board.history.length > 0 && <ul className="trd-sig-hist">{board.history.slice(0, 12).map((h) => <li key={h.id}><span>{h.symbol} · {h.interval} · {h.side === "buy" ? "خرید" : "فروش"}</span><span className={"o-" + h.outcome}>{OUTCOME[h.outcome]}{h.r != null ? ` (${r1(h.r)})` : ""}</span></li>)}</ul>}
-      {board.disclaimer && <p className="trd-disc">{board.disclaimer}</p>}
     </div>
   );
 }

@@ -177,3 +177,8 @@ body:has(.trd-ticket) [aria-label="راهنمای AIFekr"],body:has(.trd-ticket)
 .trd-muted{margin:0;color:var(--muted,#aaa);font-size:12.5px;line-height:1.8}
 .trd-place{margin-top:8px;padding:12px;border:0;border-radius:10px;font-weight:800;font-size:14px;color:#fff;cursor:pointer}
 .trd-place.buy{background:#16a34a}.trd-place.sell{background:#dc2626}.trd-place:disabled{opacity:.6;cursor:wait}
+
+/* Freshness: old or missing prices never look live. */
+.trd-live-badge.stale,.trd-live-badge.none{color:var(--danger)}.trd-live-badge.closed{color:var(--text-muted)}
+.trd-last.stale,.trd-watch .px b.stale{color:var(--text-muted)}
+.trd-btn:disabled{opacity:.5;cursor:not-allowed}

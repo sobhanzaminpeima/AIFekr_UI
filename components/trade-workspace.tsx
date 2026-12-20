@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "./providers";
 import { TradeChart, type ChartEvent, type ChartLine } from "./trade-chart";
 import { TradeSignals, type Signal } from "./trade-signals";
+import { asOfLabel, blockedReason, freshnessLabel, tradeFreshness } from "@/lib/trade-freshness";
 
 /**
  * AIFekr Trade: a MetaTrader-style workspace (watchlist, chart, analysis, toolbox) that never places
@@ -103,7 +104,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   const [symbol, setSymbol] = useState("XAUUSD");
   const [interval, setTf] = useState<(typeof INTERVALS)[number]>("1h");
   const [candles, setCandles] = useState<Candle[]>([]);
-  const [ageMin, setAgeMin] = useState<number | null>(null);
+  const [, setAgeMin] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"signals" | "analysis" | "news" | "risk" | "sim">("signals");
   const [events, setEvents] = useState<EconEvent[]>([]);
@@ -171,10 +172,17 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   const [nudge, setNudge] = useState("");
   const [forming, setForming] = useState<Candle | null>(null);
   const [liveState, setLiveState] = useState<"live" | "delayed" | "off">("off");
+  const [marketFailed, setMarketFailed] = useState(false);
 
   const meta = rows.find((r) => r.symbol === symbol);
   const last = forming?.c ?? candles.at(-1)?.c ?? null;
   const cls = meta?.class ?? "stock";
+  // Freshness comes from the newest bar's own time, not from when we polled.
+  const fresh = demo
+    ? { state: "live" as const, asOf: clock, ageMin: 0, usable: true }
+    : tradeFreshness({ lastBarT: forming?.t ?? candles.at(-1)?.t ?? null, interval, cls, now: clock, feedOk: liveState !== "off", failed: marketFailed });
+  const freshRef = useRef(fresh.usable);
+  freshRef.current = fresh.usable;
   const today = new Date().toISOString().slice(0, 10);
   const todays = positions.filter((p) => new Date(p.openedAt).toISOString().slice(0, 10) === today);
   const todayR = todays.reduce((a, p) => a + (p.r ?? 0), 0);
@@ -200,7 +208,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   useEffect(() => {
     setCheck(null); setSim(null); setReport(null);
     if (demo) { setCandles(demoCandles(symbol)); setAgeMin(12); return; }
-    api<{ candles: Candle[]; ageMin: number | null }>(`/api/trade/market?symbol=${symbol}&interval=${interval}`).then((j) => { setCandles(j.candles); setAgeMin(j.ageMin); }).catch((e) => setError(e.message));
+    api<{ candles: Candle[]; ageMin: number | null }>(`/api/trade/market?symbol=${symbol}&interval=${interval}`).then((j) => { setCandles(j.candles); setAgeMin(j.ageMin); setMarketFailed(false); }).catch(() => { setCandles([]); setMarketFailed(true); });
   }, [demo, symbol, interval]);
   // Realtime: poll the shared server snapshot (one vendor call per symbol every ~15 s for everyone).
   useEffect(() => {
@@ -264,7 +272,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
   const chartEvents: ChartEvent[] = events.filter((e) => e.impact !== "low").map((e) => ({ at: e.at, label: `${e.currency} ${e.title}`, impact: e.impact }));
   // F9 opens the ticket, as in MetaTrader.
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "F9") { e.preventDefault(); setTicket(true); } if (e.key === "Escape") setTicket(false); };
+    const k = (e: KeyboardEvent) => { if (e.key === "F9") { e.preventDefault(); if (freshRef.current) setTicket(true); } if (e.key === "Escape") setTicket(false); };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, []);
@@ -377,7 +385,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
         <div className="trd-brand"><strong>AIFekr Trade</strong><span className="trd-paper">{tl("حساب آزمایشی — پول واقعی درگیر نیست", "Paper account — no real money")}</span>{demo && <span className="trd-demo">{tl("دادهٔ نمایشی", "Demo data")}</span>}{me && (me.tier === "PRO" ? <span className="trd-tier pro" title={me.expiresAt ? `تا ${new Date(me.expiresAt).toLocaleDateString("fa-IR")}` : undefined}>Pro</span> : <button className="trd-tier" onClick={() => setUpsell(true)}>{tl("ارتقا به Pro", "Upgrade to Pro")}</button>)}</div>
         <div className="trd-tf" role="tablist" aria-label="تایم‌فریم">{INTERVALS.map((i) => <button key={i} role="tab" aria-selected={i === interval} className={i === interval ? "on" : ""} onClick={() => setTf(i)}>{i === "15min" ? "M15" : i === "1h" ? "H1" : i === "4h" ? "H4" : "D1"}</button>)}</div>
         <div className="trd-score" title="امتیاز انضباط امروز: برای رعایت برنامه، نه برای تعداد معامله"><span>{tl("انضباط امروز", "Discipline")}</span><b>{discipline}</b></div>
-        <button className="trd-btn primary" onClick={() => setTicket(true)}>{tl("سفارش آزمایشی (F9)", "Paper order (F9)")}</button>
+        <button className="trd-btn primary" disabled={!fresh.usable} title={fresh.usable ? undefined : blockedReason(fresh.state)} onClick={() => setTicket(true)}>{tl("سفارش آزمایشی (F9)", "Paper order (F9)")}</button>
       </header>
       {nextHigh && nextHigh.m > -30 && nextHigh.m < 120 && (
         <div className={`trd-newsbar ${inBlackout ? "block" : ""}`} role="status">
@@ -388,6 +396,7 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
         </div>
       )}
       {upsell && me && me.tier === "FREE" && <TradePaywall reason={upsell} offer={me.offer ?? null} demo={demo} upgradeUrl={me.upgradeUrl} onClose={() => setUpsell(false)} />}
+      {!fresh.usable && <div className="trd-newsbar block" role="status">{blockedReason(fresh.state)}</div>}
       {error && <div className="trd-error" role="alert">{error} <button onClick={() => setError("")}>×</button></div>}
       <div className="trd-grid">
         <aside className="trd-watch" aria-label="دیده‌بان بازار">
@@ -395,19 +404,19 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
           <ul>{rows.map((r) => (
             <li key={r.symbol}><button className={r.symbol === symbol ? "on" : ""} onClick={() => setSymbol(r.symbol)}>
               <span className="sym"><b>{r.symbol}</b><small>{r.label}</small></span><Spark values={r.spark} />
-              <span className="px"><b>{fmt(r.last, priceDp(r.symbol))}</b><small className={(r.changePct ?? 0) >= 0 ? "pos" : "neg"}>{r.changePct == null ? "—" : `${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(2)}٪`}</small></span>
+              <span className="px">{(() => { const rf = demo ? null : tradeFreshness({ lastBarT: r.asOf ? Date.parse(r.asOf) : null, interval, cls: r.class, now: clock }); return <b className={rf && !rf.usable ? "stale" : undefined} title={rf && !rf.usable ? freshnessLabel(rf.state) : undefined}>{rf?.state === "none" ? "—" : fmt(r.last, priceDp(r.symbol))}</b>; })()}<small className={(r.changePct ?? 0) >= 0 ? "pos" : "neg"}>{r.changePct == null ? "—" : `${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(2)}٪`}</small></span>
             </button></li>))}</ul>
         </aside>
         <main className="trd-main" id="main">
-          <div className="trd-chart-head"><b>{symbol}</b><span>{meta?.label}</span><span className="trd-last">{fmt(last, priceDp(symbol))}</span>
-            <span className={`trd-live-badge ${liveState}`}>{liveState === "live" ? "● زنده" : liveState === "delayed" ? "● با تأخیر" : "○ آفلاین"}</span>
-            <span className={`trd-age ${ageMin != null && ageMin > 180 ? "stale" : ""}`}>{tl("منبع", "Source")}: {demo ? "نمونه" : "Twelve Data"} · {ageMin == null ? "بدون داده" : `آخرین کندل ${Math.round(ageMin)} دقیقه پیش`}</span></div>
+          <div className="trd-chart-head"><b>{symbol}</b><span>{meta?.label}</span><span className={`trd-last${fresh.usable ? "" : " stale"}`}>{fresh.state === "none" ? "—" : fmt(last, priceDp(symbol))}</span>
+            <span className={`trd-live-badge ${fresh.state}`}>{freshnessLabel(fresh.state)}</span>
+            <span className={`trd-age ${fresh.usable ? "" : "stale"}`}>{tl("منبع", "Source")}: {demo ? "نمونه" : "Twelve Data"} · {demo ? "دادهٔ نمایشی" : asOfLabel(fresh.asOf)}</span></div>
           <TradeChart decimals={priceDp(symbol)} events={chartEvents} candles={chartCandles} lines={lines} livePrice={last} formingT={forming?.t ?? null}
             onLineDrag={planning ? (id, price) => { (id === "sl" ? setStop : setTarget)(price.toFixed(priceDp(symbol))); autoLevels.current = false; setCheck(null); } : undefined} />
         </main>
         <aside className="trd-side" aria-label="پنل تحلیل">
           <div className="trd-tabs" role="tablist">{(["signals", "analysis", "news", "risk", "sim"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t === "signals" ? "سیگنال‌ها" : t === "analysis" ? "تحلیل AI" : t === "news" ? `اخبار${nextHigh && nextHigh.m > 0 && nextHigh.m < 120 ? " •" : ""}` : t === "risk" ? "ریسک" : "ماشین زمان"}</button>)}</div>
-          {tab === "signals" && <div className="trd-pane"><TradeSignals demo={demo} onUpgrade={() => setUpsell("signals")} onUse={practiseSignal} /></div>}
+          {tab === "signals" && <div className="trd-pane">{fresh.usable ? <TradeSignals demo={demo} onUpgrade={() => setUpsell("signals")} onUse={practiseSignal} /> : <p className="trd-hint warn">{blockedReason(fresh.state)}</p>}</div>}
           {tab === "analysis" && (
             <div className="trd-pane">
               <label className="trd-field"><span>{tl("سؤالت دربارهٔ این نماد", "Your question")}</span><input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={`${meta?.label ?? symbol} امروز چه وضعی دارد؟`} maxLength={300} /></label>
@@ -421,7 +430,6 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
                   {report.sections.map((sec) => <details key={sec.id} open={sec.status === "ok"} className={sec.status}><summary>{sec.title}{sec.status !== "ok" && " — حذف شد"}</summary><p className="pre">{sec.text}</p></details>)}
                   <details><summary>{tl("شواهد و منابع", "Evidence")} ({report.evidence.length})</summary><ul className="trd-ev">{report.evidence.map((e) => <li key={e.id}><b>[{e.id}]</b> {e.label}: {String(e.value)}{e.unit ?? ""} <small>{e.source}</small></li>)}</ul></details>
                   {me?.tier === "FREE" && <button className="trd-peek" onClick={() => setUpsell("forecast")}><span>🔒 پیش‌بینی احتمالاتی Kronos برای همین نماد</span><small>بازهٔ محتمل قیمت در ۲۴ کندل بعد، روی چارت — در Trade Pro</small></button>}
-                  <p className="trd-disc">{report.disclaimer}</p>
                 </div>
               )}
             </div>
