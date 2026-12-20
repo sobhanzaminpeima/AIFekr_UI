@@ -14,6 +14,7 @@ import { LiveFrame, NotificationBell, useLiveCredits, useLiveProjects } from "./
 import { Command, Modal } from "./ui";
 import { ModuleDirectory } from "./module-directory";
 import { V2Context } from "./v2-kit";
+import { planName } from "@/lib/labels";
 
 // Imported, not /public: behind aifekr.com only /_v2/* reaches this app, and
 // bundled assets carry that prefix (public files would 404 there).
@@ -21,12 +22,8 @@ import roomArt from "@/assets/command-center/room.webp";
 import pedestalArt from "@/assets/command-center/pedestal.webp";
 const ROOM = roomArt.src;
 
-// Some plans arrive with their code as the name (e.g. STUDENT_QUARTERLY); show words instead.
-const PLAN_WORDS: Record<string, [string, string]> = { STUDENT: ["دانشجویی", "Student"], MONTHLY: ["ماهانه", "Monthly"], QUARTERLY: ["سه‌ماهه", "Quarterly"], YEARLY: ["سالانه", "Yearly"], ANNUAL: ["سالانه", "Annual"], PRO: ["Pro", "Pro"], PLUS: ["Plus", "Plus"], BASIC: ["پایه", "Basic"], FREE: ["رایگان", "Free"], BUSINESS: ["کسب‌وکار", "Business"], TEAM: ["تیمی", "Team"] };
-function planLabel(name: string, fa: boolean) {
-  if (!/^[A-Z0-9]+(_[A-Z0-9]+)+$/.test(name)) return name;
-  return name.split("_").map((w) => PLAN_WORDS[w]?.[fa ? 0 : 1] ?? w.charAt(0) + w.slice(1).toLowerCase()).join(" · ");
-}
+// Plans can arrive with their code as the name (e.g. STUDENT_QUARTERLY); show words instead.
+const planLabel = (name: string, fa: boolean) => planName(name, fa ? "fa" : "en");
 
 export function CommandCenterFrame({ children, path = "/home" }: { children: React.ReactNode; path?: string }) {
   const { tl, locale } = useApp();

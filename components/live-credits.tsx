@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "./providers";
+import { creditModuleName, planName } from "@/lib/labels";
 import { ErrorState, Icon, SectionTitle, Modal, Button } from "./ui";
 import { useShell } from "./live-shell-context";
 import { UsageChart } from "./dashboard";
@@ -82,7 +83,7 @@ export function LiveCredits({ fitness = false }: { fitness?: boolean }) {
         <div className="reference-wallet-balance"><Icon name="Wallet" size={32} />
         <p>
           {s["Available credits today"]}
-          {profile?.plan && <> · <strong>{l.PLAN_LABEL[profile.plan] ?? profile.plan}</strong></>}
+          {profile?.plan && <> · <strong>{l.PLAN_LABEL[profile.plan] ?? planName(profile.plan, locale)}</strong></>}
         </p>
         <h1>
           {n(profile?.displayCredits ?? profile?.credits ?? 0)} <small>{s["credits"]}</small>
@@ -94,7 +95,7 @@ export function LiveCredits({ fitness = false }: { fitness?: boolean }) {
       {!fitness && (
         <div className="reference-wallet-stats">
           <section className="panel"><span className="icon-chip green"><Icon name="TrendingUp" /></span><div><p>{s["Usage — last 30 days"]}</p><strong>{n(breakdown.reduce((total, row) => total + row.creditsSpent, 0))} {s["credits"]}</strong></div></section>
-          <section className="panel"><span className="icon-chip orange"><Icon name="Layers" /></span><div><p>{tl("بسته فعال", "Active plan")}</p><strong>{profile?.plan ? (l.PLAN_LABEL[profile.plan] ?? profile.plan) : "—"}</strong>{profile?.planExpiry && <small>{tl("اعتبار تا", "Valid until")} {date(profile.planExpiry)}</small>}</div></section>
+          <section className="panel"><span className="icon-chip orange"><Icon name="Layers" /></span><div><p>{tl("بسته فعال", "Active plan")}</p><strong>{profile?.plan ? (l.PLAN_LABEL[profile.plan] ?? planName(profile.plan, locale)) : "—"}</strong>{profile?.planExpiry && <small>{tl("اعتبار تا", "Valid until")} {date(profile.planExpiry)}</small>}</div></section>
         </div>
       )}
       {!fitness && <CreditLedger />}
@@ -115,7 +116,7 @@ export function LiveCredits({ fitness = false }: { fitness?: boolean }) {
           <h2>{s["Usage — last 30 days"]}</h2>
           {breakdown.map((row) => (
             <div className="row-between" key={row.type}>
-              <span>{l.TYPE_LABEL[row.type] ?? row.type}</span>
+              <span>{l.TYPE_LABEL[row.type] ?? creditModuleName(row.type, locale)}</span>
               <span className="muted">{n(row.count)}× · {n(row.creditsSpent)} {s["credits"]}</span>
             </div>
           ))}
@@ -163,7 +164,7 @@ export function LiveCredits({ fitness = false }: { fitness?: boolean }) {
         {usage === null ? <p className="muted">…</p> : !usage.length ? <p className="muted">{s["No credits used yet."]}</p> : usage.map((e) => (
           <div className="domain-card row-between" key={e.id}>
             <div>
-              <strong>{e.type === "tool" && e.feature ? tools[e.feature] ?? e.feature : l.USAGE_TYPE_LABEL[e.type] ?? e.type}</strong>
+              <strong>{e.type === "tool" && e.feature ? tools[e.feature] ?? creditModuleName(e.feature, locale) : l.USAGE_TYPE_LABEL[e.type] ?? creditModuleName(e.type, locale)}</strong>
               {e.model && <span className="muted"> · {e.model}</span>}
               <p>{date(e.createdAt, true)}</p>
             </div>

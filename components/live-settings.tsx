@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useApp } from "./providers";
+import { planName } from "@/lib/labels";
 import { Preferences } from "./shell";
 import { Button, Icon } from "./ui";
 import Link from "./site-link";
@@ -35,7 +36,7 @@ export function LiveSettings() {
         <h1>{fa ? "حساب و پروفایل من" : "My account & profile"}</h1>
         <p>{fa ? "مدیریت اطلاعات شخصی، امنیت حساب، ظاهر و حساب‌های متصل" : "Manage personal details, account security, appearance and connections"}</p>
       </header>
-      <div className="settings-account-banner panel"><span className="avatar">{String(user?.name||"A").slice(0,1)}</span><div><strong>{String(user?.name|| (fa?"حساب شما":"Your account"))}</strong><p>{String(user?.email||"")}</p></div><Link className="btn" href="/plans"><Icon name="Crown" size={17}/>{user?.plan ? String(user.plan) : fa?"مدیریت پکیج":"Manage package"}</Link></div>
+      <div className="settings-account-banner panel"><span className="avatar">{String(user?.name||"A").slice(0,1)}</span><div><strong>{String(user?.name|| (fa?"حساب شما":"Your account"))}</strong><p>{String(user?.email||"")}</p></div><Link className="btn" href="/plans"><Icon name="Crown" size={17}/>{user?.plan ? planName(String(user.plan), locale) : fa?"مدیریت پکیج":"Manage package"}</Link></div>
       <nav
         className="module-tabs settings-tabs"
         aria-label={fa ? "تنظیمات حساب" : "Account settings"}
@@ -97,7 +98,7 @@ export function LiveSettings() {
                 : "Email and sign-in method come from your verified account."}
             </p>
             <p>
-              {String(user.plan ?? "")} · {user.planExpiry ? new Date(String(user.planExpiry)).toLocaleDateString(locale) : "—"}
+              {planName(String(user.plan ?? ""), locale)} · {user.planExpiry ? new Date(String(user.planExpiry)).toLocaleDateString(locale) : "—"}
             </p>
           </section>
           <section className="panel reference-profile-form">

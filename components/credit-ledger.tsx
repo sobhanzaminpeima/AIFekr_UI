@@ -2,8 +2,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "./providers";
 import { Button, Icon } from "./ui";
+import { creditModuleName } from "@/lib/labels";
 
-type Entry = { id: string; type: string; delta: number; balanceAfter: number | null; module: string | null; wallet: "personal" | "team"; createdAt: string };
+type Entry = { id: string; type: string; delta: number; balanceAfter: number | null; module: string | null; wallet: "personal" | "team"; createdAt: string; settled?: boolean };
 
 const T = {
   fa: { title: "دفتر کردیت", intro: "هر تغییر موجودی با مبلغ دقیق، موجودی بعد از آن و شماره رسید.", empty: "هنوز تغییری ثبت نشده است.", more: "موارد قدیمی‌تر", failed: "دفتر بارگذاری نشد.", receipt: "رسید", after: "موجودی بعد", team: "کیف تیم" },
@@ -64,7 +65,7 @@ export function CreditLedger() {
             <tbody>{entries.map((e) => (
               <tr key={e.id}>
                 <td><time dateTime={e.createdAt}>{when(e.createdAt)}</time><small>{t.receipt} <bdi dir="ltr">{e.id.slice(-8)}</bdi></small></td>
-                <td><strong>{(TYPES[e.type] ?? [e.type, e.type, e.type, e.type])[IDX[lang]]}</strong>{e.module && <small><bdi dir="ltr">{e.module}</bdi></small>}{e.wallet === "team" && <small>{t.team}</small>}</td>
+                <td><strong>{e.settled ? creditModuleName(e.module, lang) : (TYPES[e.type] ?? TYPES.ADMIN_ADJUSTMENT)[IDX[lang]]}</strong>{!e.settled && e.module && <small>{creditModuleName(e.module, lang)}</small>}{e.wallet === "team" && <small>{t.team}</small>}</td>
                 <td><strong className={e.delta < 0 ? "red-text" : "green"}><bdi dir="ltr">{e.delta > 0 ? "+" : e.delta < 0 ? "−" : ""}{n(Math.abs(e.delta))}</bdi></strong></td>
                 <td>{e.balanceAfter == null ? "—" : n(e.balanceAfter)}</td>
               </tr>

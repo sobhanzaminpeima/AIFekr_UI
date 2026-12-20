@@ -1,0 +1,80 @@
+// Persian (and en/de/tr) names for codes the backend stores: plan codes and
+// the module/feature code written on each credit charge. Raw codes such as
+// STUDENT_QUARTERLY or crm.agent-run must never reach a user's screen.
+type Four = readonly [string, string, string, string];
+const COL = { fa: 0, en: 1, de: 2, tr: 3 } as const;
+const col = (lang: string) => COL[(lang in COL ? lang : "en") as keyof typeof COL];
+
+const PLANS: Record<string, Four> = {
+  FREE: ["رایگان", "Free", "Kostenlos", "Ücretsiz"],
+  BASIC: ["پایه", "Basic", "Basis", "Temel"],
+  ECHO: ["اکو", "Echo", "Echo", "Echo"],
+  PLUS: ["پلاس", "Plus", "Plus", "Plus"],
+  PRO: ["حرفه‌ای", "Pro", "Pro", "Pro"],
+  ALPHA: ["آلفا", "Alpha", "Alpha", "Alpha"],
+  TEAM: ["تیمی", "Team", "Team", "Takım"],
+  BUSINESS: ["کسب‌وکار", "Business", "Business", "İşletme"],
+  STARTER_USD: ["استارتر", "Starter", "Starter", "Starter"],
+  PLUS_USD: ["پلاس", "Plus", "Plus", "Plus"],
+  PRO_USD: ["حرفه‌ای", "Pro", "Pro", "Pro"],
+  ULTRA_USD: ["اولترا", "Ultra", "Ultra", "Ultra"],
+  STUDENT_MONTHLY: ["دانشجویی ماهانه", "Student monthly", "Studierende monatlich", "Öğrenci aylık"],
+  STUDENT_QUARTERLY: ["دانشجویی سه‌ماهه", "Student 3 months", "Studierende 3 Monate", "Öğrenci 3 aylık"],
+  STUDENT_FIRST_THREE_MONTHS: ["دانشجویی سه ماه اول", "Student first 3 months", "Studierende erste 3 Monate", "Öğrenci ilk 3 ay"],
+  STUDENT: ["دانشجویی", "Student", "Studierende", "Öğrenci"],
+};
+const PLAN_WORDS: Record<string, Four> = {
+  STUDENT: ["دانشجویی", "Student", "Studierende", "Öğrenci"], MONTHLY: ["ماهانه", "monthly", "monatlich", "aylık"],
+  QUARTERLY: ["سه‌ماهه", "3 months", "3 Monate", "3 aylık"], YEARLY: ["سالانه", "yearly", "jährlich", "yıllık"],
+  ANNUAL: ["سالانه", "annual", "jährlich", "yıllık"], USD: ["", "", "", ""],
+};
+
+/** A plan code as words: "STUDENT_QUARTERLY" → "دانشجویی سه‌ماهه". Names that are already words pass through. */
+export function planName(code: string | null | undefined, lang: string): string {
+  if (!code) return "—";
+  const known = PLANS[code.toUpperCase()];
+  if (known) return known[col(lang)];
+  if (!/^[A-Z0-9]+(_[A-Z0-9]+)*$/.test(code)) return code;
+  return code.split("_").map((w) => PLAN_WORDS[w]?.[col(lang)] ?? PLANS[w]?.[col(lang)] ?? w.charAt(0) + w.slice(1).toLowerCase()).filter(Boolean).join(" ");
+}
+
+const MODULES: Record<string, Four> = {
+  chat: ["چت", "Chat", "Chat", "Sohbet"], image: ["ساخت تصویر", "Image", "Bild", "Görsel"], video: ["ساخت ویدیو", "Video", "Video", "Video"],
+  "video-factory": ["کارخانهٔ ویدیو", "Video Factory", "Video Factory", "Video Fabrikası"], music: ["ساخت موسیقی", "Music", "Musik", "Müzik"],
+  voice: ["دستیار صوتی", "Voice agent", "Sprachassistent", "Sesli asistan"], voice_agent: ["دستیار صوتی", "Voice agent", "Sprachassistent", "Sesli asistan"],
+  voice_studio: ["ساخت صدا", "Voice generation", "Sprachgenerierung", "Ses üretimi"], live: ["گفت‌وگوی زنده", "Live conversation", "Live-Gespräch", "Canlı sohbet"],
+  fitness: ["فیت", "Fit", "Fit", "Fit"], student: ["دانشجو", "Student", "Studium", "Öğrenci"], startup: ["استارتاپ", "Startup", "Startup", "Girişim"],
+  "startup.generate": ["ایدهٔ استارتاپ", "Startup ideas", "Startup-Ideen", "Girişim fikirleri"], referral: ["پاداش دعوت", "Referral bonus", "Empfehlungsbonus", "Davet ödülü"],
+  activation_bonus: ["هدیهٔ فعال‌سازی", "Activation bonus", "Aktivierungsbonus", "Aktivasyon hediyesi"], seo: ["سئو", "SEO", "SEO", "SEO"],
+  "seo.analyze": ["تحلیل سئو", "SEO analysis", "SEO-Analyse", "SEO analizi"], "seo.audit-fix": ["اصلاح سئو", "SEO fix", "SEO-Korrektur", "SEO düzeltme"],
+  "seo.improve": ["بهبود سئو", "SEO improvement", "SEO-Verbesserung", "SEO iyileştirme"], "seo.pipeline": ["تولید محتوای سئو", "SEO content", "SEO-Inhalte", "SEO içeriği"],
+  "seo.suggest": ["پیشنهاد سئو", "SEO suggestions", "SEO-Vorschläge", "SEO önerileri"], social: ["شبکه‌های اجتماعی", "Social", "Social", "Sosyal"],
+  "social.generate": ["تولید پست", "Post writing", "Beitrag schreiben", "Gönderi yazma"], "social.competitors": ["تحلیل رقبا", "Competitor analysis", "Wettbewerbsanalyse", "Rakip analizi"],
+  "social.ig-image": ["تصویر اینستاگرام", "Instagram image", "Instagram-Bild", "Instagram görseli"], "social.ig-report": ["گزارش اینستاگرام", "Instagram report", "Instagram-Bericht", "Instagram raporu"],
+  "social.instagram-auto-reply": ["پاسخ خودکار اینستاگرام", "Instagram auto reply", "Instagram-Autoantwort", "Instagram otomatik yanıt"],
+  "business-doctor": ["دکتر کسب‌وکار", "Business Doctor", "Business Doctor", "İşletme Doktoru"], meeting: ["اتاق جلسه", "Meeting room", "Besprechungsraum", "Toplantı odası"],
+  ceo: ["مشاور مدیرعامل", "CEO advisor", "CEO-Berater", "CEO danışmanı"], "ceo.auto-run": ["مشاور مدیرعامل", "CEO advisor", "CEO-Berater", "CEO danışmanı"],
+  "ceo.boardroom": ["اتاق هیئت‌مدیره", "Boardroom", "Vorstandsraum", "Yönetim kurulu"], "ceo.followup-drafts": ["پیش‌نویس پیگیری", "Follow-up drafts", "Follow-up-Entwürfe", "Takip taslakları"],
+  "ceo.orchestrator-run": ["مشاور مدیرعامل", "CEO advisor", "CEO-Berater", "CEO danışmanı"], "ceo.question": ["پرسش از مشاور", "Advisor question", "Beraterfrage", "Danışman sorusu"],
+  "crm.agency-report": ["گزارش آژانس", "Agency report", "Agenturbericht", "Ajans raporu"], "crm.agent-run": ["دستیار CRM", "CRM assistant", "CRM-Assistent", "CRM asistanı"],
+  "crm.host-assistant": ["دستیار میزبان", "Host assistant", "Gastgeber-Assistent", "Ev sahibi asistanı"], "crm.lead-matcher": ["تطبیق سرنخ", "Lead matching", "Lead-Abgleich", "Potansiyel eşleştirme"],
+  "crm.listing-copy": ["متن آگهی", "Listing copy", "Inseratstext", "İlan metni"], "crm.pricing-advice": ["مشاورهٔ قیمت", "Pricing advice", "Preisberatung", "Fiyat önerisi"],
+  "sales.agent": ["دستیار فروش", "Sales assistant", "Vertriebsassistent", "Satış asistanı"], "sales.followup-drafts": ["پیش‌نویس پیگیری فروش", "Sales follow-ups", "Vertriebs-Follow-ups", "Satış takipleri"],
+  "accounting.ask": ["پرسش حسابداری", "Accounting question", "Buchhaltungsfrage", "Muhasebe sorusu"], "accounting.cash-flow-narrative": ["گزارش جریان نقد", "Cash-flow report", "Cashflow-Bericht", "Nakit akışı raporu"],
+  "accounting.owner-statement-assist": ["صورت‌حساب مالک", "Owner statement", "Eigentümerabrechnung", "Mal sahibi ekstresi"], "accounting.propose": ["پیشنهاد سند", "Entry suggestion", "Buchungsvorschlag", "Kayıt önerisi"],
+  "accounting.voice": ["حسابداری صوتی", "Voice accounting", "Sprachbuchhaltung", "Sesli muhasebe"], "image.translate": ["ترجمهٔ تصویر", "Image translation", "Bildübersetzung", "Görsel çevirisi"],
+  "text.translate": ["ترجمهٔ متن", "Text translation", "Textübersetzung", "Metin çevirisi"], "student.ocr": ["خواندن جزوه", "Notes scan", "Notizen-Scan", "Not tarama"],
+  "student.transcribe": ["تبدیل صوت به متن", "Transcription", "Transkription", "Transkripsiyon"], "website-designer": ["طراح سایت", "Website designer", "Website-Designer", "Web sitesi tasarımcısı"],
+  "public.generate-1980s": ["ساخت تصویر", "Image", "Bild", "Görsel"],
+};
+
+/** A credit-charge module code as words; unknown codes become a generic label rather than the code itself. */
+export function creditModuleName(code: string | null | undefined, lang: string): string | null {
+  if (!code) return null;
+  const k = code.trim();
+  const hit = MODULES[k] ?? MODULES[k.toLowerCase()];
+  if (hit) return hit[col(lang)];
+  if (PLANS[k.toUpperCase()] || /^[A-Z0-9]+(_[A-Z0-9]+)+$/.test(k)) return planName(k, lang);
+  const head = MODULES[k.split(/[._]/)[0].toLowerCase()];
+  return head ? head[col(lang)] : (["ابزار هوش مصنوعی", "AI tool", "KI-Tool", "Yapay zekâ aracı"] as const)[col(lang)];
+}
