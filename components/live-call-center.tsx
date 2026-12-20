@@ -34,8 +34,21 @@ export function LiveCallCenter({
   module: ModuleSpec;
   view: ViewSpec;
 }) {
-  const fa = useShell()!.lang === "fa",
+  const shell = useShell()!;
+  const fa = shell.lang === "fa",
     agents = useLiveData(API + "agents");
+  // Until the admin finishes the phone setup, customers see "coming soon", not internal setup notes.
+  const admin = shell.user.role === "ADMIN" || shell.user.role === "SUPER_ADMIN";
+  const comingSoon = !!agents.data && !agents.data.configured && !admin;
+  if (comingSoon) return (
+    <LiveModuleFrame module={module} view={view}>
+      <section className="panel">
+        <span className="plan-start-badge">{fa ? "به‌زودی" : "Coming soon"}</span>
+        <h2>{fa ? "منشی تلفنی هوشمند به‌زودی فعال می‌شود" : "The AI phone receptionist is coming soon"}</h2>
+        <p className="muted">{fa ? "منشی‌ای که به تماس‌های مشتری‌هایت جواب می‌دهد، وقت ملاقات ثبت می‌کند و خلاصهٔ تماس را برایت می‌فرستد. به‌محض آماده شدن خبرت می‌کنیم." : "An assistant that answers your customers' calls, books appointments and sends you a summary. We'll let you know as soon as it's ready."}</p>
+      </section>
+    </LiveModuleFrame>
+  );
   const options = liveRows(agents.data?.agents).map((a) => ({
     value: String(a.id),
     label: String(a.name),
