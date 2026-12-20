@@ -5,6 +5,7 @@
 //   /api/social/content-ideas, /api/social/brand-profile, /api/social/generate (credits: social.generate),
 //   /api/social/quality (free scoring), /api/social/instagram/schedule (manual queue, never auto-publishes).
 import { useEffect, useMemo, useRef, useState } from "react";
+import { friendlyError } from "@/lib/friendly-error";
 import Link from "@/components/site-link";
 import { toast } from "sonner";
 import { Archive, CalendarPlus, Check, ClipboardCopy, FolderOpen, Link2, Lightbulb, Megaphone, PenLine, Plus, RefreshCw, Repeat2, ShieldCheck, Sparkles, Trash2, Wand2 } from "lucide-react";
@@ -22,7 +23,7 @@ const PROJECTS = "/api/social/content-projects";
 async function api<T>(url: string, method = "GET", body?: unknown): Promise<T> {
   const r = await fetch(url, { method, credentials: "include", headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(d.error || String(r.status)), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(friendlyError(d.error || d.code || r.status)), { status: r.status });
   return d as T;
 }
 type Channel = { id: string; fa: string; en: string; platform: string };

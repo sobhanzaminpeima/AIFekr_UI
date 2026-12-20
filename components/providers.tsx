@@ -7,6 +7,14 @@ import { Locale, TranslationKey, translate, num, money } from "@/lib/i18n";
 import { pairText } from "@/lib/i18n-text";
 import { GeneratedItem, setFailureMode } from "@/lib/api/client";
 import { isPublicRoute, localizedPath } from "@/lib/live";
+import { friendlyError } from "@/lib/friendly-error";
+
+// Every error toast goes through friendlyError: raw codes and HTTP statuses
+// never reach the user, whichever screen raised them.
+const rawToastError = toast.error;
+let toastLang = "fa";
+toast.error = ((message: Parameters<typeof rawToastError>[0], data?: Parameters<typeof rawToastError>[1]) =>
+  rawToastError(typeof message === "string" || typeof message === "number" ? friendlyError(message, toastLang) : message, data)) as typeof toast.error;
 type Context = {
   locale: Locale;
   setLocale: (v: Locale) => void;
@@ -35,6 +43,7 @@ const AppContext = createContext<Context>(null!);
 export function Providers({ children, initialLocale }: { children: React.ReactNode; initialLocale?: Locale }) {
   const live = initialLocale !== undefined;
   const [locale, setLocale] = useState<Locale>(initialLocale ?? "fa");
+  toastLang = locale;
   const [theme, setTheme] = useState("dark");
   const [credits, setCredits] = useState(1240);
   const [items, setItems] = useState<GeneratedItem[]>([]);

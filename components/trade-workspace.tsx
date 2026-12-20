@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { friendlyError } from "@/lib/friendly-error";
 import { useApp } from "./providers";
 import { TradeChart, type ChartEvent, type ChartLine } from "./trade-chart";
 import { TradeSignals, type Signal } from "./trade-signals";
@@ -72,7 +73,7 @@ function useStored<T>(key: string, initial: T): [T, (v: T) => void] {
 async function api<T>(url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, { method: body ? "POST" : "GET", credentials: "include", cache: "no-store", headers: body ? { "Content-Type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`), { code: j.code as string | undefined });
+  if (!r.ok) throw Object.assign(new Error(friendlyError(j.error || j.code || r.status)), { code: j.code as string | undefined });
   return j as T;
 }
 function localCheck(side: Side, entry: number, stop: number, target: number, s: Settings, cls: string, todayR: number, tradesToday: number): Check {
