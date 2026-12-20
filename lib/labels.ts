@@ -78,3 +78,48 @@ export function creditModuleName(code: string | null | undefined, lang: string):
   const head = MODULES[k.split(/[._]/)[0].toLowerCase()];
   return head ? head[col(lang)] : (["ابزار هوش مصنوعی", "AI tool", "KI-Tool", "Yapay zekâ aracı"] as const)[col(lang)];
 }
+
+const RE_RULES: Record<string, Four> = {
+  "re.viewing_followup": ["پیگیری بعد از بازدید", "Follow up after a viewing", "Nachfassen nach Besichtigung", "Gezi sonrası takip"],
+  "re.lead_first_contact": ["اولین تماس با سرنخ", "First contact with a new lead", "Erstkontakt mit neuem Lead", "Yeni potansiyelle ilk temas"],
+  "re.stale_listing": ["آگهی قدیمی", "Stale listing", "Veraltetes Inserat", "Eski ilan"],
+  "re.deal_no_activity": ["معاملهٔ بی‌حرکت", "Deal with no activity", "Deal ohne Aktivität", "Hareketsiz anlaşma"],
+  "re.price_changed": ["تغییر قیمت ملک", "Listing price changed", "Preis geändert", "Fiyat değişti"],
+};
+/** Real-estate automation rule: the name for its template code, or null when it is not one. */
+export function reRuleName(code: string | null | undefined, lang: string): string | null {
+  return code && RE_RULES[code] ? RE_RULES[code][col(lang)] : null;
+}
+/** A stored rule name that is just a template's English default is replaced by the localized one. */
+export function automationName(name: string, trigger: string, lang: string): string {
+  const tpl = RE_RULES[trigger];
+  if (!tpl) return name;
+  return !name || tpl.includes(name) || name === trigger ? tpl[col(lang)] : name;
+}
+
+const CHANNELS: Record<string, Four> = {
+  manual: ["ثبت دستی", "Manual", "Manuell", "Manuel"], referral: ["معرفی", "Referral", "Empfehlung", "Tavsiye"],
+  website: ["وب‌سایت", "Website", "Website", "Web sitesi"], website_form: ["فرم سایت", "Website form", "Website-Formular", "Web formu"],
+  instagram_dm: ["دایرکت اینستاگرام", "Instagram DM", "Instagram-DM", "Instagram DM"], instagram: ["اینستاگرام", "Instagram", "Instagram", "Instagram"],
+  instagram_comment: ["کامنت اینستاگرام", "Instagram comment", "Instagram-Kommentar", "Instagram yorumu"], walk_in: ["مراجعهٔ حضوری", "Walk-in", "Laufkundschaft", "Yüz yüze"],
+  phone: ["تماس تلفنی", "Phone", "Telefon", "Telefon"], whatsapp: ["واتس‌اپ", "WhatsApp", "WhatsApp", "WhatsApp"], telegram: ["تلگرام", "Telegram", "Telegram", "Telegram"],
+  form: ["فرم", "Form", "Formular", "Form"], lead_form: ["فرم جذب سرنخ", "Lead form", "Lead-Formular", "Potansiyel formu"], import: ["ورود از فایل", "Import", "Import", "İçe aktarma"],
+  organic: ["ورودی طبیعی", "Organic", "Organisch", "Organik"], ads: ["تبلیغات", "Ads", "Anzeigen", "Reklam"], email: ["ایمیل", "Email", "E-Mail", "E-posta"],
+  other: ["سایر", "Other", "Sonstiges", "Diğer"],
+};
+/** Lead / contact source channel as words. */
+export function channelName(code: string | null | undefined, lang: string): string {
+  if (!code) return CHANNELS.other[col(lang)];
+  return CHANNELS[code] ? CHANNELS[code][col(lang)] : CHANNELS[code.toLowerCase()]?.[col(lang)] ?? code.replace(/_/g, " ");
+}
+
+const CONTACT_STATUS: Record<string, Four> = {
+  lead: ["سرنخ", "Lead", "Lead", "Potansiyel"], customer: ["مشتری", "Customer", "Kunde", "Müşteri"],
+  qualified: ["واجد شرایط", "Qualified", "Qualifiziert", "Nitelikli"], prospect: ["مشتری بالقوه", "Prospect", "Interessent", "Aday"],
+  lost: ["از دست‌رفته", "Lost", "Verloren", "Kaybedildi"], inactive: ["غیرفعال", "Inactive", "Inaktiv", "Pasif"],
+  owner: ["مالک", "Owner", "Eigentümer", "Mal sahibi"], partner: ["همکار", "Partner", "Partner", "Ortak"],
+};
+export function contactStatusName(code: string | null | undefined, lang: string): string {
+  if (!code) return "—";
+  return CONTACT_STATUS[code]?.[col(lang)] ?? code;
+}

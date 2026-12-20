@@ -4,6 +4,7 @@ import Link from "./site-link";
 import { useShell } from "./live-shell-context";
 import { Button } from "./ui";
 import type { ModuleSpec, ViewSpec } from "@/lib/upstream/registry";
+import { channelName } from "@/lib/labels";
 import {
   field,
   LiveForm,
@@ -41,7 +42,8 @@ export function LiveLeads({
   );
 }
 function Report() {
-  const fa = useShell()!.lang === "fa",
+  const locale = useShell()!.lang;
+  const fa = locale === "fa",
     r = useLiveData(API + "report");
   return (
     <section className="panel">
@@ -62,7 +64,7 @@ function Report() {
             ))}
           </div>
           <LiveTable
-            items={liveRows(r.data.channels)}
+            items={liveRows(r.data.channels).map((row) => ({ ...row, source: channelName(String(row.source ?? ""), locale) }))}
             columns={[
               field("source", "کانال", "Channel"),
               field("total", "تعداد", "Total"),
