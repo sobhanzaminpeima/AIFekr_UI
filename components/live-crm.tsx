@@ -30,6 +30,7 @@ import { AgentSiteView } from "./live-agent-site-settings";
 import { InboxView } from "./live-re-inbox";
 import { CommissionView, ReAutomationView } from "./live-re-ops";
 import { ShowcaseView } from "./live-re-showcase";
+import { contactStatusName } from "@/lib/labels";
 import { AutomationOverview } from "./automation-overview";
 
 // ── Shared state ───────────────────────────────────────────────────────────
@@ -462,7 +463,7 @@ function ActivityList({ items, empty }: { items: Activity[]; empty: string }) {
 // ── Contacts ───────────────────────────────────────────────────────────────
 function ContactsView() {
   const x = useCrm();
-  const { c, s, contacts, access, api } = x;
+  const { c, s, contacts, access, api, lang } = x;
   const { fa, t, n } = useApp();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
@@ -482,7 +483,7 @@ function ContactsView() {
         <input aria-label={s("Search (name, phone, email, or company)")} placeholder={s("Search (name, phone, email, or company)")} value={query} onChange={(e) => setQuery(e.target.value)} />
         <select aria-label={s("All statuses")} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{s("All statuses")}</option>
-          {statuses.map((st) => <option key={st} value={st}>{st}</option>)}
+          {statuses.map((st) => <option key={st} value={st}>{contactStatusName(st, lang)}</option>)}
         </select>
         <a className="btn" href="/api/crm/export?type=contacts" download>{c.contacts.exportCsv}</a>
         <Button variant="primary" onClick={() => setCreating(true)}><Icon name="Plus" size={16} />{c.contacts.newContact}</Button>
@@ -499,7 +500,7 @@ function ContactsView() {
                     <span className="crm-chips">
                       {access["crm.property"] && !!ct._count?.properties && <span className="badge">{s("Owner of {properties}", { properties: n(ct._count.properties) })}</span>}
                       {access["crm.property"] && !!ct._count?.propertyInterests && <span className="badge green">{s("Interested in {propertyInterests}", { propertyInterests: n(ct._count.propertyInterests) })}</span>}
-                      <span className="badge">{ct.status}</span>
+                      <span className="badge">{contactStatusName(ct.status, lang)}</span>
                     </span>
                   </td>
                   <td data-label={fa ? "شرکت" : "Company"}>{ct.company || "—"}</td>
