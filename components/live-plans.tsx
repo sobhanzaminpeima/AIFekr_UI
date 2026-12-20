@@ -11,6 +11,8 @@ import { useSearchParams } from "next/navigation";
 import { videoPurchasePath, videoSku, videoWorkspacePath, VIDEO_SKUS } from "@/lib/video-purchase";
 
 type Offer = { period: string; minor: number; currency: string; credits: number; days: number; compareAtMinor?: number };
+/** While the video API is not connected, Video Factory is sold as a done-for-you service. */
+const TEAM_ORDER_HREF = "/contact?topic=video-factory";
 type Pkg = { duration?: number; planCode: string; name: string; nameEn?: string | null; category: string; features?: string | null; featuresEn?: string | null; isFeatured?: boolean; offers?: Record<string, Offer>; purchaseAvailable?: boolean };
 type Quote = { id: string; planCode: string; period: string; currency: string; amountMinor: number };
 
@@ -141,7 +143,7 @@ export function LivePlans() {
     const unavailable = packages && (!selectedPackage || selectedPackage.purchaseAvailable === false || !videoPeriod);
     return <section className="plans-page"><article className="panel plan-card">
       <h1>{selectedPackage ? tl(selectedPackage.name, selectedPackage.nameEn || selectedPackage.name) : selectedVideo === VIDEO_SKUS.main ? tx("بسته اصلی ویدیو", "Main video package") : tx("بسته اقتصادی ویدیو", "Economy video package")}</h1>
-      {unavailable ? <p role="status">{tx("این بسته فعلاً قابل خرید نیست.", "This package is currently unavailable.")}</p>
+      {unavailable ? <><p role="status">{tx("خرید آنلاین این بسته هنوز باز نشده؛ تیم ما سفارش را مستقیم با شما هماهنگ می‌کند.", "Online purchase isn't open yet; our team will arrange the order with you.")}</p><a className="btn primary" href={TEAM_ORDER_HREF}>{tx("سفارش با تیم", "Order with our team")}</a></>
         : routes && !hasZarinpal ? <p role="status">{tx("پرداخت زرین‌پال برای این حساب در دسترس نیست.", "Zarinpal is unavailable for this account.")}</p>
         : quote?.planCode === selectedVideo ? <>
           <strong className="plan-price">{money(quote.amountMinor, quote.currency)}</strong>
@@ -196,9 +198,11 @@ export function LivePlans() {
                     ? tx("سه شورت از یک فایل؛ مهلت ثبت سفارش ", "Three Shorts from one file; submit within ") + n(o.days) + tx(" روز پس از خرید", " days of purchase")
                     : <>{tl(...(PERIOD[termKey(o, p.duration)] ?? [o.period, o.period]))} · {n(o.credits)} {tx("اعتبار", "credits")}</>}</small>
                   <ul className="check-list">{list.map((f) => <li key={f}><Icon name="Check" size={16} />{f}</li>)}</ul>
-                  <Button variant="primary" className="full" disabled={!!busy || noRoute || p.purchaseAvailable === false} onClick={() => void choose(p)}>
+                  {p.category === "VIDEO_FACTORY" && p.purchaseAvailable === false
+                    ? <a className="btn primary full" href={TEAM_ORDER_HREF}>{tx("سفارش با تیم", "Order with our team")}</a>
+                    : <Button variant="primary" className="full" disabled={!!busy || noRoute || p.purchaseAvailable === false} onClick={() => void choose(p)}>
                     {busy === p.planCode ? <Icon name="LoaderCircle" size={16} className="spin" /> : null}{tx("انتخاب و فعال‌سازی", "Choose and activate")}
-                  </Button>
+                  </Button>}
                 </article>
               );
             })}
