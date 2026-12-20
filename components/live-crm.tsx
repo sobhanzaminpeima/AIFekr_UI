@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { fill } from "@/lib/live-app";
 import type { ModuleSpec, ViewSpec } from "@/lib/upstream/registry";
 import {
-  GATED_TABS, INDUSTRIES, LEAD_SOURCES, REAL_ESTATE_MODULE_KEYS, compactAmount, dateLocale, fmtDuration, fmtMoney, localizedName, toJalali,
+  GATED_TABS, INDUSTRIES, LEAD_SOURCES, REAL_ESTATE_MODULE_KEYS, compactAmount, currencyTotals, dateLocale, fmtDuration, fmtMoney, localizedName, toJalali,
   type Activity, type AutomationRule, type Contact, type ContactDetail, type CrmCopy, type CrmDocument, type CrmNote, type Deal, type Pipeline, type Task, type TeamMember, type ViewingRow, type VoiceAnalytics,
   dealAmount, defaultCurrencyForLang,
 } from "@/lib/crm";
@@ -219,16 +219,22 @@ function BoardView() {
         </div>
       </section>
     );
-  const open = (deals ?? []).filter((d) => d.status === "open");
-  const won = (deals ?? []).filter((d) => d.status === "won");
-  const lost = (deals ?? []).filter((d) => d.status === "lost");
+  // Header counts come from the same rows as the columns below: this
+  // pipeline's deals, placed by stage (a deal in the won column is won).
+  const stageIds = new Set(stages.map((st) => st.id));
+  const inPipeline = (deals ?? []).filter((d) => stageIds.has(d.stageId));
+  const wonStage = new Set(stages.filter((st) => st.isWon).map((st) => st.id));
+  const lostStage = new Set(stages.filter((st) => st.isLost).map((st) => st.id));
+  const won = inPipeline.filter((d) => wonStage.has(d.stageId));
+  const lost = inPipeline.filter((d) => lostStage.has(d.stageId));
+  const open = inPipeline.filter((d) => !wonStage.has(d.stageId) && !lostStage.has(d.stageId));
   const filtered = (deals ?? []).filter((d) => (d.title + " " + (d.contact?.name ?? "")).toLowerCase().includes(query.trim().toLowerCase()));
   const dealOpen = deals?.find((d) => d.id === dealId) ?? null;
   return (
     <>
       <div className="stats-grid reference-crm-stats">
         {[
-          [fa ? "ارزش کل مسیر فروش" : "Pipeline value", compactAmount(open.reduce((sum, d) => sum + d.value, 0), lang), "Coins", "orange"],
+          [fa ? "ارزش کل مسیر فروش" : "Pipeline value", currencyTotals(open, lang), "Coins", "orange"],
           [fa ? "معاملات فعال" : "Active deals", n(open.length), "Layers", "blue"],
           [fa ? "معاملات برنده" : "Won deals", n(won.length), "CircleCheck", "green"],
           [fa ? "معاملات از دست‌رفته" : "Lost deals", n(lost.length), "CircleX", "orange"],
@@ -252,14 +258,14 @@ function BoardView() {
           {stages.map((stage) => {
             const list = filtered.filter((d) => d.stageId === stage.id);
             // One total per currency: pounds and Toman are never added together.
-            const totals = Object.entries(list.reduce<Record<string, number>>((acc, d) => { const k = d.currency || "IRT"; acc[k] = (acc[k] || 0) + d.value; return acc; }, {})).filter(([, v]) => v > 0);
+            const hasValue = list.some((d) => d.value > 0);
             return (
               <section className="panel" key={stage.id} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { const id = e.dataTransfer.getData("dealId"); const deal = deals.find((d) => d.id === id); if (deal) void move(deal, stage.id); }}>
                 <h3>
                   <span>{stage.isWon && <Icon name="CheckCircle2" size={14} />}{stage.isLost && <Icon name="Circle" size={14} />} {localizedName(stage, lang)}</span>
                   <span className="badge">{n(list.length)}</span>
                 </h3>
-                {totals.length > 0 && <p className="crm-stage-total">{totals.map(([cur, v]) => dealAmount(v, cur, lang, compactAmount)).join(" · ")}</p>}
+                {hasValue && <p className="crm-stage-total">{currencyTotals(list, lang)}</p>}
                 {list.map((d) => (
                   <article draggable onDragStart={(e) => e.dataTransfer.setData("dealId", d.id)} className="domain-card" key={d.id}>
                     <button className="text-link crm-deal-title" dir="auto" onClick={() => setDealId(d.id)}>{d.title}</button>
@@ -396,7 +402,7 @@ function DealDetailModal({ dealId, deal, onClose, onChanged }: { dealId: string;
       {deal && (
         <dl className="domain-detail">
           {[
-            [s("Value: "), fmtMoney(deal.value)],
+            [s("Value: "), dealAmount(deal.value, deal.currency, lang, compactAmount)],
             [s("Stage: "), stage ? localizedName(stage, lang) : "—"],
             [s("Pipeline: "), pipeline ? localizedName(pipeline, lang) : "—"],
             [s("Status: "), deal.status],
@@ -943,7 +949,7 @@ function AnalyticsView() {
               const list = deals.filter((d) => d.stageId === st.id);
               return (
                 <div className="domain-card" key={st.id}>
-                  <div className="row-between"><span>{localizedName(st, lang)}</span><strong>{n(list.length)} · {compactAmount(list.reduce((sum, d) => sum + d.value, 0), lang)}</strong></div>
+                  <div className="row-between"><span>{localizedName(st, lang)}</span><strong>{n(list.length)} · {currencyTotals(list, lang)}</strong></div>
                   <progress max={Math.max(total, 1)} value={list.length} />
                 </div>
               );

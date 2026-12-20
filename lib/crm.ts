@@ -175,5 +175,11 @@ export function dealAmount(n: number, currency: string | undefined, lang: Locale
   if (cur === "IRT" || cur === "IRR") return `${compact(n, lang)} ${lang === "fa" ? (cur === "IRT" ? "تومان" : "ریال") : cur === "IRT" ? "Toman" : "Rial"}`;
   return fmtPrice(n, cur);
 }
+/** One total per currency, never summed across currencies, e.g. "£425,000 · ۲ میلیون تومان". */
+export function currencyTotals(rows: { value: number; currency?: string | null }[], lang: Locale, compact: (v: number, l: Locale) => string = compactAmount): string {
+  const totals = rows.reduce<Record<string, number>>((acc, d) => { const k = d.currency || "IRT"; acc[k] = (acc[k] || 0) + d.value; return acc; }, {});
+  const parts = Object.entries(totals).filter(([, v]) => v > 0).map(([cur, v]) => dealAmount(v, cur, lang, compact));
+  return parts.length ? parts.join(" · ") : dealAmount(0, "IRT", lang, compact);
+}
 export const fmtDuration = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 export const isoDate = (d: Date) => d.toISOString().slice(0, 10);
