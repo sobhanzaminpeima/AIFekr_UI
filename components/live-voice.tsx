@@ -50,7 +50,7 @@ const codeOf = (d: { code?: string }, fallback: string) => (d.code === "RATE_LIM
 const paragraphs = (text: string) => (text.trim() ? text.split(/\n\s*\n/) : [""]);
 
 /** Studio data, the voice/model choice kept per browser, and the classic wording. */
-function useVoice() {
+export function useVoice() {
   const shell = useShell();
   const lang = shell?.lang ?? "fa";
   const copy = shell?.voice ?? null;
@@ -703,4 +703,93 @@ function AudioFiles({ v }: { v: VoiceCtx }) {
 function projectLabel(p: { id: string; name: string; updatedAt?: string }, all: { name: string }[], fa: boolean) {
   if (all.filter((x) => x.name === p.name).length < 2 || !p.updatedAt) return p.name;
   return `${p.name} · ${new Date(p.updatedAt).toLocaleString(fa ? "fa-IR" : "en", { dateStyle: "short", timeStyle: "short" })}`;
+}
+
+/**
+ * /voice: "متن بده، صدا بگیر" in one step. The same studio engine, voices and
+ * charging as /voice-studio (one project, one segment); the cost is shown
+ * before the button. Everything else lives behind "حالت حرفه‌ای".
+ */
+export function QuickVoice() {
+  const v = useVoice();
+  const { n } = useApp();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [gen, setGen] = useState<Generation | null>(null);
+  const [projectId, setProjectId] = useState("");
+  const fa = v.lang === "fa";
+  const tl = (f: string, e: string) => (fa ? f : e);
+  const data = v.data;
+  const language = v.lang === "fa" ? "fa" : v.lang;
+  const policy = data?.policy;
+  const models = data?.catalog?.models.filter((m) => policy?.allowedModels.includes(m.id) && m.languages.some((l) => l.id === language)) || [];
+  const model = models.find((m) => m.id === v.choice.modelId) ?? models.find((m) => /turbo|flash|conversational/i.test(m.id)) ?? models[0];
+  const voices = (data?.catalog?.voices.filter((x) => !policy?.allowedVoices.length || policy.allowedVoices.includes(x.id)) || []).slice(0, 4);
+  const voiceId = voices.some((x) => x.id === v.choice.voiceId) ? v.choice.voiceId : voices[0]?.id ?? "";
+  const max = policy?.maxDurationSeconds || 60;
+  const seconds = text.trim() ? Math.min(max, estimatedSeconds(text, language)) : 0;
+  const freeSample = !!data && !data.access?.planAllowed && !!policy?.trialFree && (data.access?.trialRemaining ?? 0) > 0;
+  const cost = !policy || freeSample || !seconds ? 0 : creditsFor(seconds, policy, model?.id);
+  const reserve = !policy || freeSample ? 0 : creditsFor(max, policy, model?.id);
+  const tooLong = !!text.trim() && estimatedSeconds(text, language) > max;
+  const blocked = !data ? "" : !policy?.enabled ? v.err("VOICE_STUDIO_DISABLED")
+    : data.access && !data.access.planAllowed && !(data.access.trialRemaining ?? 0) && data.credits < reserve ? v.err("INSUFFICIENT_CREDITS")
+    : !model || !voiceId ? tl("ساخت صدا الان در دسترس نیست؛ کمی بعد دوباره امتحان کن.", "Voice generation is not available right now.")
+    : tooLong ? tl(`متن برای یک بار ساخت بلند است (حداکثر حدود ${n(max)} ثانیه). متن کوتاه‌تر بنویس یا از حالت حرفه‌ای استفاده کن.`, `Too long for one take (about ${max}s max). Shorten it or use Pro mode.`)
+    : data.credits < reserve ? v.err("INSUFFICIENT_CREDITS") : "";
+
+  useEffect(() => {
+    if (!projectId || !gen || !["QUEUED", "RUNNING"].includes(gen.status)) return;
+    const id = setInterval(async () => {
+      const r = await fetch(`/api/voice-studio?project=${encodeURIComponent(projectId)}`, { cache: "no-store" });
+      if (!r.ok) return;
+      const g = ((await r.json()).generations || []).find((x: Generation) => x.id === gen.id);
+      if (g) setGen(g);
+      if (g && !["QUEUED", "RUNNING"].includes(g.status)) void v.load().catch(() => {});
+    }, 1500);
+    return () => clearInterval(id);
+  }, [projectId, gen, v]);
+
+  async function make() {
+    if (!model || !voiceId || !text.trim()) return;
+    setBusy(true); setGen(null);
+    try {
+      const saved = await v.post({ action: "save", name: text.trim().slice(0, 40), text: text.trim(), language });
+      setProjectId(saved.project.id);
+      const queued = await v.post({ action: "generate", projectId: saved.project.id, segmentIndex: 0, voiceId, modelId: model.id, idempotencyKey: crypto.randomUUID(), settings: {} });
+      setGen(queued.generation);
+      await v.load();
+    } catch (e) { toast.error(v.err((e as Error).message)); } finally { setBusy(false); }
+  }
+
+  if (!data) return v.loadError ? <div className="notice-banner" role="alert"><Icon name="AlertCircle" size={16} /><span>{v.err(v.loadError)}</span></div> : <div className="skeleton" />;
+  const working = busy || (!!gen && ["QUEUED", "RUNNING"].includes(gen.status));
+  return (
+    <section className="panel">
+      <SectionTitle title={tl("متن بده، صدا بگیر", "Text in, voice out")} subtitle={tl("متنت را بنویس، یک گوینده انتخاب کن و «بساز» را بزن.", "Write your text, pick a voice, press Make.")} />
+      <textarea className="input" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={tl("مثلاً: سلام! به فروشگاه ما خوش آمدید. این هفته همهٔ محصولات با ۲۰٪ تخفیف…", "e.g. Hello and welcome to our store…")} aria-label={tl("متن صدا", "Voice text")} />
+      <div className="chips" role="radiogroup" aria-label={tl("گوینده", "Voice")}>
+        {voices.map((x) => (
+          <button key={x.id} type="button" role="radio" aria-checked={x.id === voiceId} className={`btn ${x.id === voiceId ? "primary" : ""}`} onClick={() => v.setChoice({ ...v.choice, voiceId: x.id, modelId: model?.id ?? v.choice.modelId })}>{x.name}</button>
+        ))}
+      </div>
+      <p className="muted" role="status">
+        {!text.trim() ? tl("هزینه بعد از نوشتن متن نشان داده می‌شود.", "The cost appears once you write the text.")
+          : freeSample ? tl("این صدا رایگان است (نمونهٔ هدیه).", "This one is free (gift sample).")
+          : tl(`حدود ${n(seconds)} ثانیه · هزینه: ${n(cost)} کردیت · موجودی: ${n(data.credits)} کردیت`, `About ${seconds}s · cost ${cost} credits · balance ${data.credits}`)}
+      </p>
+      {blocked && <p className="orange-text" role="alert">{blocked} {data.credits < reserve && <Link href="/credits">{tl("خرید کردیت", "Buy credits")}</Link>}</p>}
+      <div className="domain-actions">
+        <Button disabled={!!blocked || !text.trim() || working} onClick={() => void make()}>{working ? <Icon name="LoaderCircle" size={16} className="spin" /> : <Icon name="AudioLines" size={16} />}{working ? tl("در حال ساخت…", "Making…") : tl("بساز", "Make")}</Button>
+        <Link className="btn" href="/voice-studio">{tl("حالت حرفه‌ای", "Pro mode")}</Link>
+      </div>
+      {gen?.status === "READY" && (
+        <div className="domain-card">
+          <audio controls preload="metadata" src={`/api/voice-studio?audio=${gen.id}`} />
+          <a className="btn" href={`/api/voice-studio?audio=${gen.id}&download=1`}><Icon name="Download" size={16} />{tl("دانلود MP3", "Download MP3")}</a>
+        </div>
+      )}
+      {gen && ["FAILED", "CANCELLED", "REVIEW"].includes(gen.status) && <p className="red-text" role="alert">{gen.errorCode ? v.err(gen.errorCode) : tl("ساخت صدا انجام نشد؛ کردیت رزروشده برگشت.", "The voice could not be made; reserved credits were returned.")}</p>}
+    </section>
+  );
 }

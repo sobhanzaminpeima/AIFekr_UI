@@ -75,6 +75,7 @@ import { LiveAcademy, LiveStudentAdmin } from "./live-admin-learning";
 import { LiveCourses, LiveCoursePreview } from "./live-admin-courses";
 import { LiveFitnessAdmin, LiveFitnessUsers, LiveFitnessMarketplace } from "./live-admin-fitness";
 import { LiveVoiceStudioAdmin, LiveVoiceAgentAdmin } from "./live-admin-voice";
+import { QuickVoice } from "./live-voice";
 import { LiveAdminTrade } from "./live-admin-trade";
 import { EconomyOrders, LiveVideoFactoryAdmin } from "./live-admin-video-factory";
 import { GamingShorts } from "./live-gaming-shorts";
@@ -171,6 +172,7 @@ function LivePlatform({ path, commandCenter }: { path: string; commandCenter: Co
         : path === "/admin/academy" ? <div className="admin-live-page"><LiveAcademy /></div>
         : path === "/admin/ai-courses" ? <div className="admin-live-page"><LiveCourses /></div>
         : path === "/admin/fitness" ? <div className="admin-live-page"><LiveFitnessAdmin /></div>
+        : path === "/voice" ? <QuickVoice />
         : path === "/admin/voice-studio" ? <div className="admin-live-page"><LiveVoiceStudioAdmin /></div>
         : path === "/admin/video-factory" ? <div className="admin-live-page"><LiveVideoFactoryAdmin /></div>
         : path === "/admin/voice-agent" ? <div className="admin-live-page"><LiveVoiceAgentAdmin /></div>
