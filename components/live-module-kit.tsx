@@ -112,7 +112,7 @@ export function LiveLoad({
       )}
     </div>
   ) : !data ? (
-    <p role="status">{tl("در حال دریافت…", "Loading…")}</p>
+    <div className="skeleton" role="status" aria-label={tl("در حال دریافت…", "Loading…")} style={{ blockSize: 120 }} />
   ) : null;
 }
 const STUDENT_TAB_ICONS: Record<string, string> = {

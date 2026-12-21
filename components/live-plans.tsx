@@ -43,6 +43,7 @@ export function LivePlans() {
   const gamingOrderId = search.get("gamingOrderId");
   const [packages, setPackages] = useState<Pkg[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [group, setGroup] = useState("");
   const [period, setPeriod] = useState("monthly");
   const [busy, setBusy] = useState("");
@@ -75,7 +76,7 @@ export function LivePlans() {
       setGroup(chosen?.category || (list.some((p) => p.category === asked) ? asked : primary || cheapest?.category || list[0]?.category || ""));
       if (q.get("period")) setPeriod(q.get("period")!);
     }).catch(() => setFailed(true));
-  }, []);
+  }, [attempt]);
 
   const groups = useMemo(() => [...new Set((packages ?? []).map((p) => p.category))], [packages]);
   const [showMore, setShowMore] = useState(false);
@@ -144,7 +145,7 @@ export function LivePlans() {
     } catch (e) { setError(e instanceof Error ? e.message : tx("خطا", "Error")); setBusy(""); }
   }
 
-  if (failed) return <section className="plans-page"><p role="alert">{tx("پکیج‌ها بارگذاری نشد. صفحه را دوباره باز کنید.", "Packages could not be loaded. Please reload.")}</p></section>;
+  if (failed) return <section className="plans-page"><p role="alert">{tx("پکیج‌ها بارگذاری نشد.", "Packages could not be loaded.")}</p><Button onClick={() => { setFailed(false); setPackages(null); setAttempt((a) => a + 1); }}>{tx("تلاش دوباره", "Retry")}</Button></section>;
   if (selectedVideo) {
     if (selectedVideo === "GAMING_SHORTS_3" && !gamingOrderId) return <section className="panel"><h1>{tx("اول فایل گیم‌پلی را بررسی کنیم", "Let's check your gameplay first")}</h1><p>{tx("آپلود و بررسی اولیه رایگان است. پس از تأیید فنی فایل، مبلغ و شرایط را می‌بینید و پرداخت می‌کنید.", "Upload and technical checks are free. Review the price and pay after your file passes.")}</p><a className="btn primary" href="/video-factory?service=gaming">{tx("آپلود و بررسی فایل", "Upload and check your file")}</a></section>;
     const unavailable = packages && (!selectedPackage || selectedPackage.purchaseAvailable === false || !videoPeriod);

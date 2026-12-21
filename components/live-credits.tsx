@@ -80,7 +80,7 @@ export function LiveCredits({ fitness = false }: { fitness?: boolean }) {
   const price=(v:number)=>{if(locale==='fa')return `${n(v)} ${s["Toman"]}`;if(!rates?.usdToToman||locale==='tr'&&!rates.usdToTry)return s['Rate unavailable'];return new Intl.NumberFormat(locale,{style:'currency',currency:locale==='tr'?'TRY':'USD'}).format(v/rates.usdToToman*(locale==='tr'?rates.usdToTry:1));};
   const toman = (v: number) => `${n(v)} ${s["Toman"]}`;
   const date = (v: string, time = false) => new Intl.DateTimeFormat(locale === "fa" ? "fa-IR-u-ca-persian" : locale, time ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" }).format(new Date(v));
-  if (loading) return <p role="status" className="muted">…</p>;
+  if (loading) return <div className="skeleton" role="status" aria-label={s["Loading"] ?? "…"} style={{ blockSize: 320 }} />;
   if (failed) return <ErrorState retry={() => window.location.reload()} />;
 
   return (
