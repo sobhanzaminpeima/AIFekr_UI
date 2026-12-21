@@ -64,7 +64,7 @@ export function Landing() {
             {t("start")}
             <Icon name="ArrowUpLeft" size={20} className="directional" />
           </Link>
-          <Link href="/voice-studio" className="btn large">
+          <Link href="/voice" className="btn large">
             <Icon name="AudioLines" size={20} />
             {tl("ساخت اولین صدا", "Make your first voice")}
           </Link>
@@ -335,7 +335,7 @@ export function Landing() {
         <div className="three-cols">
           {[0, 1, 2].map((i) => (
             <div key={i}>
-              <b>{n(i + 1).padStart(2, "0")}</b>
+              <b>{tl("۰", "0")}{n(i + 1)}</b>
               <h3>
                 {tl(
                   ["شروع کن", "ایده‌ات را بنویس", "به آن جان بده"][i],
@@ -343,7 +343,10 @@ export function Landing() {
                 )}
               </h3>
               <p>
-                {tl("ساده، روشن، با کنترل کامل در هر قدم.", "Simple, transparent, and always in your hands.")}
+                {tl(
+                  ["رایگان ثبت‌نام کن و هدفت را انتخاب کن: محتوا، کسب‌وکار یا درس.", "چند خط بنویس؛ متن، صدا یا تصویر از همان‌جا شروع می‌شود.", "نتیجه را ببین، ویرایش کن و دانلود یا منتشر کن."][i],
+                  ["Sign up free and pick your goal: content, business or study.", "Write a few lines; text, voice or images start right there.", "Review the result, edit it, then download or publish."][i],
+                )}
               </p>
             </div>
           ))}
