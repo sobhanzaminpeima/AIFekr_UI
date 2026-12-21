@@ -475,6 +475,17 @@ function ContactsView() {
   const statuses = Array.from(new Set(contacts.map((ct) => ct.status)));
   const q = query.trim().toLowerCase();
   const filtered = contacts.filter((ct) => (!hideTest || !ct.isTest) && (!status || ct.status === status) && (!q || ct.name.toLowerCase().includes(q) || (ct.phone || "").includes(q) || (ct.email || "").toLowerCase().includes(q) || (ct.company || "").toLowerCase().includes(q)));
+  const [sampling, setSampling] = useState(false);
+  async function addSample() {
+    setSampling(true);
+    try {
+      const { contact } = await api<{ contact: Contact }>("/api/crm/contacts", { name: fa ? "نمونه: سارا محمدی" : "Sample: Sara Mohammadi", company: fa ? "مشتری نمونه" : "Sample customer", status: "lead", isTest: true });
+      const pipeline = x.pipelines?.find((p) => p.isDefault) ?? x.pipelines?.[0];
+      const stage = pipeline?.stages[0];
+      if (pipeline && stage) await api("/api/crm/deals", { contactId: contact.id, pipelineId: pipeline.id, stageId: stage.id, title: fa ? "معاملهٔ نمونه" : "Sample deal", value: 0 });
+      await x.loadContacts();
+    } catch (e) { toast.error((e as Error).message); } finally { setSampling(false); }
+  }
   async function confirmRemove() {
     if (!remove) return;
     try { await api(`/api/crm/contacts/${remove.id}`, undefined, "DELETE"); setRemove(null); await x.loadContacts(); } catch (e) { setRemoveError((e as Error).message); }
@@ -491,7 +502,15 @@ function ContactsView() {
         <a className="btn" href="/api/crm/export?type=contacts" download>{c.contacts.exportCsv}</a>
         <Button variant="primary" onClick={() => setCreating(true)}><Icon name="Plus" size={16} />{c.contacts.newContact}</Button>
       </div>
-      {!contacts.length ? <EmptyText text={c.empty.noContacts} /> : !filtered.length ? <EmptyText text={s("No contacts match your search")} /> : (
+      {!contacts.length ? (
+        <>
+          <EmptyText text={c.empty.noContacts} />
+          {/* First result in seconds: one sample contact and deal, marked as test data so it can be hidden. */}
+          <div className="domain-actions">
+            <Button disabled={sampling} onClick={() => void addSample()}>{fa ? "ساخت مخاطب و معامله نمونه" : "Add a sample contact and deal"}</Button>
+          </div>
+        </>
+      ) : !filtered.length ? <EmptyText text={s("No contacts match your search")} /> : (
         <div className="panel domain-table-wrap">
           <table className="domain-table">
             <thead><tr>{[fa ? "نام" : "Name", fa ? "شرکت" : "Company", fa ? "تلفن" : "Phone", fa ? "ایمیل" : "Email", fa ? "عملیات" : "Actions"].map((h) => <th key={h}>{h}</th>)}</tr></thead>
