@@ -1,5 +1,6 @@
 "use client";
 import Link, { useSite } from "@/components/site-link";
+import { doorOf, orderByDoor } from "@/lib/door-order";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApp } from "./providers";
@@ -125,14 +126,17 @@ export function Shell({
     const at = sidebarItems.findIndex(item => item.href === "/learn");
     sidebarItems.splice(at + 1, 0, {href:"/academy",label:tl("آکادمی و دوره‌ها","Academy & courses"),icon:"BookOpen"});
   }
-  const navGroups = [
+  const navGroups = orderByDoor([
     { label: tl("فضای کار", "Workspace"), paths: ["/home", "/chat"] },
     { label: tl("تولید محتوا", "Content creation"), paths: ["/create", "/video-factory"] },
     { label: tl("کسب‌وکار", "Business"), paths: ["/business", "/accounting", "/trade", "/seo"] },
     { label: tl("یادگیری و سلامت", "Learning & health"), paths: ["/learn", "/academy", "/fit/dashboard"] },
   // Same rule as the classic sidebar (main sidebarAccess): student and
   // fitness-only accounts without a CRM plan do not see business tools.
-  ].filter(group => !(live?.access.hideBusiness && group.paths.includes("/business")));
+  ].filter(group => !(live?.access.hideBusiness && group.paths.includes("/business"))),
+  // The user's main goal moves its group up; nothing is hidden.
+  group => group.paths.includes("/create") ? "content" : group.paths.includes("/business") ? "business" : group.paths.includes("/learn") ? "learning" : null,
+  doorOf(live?.user.goals));
   const primaryDestinations = sidebarItems.filter(item => !live || item.href !== "/fit/dashboard" || live.user.showFitness).map(item => item.href);
   const proTools = uniqueSidebarTools(live?.proTools ?? [], primaryDestinations, live?.user.studentWorkspaceEnabled);
   useEffect(() => {
