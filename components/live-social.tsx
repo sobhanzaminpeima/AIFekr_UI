@@ -21,6 +21,7 @@ import { SocialCalendar } from "./social-calendar";
 import { SocialV2Overview } from "./v2-social";
 import { useV2 } from "./v2-kit";
 import { ContentStudioV2 } from "./v2-content-studio";
+import { friendlyError } from "@/lib/friendly-error";
 
 type Row = Record<string, unknown>;
 type Field = {
@@ -392,6 +393,7 @@ export function LiveSocial({
   const v2 = useV2();
   return (
     <SocialContext.Provider value={{ fa, lang: shell.lang }}>
+      {view.id === module.views[0].id && <BusinessQuickStart fa={fa} />}
       {v2 && view.id === module.views[0].id && <SocialV2Overview fa={fa} />}
       <div className="module-workspace accent-pink social-studio" data-module="social">
         <StudioBar module={module} view={view} />
@@ -1620,6 +1622,49 @@ function Competitors() {
           />
         </>
       )}
+    </section>
+  );
+}
+
+/**
+ * Business quick start: the shortest path to the product businesses buy.
+ * 1) connect Instagram, 2) one comment keyword and the DM to send, 3) on.
+ * Shown only until the first comment-to-DM campaign exists; the full campaign
+ * screen stays where it was.
+ */
+function BusinessQuickStart({ fa }: { fa: boolean }) {
+  const status = useData(IG + "status");
+  const campaigns = useData(IG + "campaigns");
+  const [keyword, setKeyword] = useState(fa ? "قیمت" : "price");
+  const [dm, setDm] = useState(fa ? "سلام! ممنون از کامنتت 🙏 قیمت و جزئیات را همین‌جا برایت می‌فرستم:" : "Hi! Thanks for your comment 🙏 Here are the price and details:");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const list = (campaigns.data?.campaigns as unknown[] | undefined) ?? null;
+  if (!status.data || list === null || (list.length > 0 && !done)) return null;
+  const connected = !!status.data.connected;
+  async function activate() {
+    setBusy(true); setError("");
+    try {
+      await request(IG + "campaigns", { keyword: keyword.trim(), dmMessage: dm.trim() }, "POST");
+      setDone(true);
+    } catch (e) { setError(friendlyError(e, fa ? "fa" : "en")); } finally { setBusy(false); }
+  }
+  return (
+    <section className="panel" aria-label={fa ? "شروع سریع" : "Quick start"}>
+      <h2>{fa ? "هر کس کامنت گذاشت، خودکار دایرکت بگیرد" : "Everyone who comments gets a DM automatically"}</h2>
+      {done ? <p className="green" role="status">{fa ? `فعال شد ✅ از این به بعد هر کس زیر پست‌هایت «${keyword.trim()}» بنویسد، دایرکت می‌گیرد و در CRM ثبت می‌شود.` : `It's on ✅ Anyone who comments "${keyword.trim()}" now gets a DM and lands in your CRM.`}</p> : (
+        <ol className="check-list">
+          <li><strong>{fa ? "۱. اتصال اینستاگرام" : "1. Connect Instagram"}</strong>{" "}
+            {connected ? <span className="green">{fa ? `متصل: @${status.data.igUsername ?? ""}` : `Connected: @${status.data.igUsername ?? ""}`}</span> : <a className="btn primary" href={IG + "connect"}>{fa ? "اتصال اینستاگرام" : "Connect Instagram"}</a>}</li>
+          <li><strong>{fa ? "۲. کلمهٔ کامنت و پیام دایرکت" : "2. Comment keyword and DM"}</strong>
+            <input className="input" value={keyword} disabled={!connected} onChange={(e) => setKeyword(e.target.value)} aria-label={fa ? "کلمهٔ کامنت" : "Comment keyword"} />
+            <textarea className="input" rows={3} value={dm} disabled={!connected} onChange={(e) => setDm(e.target.value)} aria-label={fa ? "پیام دایرکت" : "DM message"} /></li>
+          <li><strong>{fa ? "۳. فعال‌سازی" : "3. Turn it on"}</strong>{" "}
+            <Button disabled={!connected || busy || !keyword.trim() || !dm.trim()} onClick={() => void activate()}>{busy ? "…" : fa ? "فعال کن" : "Turn on"}</Button></li>
+        </ol>
+      )}
+      {error && <p className="red-text" role="alert">{error}</p>}
     </section>
   );
 }
