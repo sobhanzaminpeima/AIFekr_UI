@@ -304,7 +304,18 @@ function Catalog({ data, query, setQuery, loading, onOpen }: { data: Record<stri
             );
           })}
         </div>
-        {data && !courses.length ? <p className="sd-empty">{t("دوره‌ای پیدا نشد.", "No courses found.")}</p> : null}
+        {/* Empty: a search with no match says so; an empty academy points to what works today. */}
+        {data && !courses.length ? ([...params.keys()].some((k) => k !== "cursor") ? (
+          <p className="sd-empty">{t("با این جستجو دوره‌ای پیدا نشد. فیلترها را کمتر کنید.", "No course matches this search. Try fewer filters.")}</p>
+        ) : (
+          <div className="sd-empty">
+            <p>{t("هنوز دوره‌ای منتشر نشده است. به‌زودی دوره‌ها همین‌جا اضافه می‌شوند.", "No courses are published yet. They will appear here soon.")}</p>
+            <div className="domain-actions">
+              <Link className="btn primary" href="/student">{t("شروع با فضای دانشجویی", "Start in the student workspace")}</Link>
+              <Link className="btn" href="/chat">{t("پرسیدن از دستیار", "Ask the assistant")}</Link>
+            </div>
+          </div>
+        )) : null}
         {data?.nextCursor ? (
           <Button onClick={() => { const next = new URLSearchParams(params); next.set("cursor", String(data.nextCursor)); setQuery("?" + next.toString()); }}>{t("صفحه بعد", "Next page")}</Button>
         ) : null}
