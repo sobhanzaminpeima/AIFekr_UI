@@ -29,10 +29,14 @@ export function ConnectionHealth() {
   const [rows, setRows] = useState<Health[] | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    fetch("/api/connections/health", { credentials: "include", cache: "no-store" })
+    const load = () => fetch("/api/connections/health", { credentials: "include", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((d: { connections: Health[] }) => setRows(d.connections))
+      .then((d: { connections: Health[] }) => { setRows(d.connections); setFailed(false); })
       .catch(() => setFailed(true));
+    void load();
+    // A site picked in Search Console shows here right away, not after a reload.
+    addEventListener("aifekr:gsc-updated", load);
+    return () => removeEventListener("aifekr:gsc-updated", load);
   }, []);
   return (
     <section className="panel" aria-live="polite">

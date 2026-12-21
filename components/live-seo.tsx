@@ -733,6 +733,9 @@ function gscStateText(state: LiveRow, fa: boolean) {
 function SearchConsoleState() {
   const fa = useShell()!.lang === "fa",
     r = useLiveData(API + "gsc/status");
+  // Picking a site on the Search Console tab updates this line too, so the two never disagree.
+  const reload = r.reload;
+  useEffect(() => { const on = () => reload(); addEventListener("aifekr:gsc-updated", on); return () => removeEventListener("aifekr:gsc-updated", on); }, [reload]);
   return (
     <section className="panel">
       <LiveLoad {...r} />
@@ -787,12 +790,12 @@ function SearchConsole() {
                     field("siteUrl", "آدرس", "Site"),
                     field("permissionLevel", "دسترسی", "Permission"),
                   ]}
-                  actions={(s) => (
+                  actions={(s) => s.siteUrl === r.data?.siteUrl ? <span className="badge green">{fa ? "انتخاب‌شده" : "Selected"}</span> : (
                     <LiveForm
                       title={fa ? "انتخاب سایت" : "Select site"}
                       url={API + "gsc/sites"}
                       map={() => ({ siteUrl: s.siteUrl })}
-                      onDone={r.reload}
+                      onDone={() => { r.reload(); dispatchEvent(new Event("aifekr:gsc-updated")); }}
                     />
                   )}
                 />
