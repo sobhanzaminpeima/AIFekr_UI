@@ -94,8 +94,8 @@ export function LiveReferral({
               <p role="status">{message}</p>
               <h4>{fa ? "چطور کار می‌کند" : "How it works"}</h4>
               <ul>
-                <li>{fa ? `برای شما: با اولین خرید موفق دوستتان ${Number(r.data.bonusPerReferral ?? 0).toLocaleString("fa-IR")} کردیت هدیه، و از خریدهایش کمیسیون نقدی به کیف پول درآمد.` : `For you: ${Number(r.data.bonusPerReferral ?? 0)} bonus credits on your friend's first successful purchase, plus a cash commission on their purchases into your earnings wallet.`}</li>
-                {Number(r.data.discountPercent ?? 0) > 0 && <li>{fa ? `برای دوستتان: ${Number(r.data.discountPercent).toLocaleString("fa-IR")}٪ تخفیف روی اولین خرید.` : `For your friend: ${Number(r.data.discountPercent)}% off their first purchase.`}</li>}
+                <li>{fa ? `برای شما: ${String(r.data.commissionPercent ?? "—")}٪ از مبلغ خریدهای دوستتان، به‌صورت کمیسیون نقدی در کیف پول درآمد.` : `For you: ${String(r.data.commissionPercent ?? "—")}% of your friend's purchases, as cash commission in your earnings wallet.`}</li>
+                <li>{fa ? `برای دوستتان: با اولین خرید موفق ${Number(r.data.bonusPerReferral ?? 0).toLocaleString("fa-IR")} کردیت هدیه${Number(r.data.discountPercent ?? 0) > 0 ? ` و ${Number(r.data.discountPercent).toLocaleString("fa-IR")}٪ تخفیف همان خرید` : ""}.` : `For your friend: ${Number(r.data.bonusPerReferral ?? 0)} bonus credits on their first successful purchase${Number(r.data.discountPercent ?? 0) > 0 ? ` and ${Number(r.data.discountPercent)}% off it` : ""}.`}</li>
                 <li>{fa ? "برداشت: حداقل مبلغی ندارد؛ به شبا، کارت بانکی، کارت بین‌المللی یا PayPal، بعد از بررسی مدیر پرداخت می‌شود." : "Payouts: no minimum; paid to Sheba, bank card, international card or PayPal after admin review."}</li>
                 <li>{fa ? "دعوت از خودتان پاداشی ندارد." : "Inviting yourself earns nothing."}</li>
               </ul>
