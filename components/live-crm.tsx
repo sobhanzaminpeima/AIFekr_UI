@@ -470,9 +470,11 @@ function ContactsView() {
   const [creating, setCreating] = useState(false);
   const [remove, setRemove] = useState<Contact | null>(null);
   const [removeError, setRemoveError] = useState("");
+  // Test and demo records stay stored; this only leaves them out of the list.
+  const [hideTest, setHideTest] = useState(false);
   const statuses = Array.from(new Set(contacts.map((ct) => ct.status)));
   const q = query.trim().toLowerCase();
-  const filtered = contacts.filter((ct) => (!status || ct.status === status) && (!q || ct.name.toLowerCase().includes(q) || (ct.phone || "").includes(q) || (ct.email || "").toLowerCase().includes(q) || (ct.company || "").toLowerCase().includes(q)));
+  const filtered = contacts.filter((ct) => (!hideTest || !ct.isTest) && (!status || ct.status === status) && (!q || ct.name.toLowerCase().includes(q) || (ct.phone || "").includes(q) || (ct.email || "").toLowerCase().includes(q) || (ct.company || "").toLowerCase().includes(q)));
   async function confirmRemove() {
     if (!remove) return;
     try { await api(`/api/crm/contacts/${remove.id}`, undefined, "DELETE"); setRemove(null); await x.loadContacts(); } catch (e) { setRemoveError((e as Error).message); }
@@ -485,6 +487,7 @@ function ContactsView() {
           <option value="">{s("All statuses")}</option>
           {statuses.map((st) => <option key={st} value={st}>{contactStatusName(st, lang)}</option>)}
         </select>
+        {contacts.some((ct) => ct.isTest) && <label className="check-label"><input type="checkbox" checked={hideTest} onChange={(e) => setHideTest(e.target.checked)} />{fa ? "پنهان کردن داده‌های تستی" : "Hide test data"}</label>}
         <a className="btn" href="/api/crm/export?type=contacts" download>{c.contacts.exportCsv}</a>
         <Button variant="primary" onClick={() => setCreating(true)}><Icon name="Plus" size={16} />{c.contacts.newContact}</Button>
       </div>
@@ -501,6 +504,7 @@ function ContactsView() {
                       {access["crm.property"] && !!ct._count?.properties && <span className="badge">{s("Owner of {properties}", { properties: n(ct._count.properties) })}</span>}
                       {access["crm.property"] && !!ct._count?.propertyInterests && <span className="badge green">{s("Interested in {propertyInterests}", { propertyInterests: n(ct._count.propertyInterests) })}</span>}
                       <span className="badge">{contactStatusName(ct.status, lang)}</span>
+                      {ct.isTest && <span className="badge">{fa ? "تستی" : "Test"}</span>}
                     </span>
                   </td>
                   <td data-label={fa ? "شرکت" : "Company"}>{ct.company || "—"}</td>
@@ -509,6 +513,7 @@ function ContactsView() {
                   <td data-label={fa ? "عملیات" : "Actions"}>
                     <div className="domain-actions">
                       <Button onClick={() => x.setOpenContactId(ct.id)}>{fa ? "پرونده مخاطب" : "Contact details"}</Button>
+                      <Button onClick={() => void api(`/api/crm/contacts/${ct.id}`, { isTest: !ct.isTest }, "PUT").then(() => x.loadContacts()).catch(() => {})}>{ct.isTest ? (fa ? "واقعی است" : "Not test") : (fa ? "علامت تستی" : "Mark as test")}</Button>
                       <Button onClick={() => { setRemove(ct); setRemoveError(""); }}>{t("delete")}</Button>
                     </div>
                   </td>

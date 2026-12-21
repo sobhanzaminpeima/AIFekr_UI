@@ -13,6 +13,8 @@ export interface Deal {
   commissionRate?: number | null; commissionAmount?: number | null; commissionPaymentStatus?: string;
 }
 export interface Contact {
+  /** Test or demo record (kept, hidden on request). */
+  isTest?: boolean;
   id: string; name: string; phone: string | null; email: string | null;
   whatsapp: string | null; telegram: string | null; company: string | null;
   status: string; source?: string; totalSpent: number; lastContact: string | null; assignedToId?: string | null;
