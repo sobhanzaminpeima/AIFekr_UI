@@ -123,7 +123,7 @@ export function LiveAdminUserDetail({ id }: { id: string }) {
           <dl className="domain-detail">
             {([
               [tx(["نقش", "Role", "Rolle", "Rol"]), user.role],
-              [tx(["نوع حساب", "Account type", "Kontotyp", "Hesap türü"]), user.accountType || "—"],
+              [tx(["نوع حساب", "Account type", "Kontotyp", "Hesap türü"]), user.accountType === "PERSONAL" ? tx(["شخصی", "Personal", "Privat", "Kişisel"]) : user.accountType === "STUDENT" ? tx(["دانشجویی", "Student", "Studierende", "Öğrenci"]) : user.accountType === "BUSINESS" ? tx(["کسب‌وکار", "Business", "Unternehmen", "İşletme"]) : user.accountType || "—"],
               [tx(["شماره تماس", "Phone", "Telefon", "Telefon"]), user.phone || "—"],
               [tx(["کشور", "Country", "Land", "Ülke"]), user.country || "—"],
               [tx(["ارز", "Currency", "Währung", "Para birimi"]), user.currency || "—"],
@@ -285,6 +285,7 @@ function ProfileForm({ user, tx, put }: { user: User; tx: (c: Tx) => string; put
             <option value="STUDENT">{tx(["دانشجویی", "Student", "Studierende", "Öğrenci"])}</option>
             <option value="BUSINESS">{tx(["کسب‌وکار", "Business", "Unternehmen", "İşletme"])}</option>
           </select>
+          <small className="muted">{tx(["نوع حساب جدا از پلن ذخیره می‌شود و با تغییر پلن خودکار عوض نمی‌شود؛ اگر لازم است همین‌جا تغییرش دهید.", "Account type is stored apart from the plan and does not change with it; change it here if needed.", "Der Kontotyp wird getrennt vom Tarif gespeichert und ändert sich nicht mit ihm; bei Bedarf hier ändern.", "Hesap türü plandan ayrı saklanır ve planla değişmez; gerekirse burada değiştirin."])}</small>
         </label>
         <label>{tx(["نقش حساب", "Account role", "Kontorolle", "Hesap rolü"])}
           <select value={form.role} onChange={set("role")}>
