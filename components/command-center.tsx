@@ -57,6 +57,10 @@ export function CommandCenter() {
   const fmt = (n: number) => n.toLocaleString(locale === "fa" ? "fa-IR" : locale);
   const firstName = (shell.user.name || "").trim().split(/\s+/)[0];
   const crmAllowed = shell.access.crmPlanActive || shell.access.hasBusinessAccess;
+  // Users who never said what they came for get the same invite as the classic home.
+  const personal = shell.personal;
+  const [invite, setInvite] = useState(!!personal?.invite);
+  const dismissInvite = () => { setInvite(false); fetch("/api/growth/onboarding", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "dismiss_invite" }) }).catch(() => {}); };
 
   const [messages, setMessages] = useState<Msg[]>([]);
   const [draft, setDraft] = useState("");
@@ -202,6 +206,18 @@ export function CommandCenter() {
             <h1>{firstName ? `${greet}${locale === "fa" ? "، " : ", "}${firstName}` : greet} <span aria-hidden="true">👋</span></h1>
             <p>{tl("پلتفرم یکپارچه هوش مصنوعی برای کار، کسب‌وکار و خلق محتوا", "Your all-in-one AI platform for work, business and creation")}</p>
             <AICore state={core} label={tl({ idle: "هسته هوش مصنوعی: آماده", typing: "هسته هوش مصنوعی: در حال تایپ شما", thinking: "هسته هوش مصنوعی: در حال پردازش", streaming: "هسته هوش مصنوعی: در حال پاسخ", success: "هسته هوش مصنوعی: پاسخ کامل شد", error: "هسته هوش مصنوعی: خطا", offline: "هسته هوش مصنوعی: آفلاین" }[core], { idle: "AI core: ready", typing: "AI core: you are typing", thinking: "AI core: working", streaming: "AI core: answering", success: "AI core: answer complete", error: "AI core: error", offline: "AI core: offline" }[core])} />
+            {invite && personal && (
+              <div className="plan-notice" role="status">
+                <div>
+                  <strong>{personal.copy.invite.title}</strong>
+                  <p>{personal.copy.invite.body}</p>
+                  <div className="domain-actions">
+                    <a className="btn primary" href="/welcome">{personal.copy.invite.start}</a>
+                    <button type="button" className="btn" onClick={dismissInvite}>{personal.copy.invite.dismiss}</button>
+                  </div>
+                </div>
+              </div>
+            )}
           </header>
         )}
         {started && (

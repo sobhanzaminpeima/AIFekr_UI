@@ -160,7 +160,7 @@ export function LiveLogin() {
       if (!res.ok) throw new Error(data.error);
       toast.success(copy.loginSuccess);
       const role = data.user?.role;
-      window.location.href = redirect || (role === "ADMIN" || role === "SUPER_ADMIN" ? "/admin/dashboard" : "/chat");
+      window.location.href = redirect || (role === "ADMIN" || role === "SUPER_ADMIN" ? "/admin/dashboard" : "/home");
     } catch (err) {
       toast.error(message(err, copy.errOtpWrong));
     } finally {
@@ -176,7 +176,7 @@ export function LiveLogin() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       toast.success(copy.loginSuccess);
-      window.location.href = redirect || "/chat";
+      window.location.href = redirect || "/home";
     } catch (err) {
       toast.error(message(err, copy.errEmailPassWrong));
     } finally {
