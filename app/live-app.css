@@ -46,6 +46,8 @@
 .support-panel{position:fixed;z-index:200;bottom:24px;inset-inline-end:16px;width:calc(100vw - 32px);max-width:380px;height:70vh;max-height:560px;display:flex;flex-direction:column;padding:0;overflow:hidden}
 .support-panel.expanded{z-index:320;inset:16px;margin:auto;width:auto;max-width:768px;height:auto;max-height:900px}
 @media (max-width:767px){.support-launcher,.support-panel{bottom:calc(84px + env(safe-area-inset-bottom))}}
+/* While typing, the guide button steps aside so it never covers a field or its send button. */
+body:has(textarea:focus,input:not([type=checkbox]):not([type=radio]):focus,[contenteditable]:focus) .support-launcher{opacity:0;pointer-events:none}
 .support-head{display:flex;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid var(--border);background:var(--surface-2)}
 .support-head strong{flex:1;font-size:13px}
 .support-avatar{width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:var(--support-tint);color:var(--support);font-weight:700}
