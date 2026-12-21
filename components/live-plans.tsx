@@ -17,13 +17,15 @@ type Pkg = { duration?: number; planCode: string; name: string; nameEn?: string 
 type Quote = { id: string; planCode: string; period: string; currency: string; amountMinor: number };
 
 const CATEGORY: Record<string, [string, string, string]> = {
-  CHAT_STARTER: ["گفتگو و تولید محتوا", "Chat & content", "MessagesSquare"],
+  CHAT_STARTER: ["صدا، چت و محتوا", "Voice, chat & content", "MessagesSquare"],
   BUSINESS: ["کسب‌وکار", "Business", "BriefcaseBusiness"],
   STUDENT: ["دانشجویی", "Student", "GraduationCap"],
   FITNESS: ["فیتنس", "Fitness", "Dumbbell"],
   VIDEO_FACTORY: ["تولید ویدیو", "Video", "Film"],
   TRADE: ["ترید و بازارها", "Trading", "TrendingUp"],
 };
+/** Shown first; every other category waits behind "بیشتر" (nothing is removed). */
+const PRIMARY = ["CHAT_STARTER", "BUSINESS"];
 const PERIOD: Record<string, [string, string]> = { monthly: ["یک ماه", "1 month"], quarterly: ["۳ ماه", "3 months"], semiannual: ["۶ ماه", "6 months"], annual: ["یک سال", "1 year"], custom: ["دورهٔ ویژه", "Special term"] };
 const features = (raw?: string | null) => {
   if (!raw) return [];
@@ -69,12 +71,17 @@ export function LivePlans() {
       const chosen = list.find((p) => p.planCode === q.get("plan"));
       const asked = (q.get("category") || "").toUpperCase();
       const cheapest = list.reduce<Pkg | null>((best, p) => { const m = Math.min(...Object.values(p.offers ?? {}).map((o) => o.minor)); return !best || m < Math.min(...Object.values(best.offers ?? {}).map((o) => o.minor)) ? p : best; }, null);
-      setGroup(chosen?.category || (list.some((p) => p.category === asked) ? asked : cheapest?.category || list[0]?.category || ""));
+      const primary = PRIMARY.find((c) => list.some((p) => p.category === c));
+      setGroup(chosen?.category || (list.some((p) => p.category === asked) ? asked : primary || cheapest?.category || list[0]?.category || ""));
       if (q.get("period")) setPeriod(q.get("period")!);
     }).catch(() => setFailed(true));
   }, []);
 
   const groups = useMemo(() => [...new Set((packages ?? []).map((p) => p.category))], [packages]);
+  const [showMore, setShowMore] = useState(false);
+  const mainGroups = groups.filter((g) => PRIMARY.includes(g));
+  const moreGroups = groups.filter((g) => !PRIMARY.includes(g));
+  const visibleGroups = mainGroups.length && !showMore && !moreGroups.includes(group) ? mainGroups : groups;
   const rows = (packages ?? []).filter((p) => p.category === group);
   const periods = [...new Set(rows.flatMap((p) => Object.keys(p.offers ?? {})))];
   const activePeriod = periods.includes(period) ? period : periods[0] ?? "monthly";
@@ -161,14 +168,20 @@ export function LivePlans() {
         <h1>{tx("پکیج مناسب خود را انتخاب و فعال کنید", "Choose and activate your package")}</h1>
         <p>{tx("قیمت کل دوره و اعتبار هر پکیج را پیش از پرداخت ببینید.", "See each package's full price and credits before you pay.")}</p>
       </div>
+      <ul className="check-list" aria-label={tx("خیالت راحت", "Good to know")}>
+        <li><Icon name="ShieldCheck" size={16} />{tx("پرداخت امن با درگاه زرین‌پال", "Secure payment through Zarinpal")}</li>
+        <li><Icon name="Coins" size={16} />{tx("کردیت خریداری‌شده تا مصرف کامل منقضی نمی‌شود", "Purchased credits don't expire until used")}</li>
+        <li><Icon name="Wallet" size={16} />{tx("فقط کردیت می‌خواهی؟", "Only need credits?")} <a href="/credits">{tx("بسته‌های کردیت", "Credit packs")}</a> · <a href="/terms">{tx("قوانین و بازپرداخت", "Terms and refunds")}</a></li>
+      </ul>
       {packages === null ? <div className="skeleton" /> : (
         <>
           {groups.length > 1 && (
             <div className="plans-tabs" role="tablist">
-              {groups.map((g) => {
+              {visibleGroups.map((g) => {
                 const c = CATEGORY[g] ?? [g, g, "Sparkles"];
                 return <button key={g} role="tab" aria-selected={g === group} className={g === group ? "selected" : ""} onClick={() => setGroup(g)}><Icon name={c[2]} size={15} />{tl(c[0], c[1])}</button>;
               })}
+              {visibleGroups.length < groups.length && <button type="button" onClick={() => setShowMore(true)}><Icon name="Plus" size={15} />{tx("بیشتر", "More")}</button>}
             </div>
           )}
           {periods.length > 1 && (
