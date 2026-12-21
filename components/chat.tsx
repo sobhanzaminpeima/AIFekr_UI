@@ -11,9 +11,12 @@ import { ActionCard, Answer, dataSourceLabel, MediaResult, MediaSettings, Prompt
 import { isImageRequest } from "@/lib/image-intent";
 import { composerShouldReset } from "@/lib/chat-composer";
 import { LiveTalk } from "./live-talk";
+import { groupModels } from "@/lib/model-picker";
 type Message = { role: "user" | "assistant"; text: string };
 export function Chat({ persona }: { persona?: string }) {
-  const { t, fa, n, spend, topup } = useApp();
+  const { t, fa, n, spend, topup, tl } = useApp();
+  // Auto is the default; the model list opens only on request.
+  const [advancedModels, setAdvancedModels] = useState(false);
   const query = useSearchParams();
   // Live mode (signed in on aifekr.com): the real chat behind the same screen.
   const pathname = usePathname();
@@ -165,9 +168,15 @@ export function Chat({ persona }: { persona?: string }) {
     <div className={`chat-page ${messages.length ? "has-messages" : ""}`}>
       <div className="chat-heading">
         {live ? (
-          <select aria-label={lc.s("AI model")} value={lc.model} onChange={(e) => lc.setModel(e.target.value)} disabled={lc.mediaType !== "chat"}>
-            <option value="auto">{lc.chat!.t.models.auto}{lc.chatCostRange && lc.model === "auto" ? ` · ${lc.chatCostRange[0] === lc.chatCostRange[1] ? n(lc.chatCostRange[0]) : `${n(lc.chatCostRange[0])}–${n(lc.chatCostRange[1])}`} ✦` : ""}</option>
-            {lc.providers.map((p) => <option key={p.id} value={p.model}>{p.name}{p.creditCost != null ? ` · ${n(p.creditCost)} ✦` : ""}</option>)}
+          <select aria-label={lc.s("AI model")} value={lc.model} onChange={(e) => { if (e.target.value === "__advanced") { setAdvancedModels(true); return; } lc.setModel(e.target.value); }} disabled={lc.mediaType !== "chat"}>
+            <option value="auto">{tl("خودکار (هوشمند)", "Auto (smart)")}{lc.chatCostRange && lc.model === "auto" ? ` · ${lc.chatCostRange[0] === lc.chatCostRange[1] ? n(lc.chatCostRange[0]) : `${n(lc.chatCostRange[0])}–${n(lc.chatCostRange[1])}`} ✦` : ""}</option>
+            {advancedModels || lc.model !== "auto"
+              ? groupModels(lc.providers, tl("سایر", "Other")).map((g) => (
+                  <optgroup key={g.maker} label={g.maker}>
+                    {g.items.map((p) => <option key={p.id} value={p.model}>{p.label}{p.creditCost != null ? ` · ${n(p.creditCost)} ✦` : ""}</option>)}
+                  </optgroup>
+                ))
+              : lc.providers.length > 0 && <option value="__advanced">{tl("انتخاب مدل پیشرفته…", "Choose an advanced model…")}</option>}
           </select>
         ) : (
         <select
