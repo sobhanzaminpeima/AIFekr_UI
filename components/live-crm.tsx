@@ -480,10 +480,12 @@ function ContactsView() {
     setSampling(true);
     try {
       const { contact } = await api<{ contact: Contact }>("/api/crm/contacts", { name: fa ? "نمونه: سارا محمدی" : "Sample: Sara Mohammadi", company: fa ? "مشتری نمونه" : "Sample customer", status: "lead", isTest: true });
-      const pipeline = x.pipelines?.find((p) => p.isDefault) ?? x.pipelines?.[0];
+      // A brand-new workspace has no pipeline yet: create the default one, as the board's own button does.
+      const pipeline = x.pipelines?.find((p) => p.isDefault) ?? x.pipelines?.[0]
+        ?? (await api<{ pipeline: Pipeline }>("/api/crm/pipelines", { name: c.empty.defaultPipelineName }).then((d) => d.pipeline));
       const stage = pipeline?.stages[0];
       if (pipeline && stage) await api("/api/crm/deals", { contactId: contact.id, pipelineId: pipeline.id, stageId: stage.id, title: fa ? "معاملهٔ نمونه" : "Sample deal", value: 0 });
-      await x.loadContacts();
+      await Promise.all([x.loadContacts(), x.loadPipelines()]);
     } catch (e) { toast.error((e as Error).message); } finally { setSampling(false); }
   }
   async function confirmRemove() {
