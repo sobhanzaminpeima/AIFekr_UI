@@ -483,7 +483,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
                 ["/chat", "MessagesSquare", "گفتگوی هوشمند", "AI chat"],
                 ["/crm", "Users", "CRM و فروش", "CRM & sales"],
                 ["/accounting", "BookOpen", "حسابداری", "Accounting"],
-                ["/voice-studio", "AudioLines", "استودیوی صدا", "Voice Studio"],
+                ["/voice", "AudioLines", "استودیوی صدا", "Voice Studio"],
                 ["/create", "Sparkles", "ابزارهای خلاقیت", "Creative tools"],
                 ["/#all-tools", "LayoutGrid", "همه ماژول‌ها", "All modules"],
               ].map(([url, icon, a, b]) => (
@@ -556,7 +556,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
                 ["/chat", tl("گفتگوی هوشمند", "AI chat")],
                 ["/features/crm", tl("CRM و فروش", "CRM & sales")],
                 ["/features/accounting", tl("حسابداری", "Accounting")],
-                ["/voice-studio", tl("استودیوی صدا", "Voice Studio")],
+                ["/voice", tl("استودیوی صدا", "Voice Studio")],
                 ["/features/seo", tl("محتوا و سئو", "Content & SEO")],
                 ["/features/factory", tl("کارخانه ویدیو", "Video factory")],
               ],

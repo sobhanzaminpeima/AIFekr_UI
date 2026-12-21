@@ -21,7 +21,7 @@ import { useShell } from "./live-shell-context";
 
 const creativeCards = [
   ["/image/generate","Image","orange","image","استودیو تصویر","Image studio","ایده‌ات را به تصویر تبدیل کن.","Create an image from your idea."],
-  ["/voice-studio","AudioLines","purple","audio","استودیو صدا","Voice studio","تبدیل متن به گفتار و مدیریت صدا.","Turn scripts into speech."],
+  ["/voice","AudioLines","purple","audio","استودیو صدا","Voice studio","تبدیل متن به گفتار و مدیریت صدا.","Turn scripts into speech."],
   ["/video-factory?tab=production&new=1","Layers","blue","mixed","روایت ترکیبی","Multimedia story","تصویر و صدا را در یک پروژه ترکیب کن.","Combine visuals and audio in one project."],
   ["/play","Gamepad2","pink","mixed","زمین بازی AI","AI playground","بازی‌ها و تجربه‌های تعاملی آی‌فکر.","Explore interactive AIFekr experiences."],
   ["/video-factory","Clapperboard","blue","video","کارخانه ویدیو","Video Factory","ساخت ویدیو از متن، تصویر یا ایده.","Create a video from a script, image or idea."],

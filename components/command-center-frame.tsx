@@ -115,7 +115,7 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
   const activeWs = (href: string) => {
     if (href === "/crm?tab=properties") return under("/crm") && tab === "properties";
     if (href === "/crm") return under("/crm") && tab !== "properties";
-    if (href === "/create") return under("/create") || ["/image/generate", "/video/generate", "/music/generate", "/voice-studio", "/video-factory", "/gallery"].some(under);
+    if (href === "/create") return under("/create") || ["/image/generate", "/video/generate", "/music/generate", "/voice", "/voice-studio", "/video-factory", "/gallery"].some(under);
     if (href === "/learn") return under("/learn");
     if (href === "/seo") return under("/seo") || under("/website-designer");
     return under(href);

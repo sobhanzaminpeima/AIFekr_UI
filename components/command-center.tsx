@@ -176,7 +176,7 @@ export function CommandCenter() {
     { href: "/social", icon: "Share2", tone: "violet", label: tl("شبکه‌های اجتماعی", "Social media"), desc: tl("اینستاگرام، تحلیل، پیشنهاد محتوا و زمان‌بندی", "Instagram, analytics, ideas and scheduling") },
     ...(crmAllowed ? [{ href: "/crm", icon: "BarChart3", tone: "blue", label: tl("کسب‌وکار و CRM", "Business & CRM"), desc: tl("رشد کسب‌وکار با اتوماسیون", "Grow your business with AI automation") }] : []),
     ...(shell.access.hasBusinessAccess ? [{ href: "/accounting", icon: "Calculator", tone: "slate", label: tl("حسابداری", "Accounting"), desc: tl("فاکتور، گزارش و کنترل مالی", "Invoices, reports and financial control") }] : []),
-    { href: "/voice-studio", icon: "AudioLines", tone: "pink", label: tl("استودیو صدا", "Voice Studio"), desc: tl("صداگذاری و گوینده هوشمند", "AI voice-over and narration") },
+    { href: "/voice", icon: "AudioLines", tone: "pink", label: tl("استودیو صدا", "Voice Studio"), desc: tl("صداگذاری و گوینده هوشمند", "AI voice-over and narration") },
   ];
   const started = messages.length > 0;
   const [moreOpen, setMoreOpen] = useState(false);
