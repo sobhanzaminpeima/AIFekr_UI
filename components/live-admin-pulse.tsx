@@ -1,4 +1,5 @@
 "use client";
+import { planName } from "@/lib/labels";
 import Link from "@/components/site-link";
 import { useEffect, useState } from "react";
 import { useApp } from "./providers";
@@ -52,7 +53,7 @@ export function LiveAdminPulse() {
           <h3>{tx(["توزیع پلن‌ها", "Plan distribution", "Tarifverteilung", "Plan dağılımı"])}</h3>
           {data?.planDistribution.sort((a, b) => b.count - a.count).slice(0, 6).map((p) => (
             <div className="admin-pulse-plan" key={p.plan}>
-              <span>{shell?.copy.planNames?.[p.plan] || p.plan}</span>
+              <span>{shell?.copy.planNames?.[p.plan] || planName(p.plan, locale)}</span>
               <i><b style={{ width: (p.count / totalPlans) * 100 + "%" }} /></i>
               <strong>{n(p.count)}</strong>
             </div>

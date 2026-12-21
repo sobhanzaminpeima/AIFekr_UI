@@ -1,4 +1,5 @@
 "use client";
+import { planName } from "@/lib/labels";
 import Link from "@/components/site-link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -114,7 +115,7 @@ export function LivePromotions() {
 type Invite = { id: string; name: string | null; email: string | null; phone: string | null; referralCode: string | null; trialPlan: string | null; trialEndsAt: string | null; realEstatePackage: boolean; mustChangePassword: boolean; invitedAt: string | null; plan: string; planExpiry: string | null; invitedByAdminName: string | null; trialActive: boolean; cardCount: number };
 
 export function LiveInviteRegister() {
-  const { n, tx, date } = useTx();
+  const { n, tx, date, i } = useTx();
   const [q, setQ] = useState("");
   const [items, setItems] = useState<Invite[] | null>(null);
   useEffect(() => {
@@ -153,7 +154,7 @@ export function LiveInviteRegister() {
                     <td><Link href={"/admin/users/" + encodeURIComponent(u.id)}>{u.name || u.email || u.phone || u.id}</Link><small dir="ltr">{u.email || u.phone || ""}{u.referralCode ? " · " + u.referralCode : ""}</small></td>
                     <td>{date(u.invitedAt)}<small>{u.invitedByAdminName || ""}</small></td>
                     <td><span className={"badge " + (u.trialActive ? "green" : "")}>{u.trialActive ? tx(["فعال تا", "Active until", "Aktiv bis", "Şu tarihe kadar"]) + " " + date(u.trialEndsAt) : tx(["پایان‌یافته", "Ended", "Beendet", "Bitti"])}</span>{u.realEstatePackage && <small>{tx(["پکیج املاک", "Real estate pack", "Immobilienpaket", "Emlak paketi"])}</small>}</td>
-                    <td>{u.plan}{u.planExpiry ? " · " + date(u.planExpiry) : ""}{u.mustChangePassword && <small>{tx(["هنوز رمز را تغییر نداده", "Has not changed the password yet", "Passwort noch nicht geändert", "Şifre henüz değiştirilmedi"])}</small>}</td>
+                    <td>{planName(u.plan, ["fa", "en", "de", "tr"][i])}{u.planExpiry ? " · " + date(u.planExpiry) : ""}{u.mustChangePassword && <small>{tx(["هنوز رمز را تغییر نداده", "Has not changed the password yet", "Passwort noch nicht geändert", "Şifre henüz değiştirilmedi"])}</small>}</td>
                     <td><Link className="btn" href={"/admin/invites?userId=" + encodeURIComponent(u.id)}>{tx(["کارت دعوت", "Invite card", "Einladungskarte", "Davet kartı"])}{u.cardCount ? " (" + n(u.cardCount) + ")" : ""}</Link></td>
                   </tr>
                 ))}

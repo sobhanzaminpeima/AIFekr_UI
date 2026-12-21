@@ -1,4 +1,5 @@
 "use client";
+import { planName } from "@/lib/labels";
 import Link from "@/components/site-link";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -378,7 +379,7 @@ function Customers() {
             <td>{date(r.createdAt)}</td>
             <td>{r.source ? <bdi dir="ltr">{r.source}</bdi> : <Missing>{tx(["نامشخص", "Unknown", "Unbekannt", "Bilinmiyor"])}</Missing>}<small>{r.confidence}</small></td>
             <td><span className={"gc-stage gc-stage-" + r.stage}>{lbl(STAGES, r.stage, i)}</span></td>
-            <td>{r.plan}</td><td dir="ltr">{n(r.credits)}</td><td>{date(r.lastActiveAt)}</td>
+            <td>{planName(r.plan, ["fa", "en", "de", "tr"][i])}</td><td dir="ltr">{n(r.credits)}</td><td>{date(r.lastActiveAt)}</td>
             <td>{r.preferredModule ? lbl(MODULES, r.preferredModule, i) : "—"}</td>
             <td><span className={"gc-band gc-band-" + r.band} title={lbl(BANDS, r.band, i)}>{n(r.score)}</span></td>
             <td>{r.followUpStatus === "none" ? "—" : r.followUpStatus}</td>
@@ -1017,7 +1018,7 @@ export function LiveGrowthCustomer({ id }: { id: string }) {
           <dt>{tx(["آخرین فعالیت", "Last activity", "Letzte Aktivität", "Son etkinlik"])}</dt><dd>{date(facts.lastActiveAt)}</dd>
         </dl></section>
         <section className="panel"><h3>{tx(["اشتراک و پرداخت", "Subscription & billing", "Abo & Abrechnung", "Abonelik ve ödeme"])}</h3><dl className="domain-detail">
-          <dt>{tx(["پلن", "Plan", "Tarif", "Plan"])}</dt><dd>{user.plan}{user.planExpiry ? " · " + tx(["تا", "until", "bis", "bitiş"]) + " " + date(user.planExpiry) : ""}</dd>
+          <dt>{tx(["پلن", "Plan", "Tarif", "Plan"])}</dt><dd>{planName(user.plan, ["fa", "en", "de", "tr"][i])}{user.planExpiry ? " · " + tx(["تا", "until", "bis", "bitiş"]) + " " + date(user.planExpiry) : ""}</dd>
           <dt>{tx(["کردیت", "Credits", "Credits", "Kredi"])}</dt><dd>{n(user.credits)}</dd>
           <dt>{tx(["پرداخت‌ها", "Payments", "Zahlungen", "Ödemeler"])}</dt><dd>{tx(["موفق", "success", "erfolgreich", "başarılı"])} {n(facts.payments.success)} · {tx(["ناموفق", "failed", "fehlgeschlagen", "başarısız"])} {n(facts.payments.failed)} · {tx(["باز", "pending", "offen", "bekleyen"])} {n(facts.payments.pending)}</dd>
           <dt>{tx(["درآمد", "Revenue", "Umsatz", "Gelir"])}</dt><dd>{n(facts.payments.revenueToman)} {tx(["تومان", "Toman", "Toman", "Tümen"])}</dd>
