@@ -9,6 +9,7 @@ test("raw statuses and codes become plain Persian with a next step", () => {
   expect(friendlyError("upstream provider timeout")).toContain("کردیتی کم نشده");
   expect(friendlyError(new TypeError("Failed to fetch"))).toContain("اتصال");
   expect(friendlyError("")).toContain("مشکلی پیش آمد");
+  expect(friendlyError("Not found")).not.toMatch(/not found/i);
 });
 test("messages already written for people pass through", () => {
   expect(friendlyError("این قابلیت فقط برای پلن‌های پرو و تیم فعال است")).toBe("این قابلیت فقط برای پلن‌های پرو و تیم فعال است");

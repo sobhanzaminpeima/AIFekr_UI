@@ -20,7 +20,7 @@ function kindOf(raw: string): keyof typeof NEXT_STEP | null {
   if (/INSUFFICIENT_CREDITS|NOT_ENOUGH_CREDITS|CREDITS_TO_CONTINUE|insufficient credits|out of credits/i.test(s)) return "credits";
   if (/^(HTTP )?401\b|UNAUTHORI[SZ]ED|NOT_AUTHENTICATED|SESSION_EXPIRED/i.test(s)) return "auth";
   if (/^(HTTP )?403\b|FORBIDDEN|PLAN_REQUIRED|NOT_ALLOWED/i.test(s)) return "forbidden";
-  if (/^(HTTP )?404\b|NOT_FOUND/i.test(s)) return "notFound";
+  if (/^(HTTP )?404\b|NOT_FOUND|^not found\.?$/i.test(s)) return "notFound";
   if (/^(HTTP )?429\b|RATE_LIMIT|TOO_MANY/i.test(s)) return "rate";
   if (/PROVIDER|MODEL_(FAILED|UNAVAILABLE)|upstream|openai|anthropic|gemini|deepseek|timeout|STALL/i.test(s)) return "model";
   if (/Failed to fetch|NetworkError|Load failed|ECONN|network/i.test(s)) return "network";
