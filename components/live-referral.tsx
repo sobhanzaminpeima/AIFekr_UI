@@ -39,8 +39,9 @@ export function LiveReferral({
           {view.id === "invite" && (
             <section className="panel">
               <h3>{fa ? "لینک اختصاصی دعوت" : "Your invitation link"}</h3>
+              {/* The full link, ready to send; the code alone was not enough to share. */}
               <p>
-                <bdi>{String(r.data.referralCode ?? "—")}</bdi>
+                <bdi dir="ltr">{typeof location === "undefined" ? "" : location.origin}/register?ref={String(r.data.referralCode ?? "")}</bdi>
               </p>
               <img
                 src={`/api/referral/me?qr=1&code=${encodeURIComponent(String(r.data.referralCode ?? ""))}`}
@@ -65,6 +66,17 @@ export function LiveReferral({
                 >
                   {fa ? "کپی لینک دعوت" : "Copy invitation link"}
                 </Button>
+                {(() => {
+                  const link = (typeof location === "undefined" ? "" : location.origin) + "/register?ref=" + encodeURIComponent(String(r.data!.referralCode ?? ""));
+                  const text = (fa ? "با این لینک در AIFekr ثبت‌نام کن: " : "Join AIFekr with my link: ") + link;
+                  return (
+                    <>
+                      <a className="btn" href={"https://wa.me/?text=" + encodeURIComponent(text)} target="_blank" rel="noopener noreferrer">{fa ? "واتس‌اپ" : "WhatsApp"}</a>
+                      <a className="btn" href={"https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(fa ? "با این لینک در AIFekr ثبت‌نام کن" : "Join AIFekr with my link")} target="_blank" rel="noopener noreferrer">{fa ? "تلگرام" : "Telegram"}</a>
+                      {typeof navigator !== "undefined" && "share" in navigator && <Button onClick={() => navigator.share({ text, url: link }).catch(() => {})}>{fa ? "اشتراک‌گذاری" : "Share"}</Button>}
+                    </>
+                  );
+                })()}
                 <LiveForm
                   title={fa ? "تغییر کد دعوت" : "Change referral code"}
                   url="/api/referral/me"
@@ -80,6 +92,13 @@ export function LiveReferral({
                 />
               </div>
               <p role="status">{message}</p>
+              <h4>{fa ? "چطور کار می‌کند" : "How it works"}</h4>
+              <ul>
+                <li>{fa ? `برای شما: با اولین خرید موفق دوستتان ${Number(r.data.bonusPerReferral ?? 0).toLocaleString("fa-IR")} کردیت هدیه، و از خریدهایش کمیسیون نقدی به کیف پول درآمد.` : `For you: ${Number(r.data.bonusPerReferral ?? 0)} bonus credits on your friend's first successful purchase, plus a cash commission on their purchases into your earnings wallet.`}</li>
+                {Number(r.data.discountPercent ?? 0) > 0 && <li>{fa ? `برای دوستتان: ${Number(r.data.discountPercent).toLocaleString("fa-IR")}٪ تخفیف روی اولین خرید.` : `For your friend: ${Number(r.data.discountPercent)}% off their first purchase.`}</li>}
+                <li>{fa ? "برداشت: حداقل مبلغی ندارد؛ به شبا، کارت بانکی، کارت بین‌المللی یا PayPal، بعد از بررسی مدیر پرداخت می‌شود." : "Payouts: no minimum; paid to Sheba, bank card, international card or PayPal after admin review."}</li>
+                <li>{fa ? "دعوت از خودتان پاداشی ندارد." : "Inviting yourself earns nothing."}</li>
+              </ul>
               <p>
                 {fa
                   ? "کمیسیون تأییدشده از خرید دعوت‌شدگان: "
