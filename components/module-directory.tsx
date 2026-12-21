@@ -18,18 +18,20 @@ export function BusinessDoctorEntry(){
 export const moduleDestinations = [
   {
     href: "/business-doctor",
-    fa: "دکتر کسب‌وکار",
-    en: "Business Doctor",
+    // One business advisor with three modes; /meeting and /ceo stay reachable from here and by link.
+    fa: "مشاور کسب‌وکار",
+    en: "Business Advisor",
     icon: "HeartPulse",
     group: "business",
     description: [
-      "از مسئله و ارزیابی تا برنامهٔ اقدام و شاخص‌ها",
-      "Assess your business, plan actions and track metrics",
+      "ارزیابی کسب‌وکار، جلسه با مشاوران و تصمیم‌های مدیرعامل در یک جا",
+      "Business assessment, advisor meetings and CEO decisions in one place",
     ],
-    terms: "دکتر تشخیص تحلیل ارزیابی swot business doctor",
+    terms: "مشاور دکتر تشخیص تحلیل ارزیابی swot جلسه اتاق مدیرعامل هدف استراتژی business doctor meeting room ceo strategy advisor",
     links: [
-      ["/business-doctor", "ارزیابی", "Assessment"],
-      ["/business-doctor?tab=action-plan", "برنامهٔ اقدام", "Action plan"],
+      ["/business-doctor", "دکتر کسب‌وکار", "Business Doctor"],
+      ["/meeting", "اتاق جلسه", "Meeting room"],
+      ["/ceo", "مشاور مدیرعامل", "CEO advisor"],
     ],
   },
   {
@@ -158,38 +160,6 @@ export const moduleDestinations = [
     links: [
       ["/accounting?tab=journal", "اسناد", "Journals"],
       ["/accounting?tab=expenses", "هزینه‌ها", "Expenses"],
-    ],
-  },
-  {
-    href: "/meeting",
-    fa: "اتاق جلسه هوش مصنوعی",
-    en: "AI Meeting Room",
-    icon: "MessagesSquare",
-    group: "business",
-    description: [
-      "موضوع جلسه، دیدگاه مشاوران و اقدام‌های پس از جلسه",
-      "Meeting context, advisor perspectives and follow-up actions",
-    ],
-    terms: "جلسه اتاق مشاور meeting room",
-    links: [
-      ["/meeting", "جلسهٔ تازه", "New meeting"],
-      ["/meeting?tab=history", "جلسه‌های قبلی", "History"],
-    ],
-  },
-  {
-    href: "/ceo",
-    fa: "مشاور مدیرعامل",
-    en: "CEO Advisor",
-    icon: "BriefcaseBusiness",
-    group: "business",
-    description: [
-      "هدف‌ها، تصمیم‌ها و کارهای راهبردی کسب‌وکار",
-      "Strategic goals, decisions and business tasks",
-    ],
-    terms: "مدیرعامل مدیریت هدف استراتژی ceo strategy",
-    links: [
-      ["/ceo?tab=goals", "هدف‌ها", "Goals"],
-      ["/ceo?tab=orchestrator", "کارها", "Tasks"],
     ],
   },
   {
