@@ -98,7 +98,9 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
   const ws = [
     { href: "/create", icon: Play, tone: "orange", label: tl("استودیو محتوا", "Content Studio") },
     { href: "/crm", icon: BarChart3, tone: "blue", label: tl("کسب‌وکار و CRM", "Business & CRM") },
-    { href: "/crm?tab=properties", icon: Home, tone: "green", label: tl("املاک", "Real Estate") },
+    // Real estate only for real-estate businesses (and admins); the direct link keeps working for everyone.
+    ...(["real-estate", "construction"].includes(shell.user.industrySlug ?? "") || shell.user.role === "ADMIN" || shell.user.role === "SUPER_ADMIN"
+      ? [{ href: "/crm?tab=properties", icon: Home, tone: "green", label: tl("املاک", "Real Estate") }] : []),
     { href: "/learn", icon: GraduationCap, tone: "violet", label: tl("آموزش", "Education") },
     { href: "/student", icon: BookOpen, tone: "blue", label: tl("فضای دانشجویی", "Student workspace") },
     { href: "/accounting", icon: Calculator, tone: "slate", label: tl("حسابداری", "Accounting") },

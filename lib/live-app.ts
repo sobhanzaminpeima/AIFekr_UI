@@ -16,7 +16,7 @@ export type ShellCopy = Record<string, string> & {
 export type ShellData = {
   lang: Locale;
   metadata: Record<string, unknown>;
-  user: { name: string | null; plan: string; planName: string; role: string; accountType: string | null; credits: number; pendingPaymentCount: number; studentWorkspaceEnabled: boolean; showFitness: boolean; tradeEnabled?: boolean; tradeTier?: "FREE" | "PRO" };
+  user: { name: string | null; plan: string; planName: string; role: string; accountType: string | null; industrySlug?: string | null; credits: number; pendingPaymentCount: number; studentWorkspaceEnabled: boolean; showFitness: boolean; tradeEnabled?: boolean; tradeTier?: "FREE" | "PRO" };
   /** Only on /assistants/<type>. */
   assistant?: { type: string; title: string } | null;
   /** Paid workspaces for the sidebar; locked ones carry the plan that opens them. */
