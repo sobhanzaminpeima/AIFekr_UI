@@ -688,7 +688,7 @@ function Webhooks() {
     [fa ? "پایان اعتبار توکن" : "Token expires", when(state.tokenExpiry)],
     [fa ? "دریافت رویدادها فعال است" : "Events subscribed", !state.subscriptionChecked ? (fa ? "بررسی نشد" : "Could not check") : state.subscribed ? yes : no],
     [fa ? "آخرین رویداد دریافتی" : "Last event received", when(state.lastEventAt)],
-    [fa ? "نتیجهٔ آخرین پاسخ" : "Last delivery result", state.lastDeliveryResult ? String(state.lastDeliveryResult) : none],
+    [fa ? "نتیجهٔ آخرین پاسخ" : "Last delivery result", state.lastDeliveryResult ? ({ failed: fa ? "ناموفق" : "Failed", error: fa ? "ناموفق" : "Failed", sent: fa ? "ارسال شد" : "Sent", success: fa ? "ارسال شد" : "Sent", skipped: fa ? "رد شد" : "Skipped" }[String(state.lastDeliveryResult).toLowerCase()] ?? String(state.lastDeliveryResult)) : none],
     [fa ? "زمان بررسی" : "Checked at", when(state.checkedAt)],
   ] : [];
   return (
@@ -719,6 +719,9 @@ function Webhooks() {
             </div>
           ))}
         </dl>
+      )}
+      {/^(failed|error)$/i.test(String(state?.lastDeliveryResult ?? "")) && (
+        <Link className="text-link" href="/social?tab=campaigns">{fa ? "دیدن گزارش ارسال ناموفق" : "See the failed delivery log"}</Link>
       )}
     </section>
   );
@@ -1525,7 +1528,15 @@ function Campaigns() {
                     const d = await request(
                       IG + `campaigns/${enc(String(r.id))}/logs`,
                     );
-                    setLogs(rows(d.logs));
+                    // Jalali date and local time, a plain status, and no empty cells.
+                    const statusName: Record<string, [string, string]> = { sent: ["ارسال شد", "Sent"], success: ["ارسال شد", "Sent"], failed: ["ناموفق", "Failed"], error: ["ناموفق", "Failed"], skipped: ["رد شد", "Skipped"], pending: ["در صف", "Queued"] };
+                    setLogs(rows(d.logs).map((l) => ({
+                      ...l,
+                      createdAt: l.createdAt ? new Date(String(l.createdAt)).toLocaleString(fa ? "fa-IR" : "en-GB", { dateStyle: "medium", timeStyle: "short" }) : "—",
+                      status: statusName[String(l.status).toLowerCase()]?.[fa ? 0 : 1] ?? String(l.status ?? "—"),
+                      commentText: l.commentText ? String(l.commentText) : (fa ? "(متن کامنت ثبت نشد)" : "(comment text not recorded)"),
+                      errorMessage: l.errorMessage ? String(l.errorMessage) : "—",
+                    })));
                   } catch (e) {
                     setError((e as Error).message);
                   }
