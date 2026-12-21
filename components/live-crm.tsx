@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { fill } from "@/lib/live-app";
 import type { ModuleSpec, ViewSpec } from "@/lib/upstream/registry";
 import {
-  GATED_TABS, INDUSTRIES, LEAD_SOURCES, REAL_ESTATE_MODULE_KEYS, compactAmount, currencyTotals, dateLocale, fmtDuration, fmtMoney, localizedName, toJalali,
+  GATED_TABS, INDUSTRIES, shownAccess, LEAD_SOURCES, REAL_ESTATE_MODULE_KEYS, compactAmount, currencyTotals, dateLocale, fmtDuration, fmtMoney, localizedName, toJalali,
   type Activity, type AutomationRule, type Contact, type ContactDetail, type CrmCopy, type CrmDocument, type CrmNote, type Deal, type Pipeline, type Task, type TeamMember, type ViewingRow, type VoiceAnalytics,
   dealAmount, defaultCurrencyForLang,
 } from "@/lib/crm";
@@ -75,7 +75,7 @@ function useCrmState() {
   }, [get]);
   useEffect(() => {
     fetch("/api/auth/me").then((r) => r.json()).then((d) => setCrmPlan(d.user?.crmPlan || "NONE")).catch(() => setCrmPlan("NONE"));
-    fetch(`/api/crm/module-access?keys=${REAL_ESTATE_MODULE_KEYS.join(",")}`).then((r) => r.json()).then((d) => setAccess(d.access || {})).catch(() => setAccess({})).finally(() => setAccessLoaded(true));
+    fetch(`/api/crm/module-access?keys=${REAL_ESTATE_MODULE_KEYS.join(",")}`).then((r) => r.json()).then((d) => setAccess(shownAccess(d.access || {}, d.industry))).catch(() => setAccess({})).finally(() => setAccessLoaded(true));
     fetch("/api/team").then((r) => r.json()).then((d) => setTeam((d.team?.members || []).map((m: TeamMember) => ({ id: m.id, name: m.name, email: m.email })))).catch(() => {});
     void loadPipelines();
     void loadContacts();

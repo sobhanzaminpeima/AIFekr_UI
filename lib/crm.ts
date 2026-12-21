@@ -125,6 +125,17 @@ export type CrmCopy = { dict: CrmDict; strings: Record<string, string>; labels: 
 export const REAL_ESTATE_MODULE_KEYS = ["crm.property", "crm.owner", "crm.viewingScheduler", "crm.contractCommission", "crm.shortTermCalendar", "crm.matchView", "crm.propertyDocuments", "crm.performanceReport", "agent.leadMatcher", "agent.listingCopywriter", "agent.viewingCoordinator", "agent.pricingAdvisor", "agent.agencyManager"];
 /** CRM tabs that only exist for an enabled real-estate module (hidden, never greyed out). */
 export const GATED_TABS: Record<string, string> = { estate: "crm.property", "lead-import": "crm.property", "smart-import": "crm.property", catalog: "crm.property", "agent-site": "crm.property", inbox: "crm.property", "re-automation": "crm.property", commission: "crm.property", properties: "crm.property", owners: "crm.owner", viewings: "crm.viewingScheduler", matches: "crm.matchView", performance: "crm.performanceReport" };
+/** Industries whose CRM shows the real-estate tabs. */
+export const REAL_ESTATE_INDUSTRIES = ["real-estate", "construction"];
+/**
+ * Real-estate tabs stay out of a CRM whose business is known to be something else
+ * (a cafe, a clinic), even when its bundle would allow them. Unknown industry keeps
+ * what access allows. Display only: the server still decides access.
+ */
+export function shownAccess(access: Record<string, boolean>, industry: string | null | undefined): Record<string, boolean> {
+  if (!industry || REAL_ESTATE_INDUSTRIES.includes(industry)) return access;
+  return Object.fromEntries(Object.entries(access).map(([k, v]) => [k, REAL_ESTATE_MODULE_KEYS.includes(k) ? false : v]));
+}
 export const LEAD_SOURCES = ["manual", "instagram_dm", "referral", "walk_in", "website_form", "other"];
 export const INDUSTRIES = ["real-estate", "construction", "clinic", "restaurant", "university", "ecommerce", "law-firm", "hotel", ""];
 
