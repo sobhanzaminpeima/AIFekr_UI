@@ -112,7 +112,7 @@ export function LiveCredits({ fitness = false }: { fitness?: boolean }) {
       <div id="credit-report" />
       {wallets && (
         <>
-        <p className="muted">{tl("موجودی اصلی همان عدد بالای صفحه است. این سه عدد فقط نشان می‌دهند همان اعتبار برای هر نوع کار تقریباً چقدر کافی است.", "Your main balance is the number at the top. These three only show roughly how far it goes for each kind of work.")}</p>
+        <p className="muted">{tl("موجودی اصلی همان عدد بالای صفحه است. این سه عدد سهمیه‌های جداگانهٔ پلن شما برای هر نوع کار هستند.", "Your main balance is the number at the top. These three are your plan's separate allowances for each kind of work.")}</p>
         <div className="credit-packs">
           {([["aiCredits", "MessagesSquare", "AI Credits"], ["mediaCredits", "Image", "Media Credits"], ["voiceMinutes", "Mic", "Voice Minutes"]] as const).map(([key, icon, label]) => (
             <div className="panel" key={key}>
