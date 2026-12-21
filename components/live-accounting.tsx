@@ -419,8 +419,10 @@ function AccountingView({ view }: { view: string }) {
   // Wait for the account's mode so the page doesn't flash one layout and swap to another.
   if (view === "overview" && v2 && !modeLoaded) return <div className="v2-page"><div className="skeleton" style={{ blockSize: 420 }} /></div>;
   if (view === "overview" && mode === "str_host" && v2) return <HostV2Overview ledger={<Overview />} />;
-  if (view === "overview" && mode !== "str_host" && v2) return <AccountingV2Overview reports={<><Reports /><CashFlow /><Commissions /></>} />;
-  if (view === "overview") return mode === "str_host" ? <HostHome /> : <><Overview /><Reports /><CashFlow /><Commissions /></>;
+  // Deal commissions are a real-estate thing; other businesses see income, expenses and profit only.
+  const commissions = mode === "real_estate" ? <Commissions /> : null;
+  if (view === "overview" && mode !== "str_host" && v2) return <AccountingV2Overview reports={<><Reports /><CashFlow />{commissions}</>} />;
+  if (view === "overview") return mode === "str_host" ? <HostHome /> : <><Overview /><Reports /><CashFlow />{commissions}</>;
   if (["accounts", "ledger-setup"].includes(view))
     return <Accounts setup={view === "ledger-setup"} />;
   if (view === "journal") return <Journal />;
