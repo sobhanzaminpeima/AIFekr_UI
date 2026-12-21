@@ -1156,3 +1156,5 @@ a.acc-kpi:hover{transform:translateY(-2px)}
 .crm-deal-contact{display:flex;align-items:center;gap:6px;margin:0;font-size:13px;color:var(--text-muted);overflow-wrap:anywhere;unicode-bidi:plaintext}
 .crm-deal-value{font-size:15px;font-variant-numeric:tabular-nums}
 .crm-deal-stage{width:100%;min-width:0;max-width:100%;font-size:12.5px;padding:6px 10px;border-radius:10px}
+/* Narrow screens: the module picker's categories stay at the top while the list scrolls (one row, swipeable). */
+@media (max-width:760px){.directory-groups{position:sticky;top:0;z-index:5;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:12px 0;padding:8px 0;background:var(--surface,var(--bg,#0f1014))}.directory-groups::-webkit-scrollbar{display:none}.directory-groups button{flex:0 0 auto}}
