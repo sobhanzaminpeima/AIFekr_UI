@@ -1164,7 +1164,15 @@ a.acc-kpi:hover{transform:translateY(-2px)}
 .form-grid>label{display:flex;flex-direction:column;gap:6px;min-inline-size:0}
 .form-grid>label>input:not([type=checkbox]):not([type=radio]),.form-grid>label>select{block-size:44px;inline-size:100%;box-sizing:border-box}
 .form-grid>label>select{text-overflow:ellipsis;min-inline-size:0;white-space:nowrap}
-.form-grid>label:has(textarea),.form-grid>label:has(select[name*=trigger]),.form-grid>label:has(input[name*=keyword]){grid-column:1/-1}
+.form-grid>label:has(textarea){grid-column:1/-1}
 .form-grid textarea{resize:vertical;inline-size:100%;box-sizing:border-box}
 .form-grid ::placeholder{opacity:.45}
 .form-grid>label:has(>input[type=checkbox]){flex-direction:row;align-items:center;align-self:center}
+/* Same shared row for the domain forms (Comment-to-DM, CRM, accounting…): a stacked-form margin
+   on every label after the first pushed the second column 18px lower. Grids space rows with gap. */
+.domain-fields{align-items:start}
+.domain-fields>label,.form-grid>label{margin-block-start:0}
+.domain-fields>label>input:not([type=checkbox]):not([type=radio]),.domain-fields>label>select{block-size:44px;box-sizing:border-box}
+.domain-fields>label:has(textarea){grid-column:1/-1}
+.domain-fields textarea{resize:vertical;box-sizing:border-box}
+.domain-fields ::placeholder{opacity:.45}

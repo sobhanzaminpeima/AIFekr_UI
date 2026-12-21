@@ -108,7 +108,7 @@ export function AutomationBuilder({ onCreated }: { onCreated: () => void }) {
         {RECIPES.map((r) => <button type="button" key={r.id} onClick={() => { setD(r.draft(fa)); setStatus(null); }}>{r.title[i]}</button>)}
       </div>
       <form className="domain-fields" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-        <label>{L.trigger[i]}
+        <label className="span-2">{L.trigger[i]}
           <select value={d.trigger} onChange={set("trigger")}>
             {(Object.keys(TRIGGERS) as BuilderTrigger[]).map((t) => <option key={t} value={t}>{TRIGGERS[t][0][i]} → {TRIGGERS[t][1][i]}</option>)}
           </select>
