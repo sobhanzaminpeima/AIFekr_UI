@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "@/components/site-link";
-import { BookOpen, Bot, ChevronDown, ChevronRight, Crown, Database, FolderOpen, GraduationCap, Grid2x2, Home, LogOut, Menu, PanelLeftOpen, Play, Search, Settings, Users, Calculator, BarChart3, X, CreditCard, TrendingUp, MessageSquare, Trash2, Plus, MessagesSquare, Share2, Layers, Sparkles, History, UserRound } from "lucide-react";
+import { BookOpen, Bot, ChevronDown, ChevronRight, Crown, Database, FolderOpen, GraduationCap, Grid2x2, Home, LogOut, Menu, PanelLeftOpen, Play, Search, Settings, Users, Calculator, AudioLines, BarChart3, X, CreditCard, TrendingUp, MessageSquare, Trash2, Plus, MessagesSquare, Share2, Layers, Sparkles, History, UserRound } from "lucide-react";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
 import { LiveFrame, NotificationBell, useLiveCredits, useLiveProjects } from "./live-shell-widgets";
@@ -97,6 +97,7 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
 
   const ws = [
     { href: "/create", icon: Play, tone: "orange", label: tl("استودیو محتوا", "Content Studio") },
+    { href: "/voice", icon: AudioLines, tone: "pink", label: tl("ساخت صدا", "Create voice") },
     { href: "/crm", icon: BarChart3, tone: "blue", label: tl("کسب‌وکار و CRM", "Business & CRM") },
     // Real estate only for real-estate businesses (and admins); the direct link keeps working for everyone.
     ...(["real-estate", "construction"].includes(shell.user.industrySlug ?? "") || shell.user.role === "ADMIN" || shell.user.role === "SUPER_ADMIN"
@@ -115,7 +116,8 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
   const activeWs = (href: string) => {
     if (href === "/crm?tab=properties") return under("/crm") && tab === "properties";
     if (href === "/crm") return under("/crm") && tab !== "properties";
-    if (href === "/create") return under("/create") || ["/image/generate", "/video/generate", "/music/generate", "/voice", "/voice-studio", "/video-factory", "/gallery"].some(under);
+    if (href === "/create") return under("/create") || ["/image/generate", "/video/generate", "/music/generate", "/video-factory", "/gallery"].some(under);
+    if (href === "/voice") return under("/voice") || under("/voice-studio");
     if (href === "/learn") return under("/learn");
     if (href === "/seo") return under("/seo") || under("/website-designer");
     return under(href);

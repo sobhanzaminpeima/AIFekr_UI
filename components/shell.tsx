@@ -109,6 +109,7 @@ export function Shell({
   const referenceWorkspace = !!live && !admin && /^\/(home|live|create|crm|seo|video-factory|credits|wallet|settings)(\/|$)/.test(path);
   const sidebarItems = nav.map(([href,key,icon])=>({href,label:live && key === "business" ? tl("CRM و مشتریان", "CRM & customers") : t(key),icon}));
   if(live && !admin) sidebarItems.splice(4,0,
+    {href:"/voice",label:tl("ساخت صدا","Create voice"),icon:"AudioLines"},
     {href:"/video-factory",label:tl("کارخانه ویدیو","Video Factory"),icon:"Clapperboard"},
   );
   // Accounting has its own entry next to CRM, so business owners find the books without the module directory.
@@ -128,7 +129,7 @@ export function Shell({
   }
   const navGroups = orderByDoor([
     { label: tl("فضای کار", "Workspace"), paths: ["/home", "/chat"] },
-    { label: tl("تولید محتوا", "Content creation"), paths: ["/create", "/video-factory"] },
+    { label: tl("تولید محتوا", "Content creation"), paths: ["/voice", "/create", "/video-factory"] },
     { label: tl("کسب‌وکار", "Business"), paths: ["/business", "/accounting", "/trade", "/seo"] },
     { label: tl("یادگیری و سلامت", "Learning & health"), paths: ["/learn", "/academy", "/fit/dashboard"] },
   // Same rule as the classic sidebar (main sidebarAccess): student and
