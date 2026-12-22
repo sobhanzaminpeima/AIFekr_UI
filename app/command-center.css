@@ -223,7 +223,7 @@
 .ccx-group,.ccx-sub{list-style:none;margin:0 0 4px;padding:0 0 0 24px}
 .ccx-group a,.ccx-group button{display:flex;align-items:center;gap:12px;min-block-size:40px;padding-inline:10px;border-radius:12px;border:0;background:none;color:var(--x-text2);font:inherit;font-size:15px;text-decoration:none;cursor:pointer;inline-size:100%}
 .ccx-wsicon{display:grid;place-items:center;inline-size:24px;block-size:24px;border-radius:7px;color:#fff}
-.ccx-wsicon.tone-orange{background:#ff6b00}.ccx-wsicon.tone-blue{background:#2f6bff}.ccx-wsicon.tone-green{background:#16a34a}.ccx-wsicon.tone-violet{background:#7c3aed}.ccx-wsicon.tone-slate{background:#4b5563}.ccx-wsicon.plain{background:none;color:var(--x-text2)}
+.ccx-wsicon.tone-orange{background:#ff6b00}.ccx-wsicon.tone-blue{background:#2f6bff}.ccx-wsicon.tone-green{background:#16a34a}.ccx-wsicon.tone-pink{background:#db2777}.ccx-wsicon.tone-violet{background:#7c3aed}.ccx-wsicon.tone-slate{background:#4b5563}.ccx-wsicon.plain{background:none;color:var(--x-text2)}
 .ccx-sub a{display:block;padding:8px 10px;border-radius:10px;color:var(--x-text2);text-decoration:none;font-size:14px}
 .ccx-muted{padding:8px 10px;color:var(--x-muted);font-size:14px}
 .ccx-unavailable{cursor:not-allowed;opacity:.6}
