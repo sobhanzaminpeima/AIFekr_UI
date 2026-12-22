@@ -131,7 +131,7 @@ export function LiveCredits({ fitness = false }: { fitness?: boolean }) {
           {breakdown.map((row) => (
             <div className="row-between" key={row.type}>
               <span>{l.TYPE_LABEL[row.type] ?? creditModuleName(row.type, locale)}</span>
-              <span className="muted">{n(row.count)}× · {n(row.creditsSpent)} {s["credits"]}</span>
+              <span className="muted">{row.count > 0 && <>{n(row.count)}× · </>}{row.creditsSpent < 0 ? <><bdi dir="ltr">+{n(-row.creditsSpent)}</bdi> {s["credits"]} {tl("برگشت", "returned")}</> : <>{n(row.creditsSpent)} {s["credits"]}</>}</span>
             </div>
           ))}
         </section>
@@ -182,7 +182,7 @@ export function LiveCredits({ fitness = false }: { fitness?: boolean }) {
               {e.model && <span className="muted"> · {e.model}</span>}
               <p>{date(e.createdAt, true)}</p>
             </div>
-            <span><bdi dir="ltr">−{n(Math.abs(e.credits))}</bdi></span>
+            <span className={e.credits < 0 ? "green" : undefined}><bdi dir="ltr">{e.credits > 0 ? "−" : "+"}{n(Math.abs(e.credits))}</bdi>{e.credits < 0 && <small> {tl("برگشت", "Returned")}</small>}</span>
           </div>
         ))}
       </section>

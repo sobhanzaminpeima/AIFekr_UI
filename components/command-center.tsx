@@ -12,6 +12,7 @@ import { useLiveCredits } from "./live-shell-widgets";
 import { Languages, Code2, Plane, Dumbbell, Scale, Megaphone, Briefcase, Brain, PenLine, Stethoscope, AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X, Share2 } from "lucide-react";
 import { AIText } from "./ai-text";
 import orbArt from "@/assets/command-center/orb.webp";
+import { creditModuleName } from "@/lib/labels";
 import { setHomePreference } from "@/lib/command-center";
 import { track } from "@/lib/command-center-telemetry";
 import { VIEWS, VIEW_SCHEMA_VERSION, matchView, parseDescriptor, parseViewData, type CreditsUsage, type CrmContacts, type AccountingSummary, type PropertyList, type VoiceProjects, type ViewDescriptor, type ViewType, type ProposedAction, type ActionState, parseActions, actionOutcome } from "@/lib/command-center-views";
@@ -407,7 +408,7 @@ function CreditsView({ data }: { data: CreditsUsage }) {
           <caption className="sr-only">{tl("مصرف بر اساس نوع در ۳۰ روز اخیر", "Usage by type, last 30 days")}</caption>
           <thead><tr><th>{tl("نوع", "Type")}</th><th>{tl("تعداد", "Uses")}</th><th>{tl("اعتبار", "Credits")}</th></tr></thead>
           <tbody>{data.breakdown.map((b) => (
-            <tr key={b.type}><td>{b.type.replace(/_/g, " ")}</td><td>{fmt(b.count)}</td><td><span className="cc-bar" style={{ inlineSize: `${(b.creditsSpent / max) * 100}%` }} aria-hidden="true" />{fmt(b.creditsSpent)}</td></tr>
+            <tr key={b.type}><td>{creditModuleName(b.type, locale)}</td><td>{fmt(b.count)}</td><td><span className="cc-bar" style={{ inlineSize: `${(Math.max(0, b.creditsSpent) / max) * 100}%` }} aria-hidden="true" />{fmt(b.creditsSpent)}</td></tr>
           ))}</tbody>
         </table>
       ) : <p className="cc-empty">{tl("در ۳۰ روز اخیر مصرفی ثبت نشده است.", "No usage in the last 30 days.")}</p>}

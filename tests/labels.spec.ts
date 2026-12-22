@@ -15,4 +15,5 @@ test("credit module codes never reach the screen", () => {
     expect(label).not.toMatch(/[a-z]_[a-z]|[a-z]\.[a-z]|^[A-Z_]+$/);
   }
   expect(creditModuleName("voice_studio", "fa")).toBe("ساخت صدا");
+  expect(creditModuleName("voice_studio_refund", "fa")).toBe("ساخت صدا");
 });

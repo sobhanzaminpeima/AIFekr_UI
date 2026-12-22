@@ -75,7 +75,8 @@ const MODULES: Record<string, Four> = {
 /** A credit-charge module code as words; unknown codes become a generic label rather than the code itself. */
 export function creditModuleName(code: string | null | undefined, lang: string): string | null {
   if (!code) return null;
-  const k = code.trim();
+  // "voice_studio_refund" is a step of "voice_studio"; without this it fell back to "voice", the phone assistant.
+  const k = code.trim().replace(/_(refund|settlement|trial)$/, "");
   const hit = MODULES[k] ?? MODULES[k.toLowerCase()];
   if (hit) return hit[col(lang)];
   if (PLANS[k.toUpperCase()] || /^[A-Z0-9]+(_[A-Z0-9]+)+$/.test(k)) return planName(k, lang);
