@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import Link from "@/components/site-link";
 import { useLocalState } from "@/lib/use-local-state";
 import { fill } from "@/lib/live-app";
+import { takeDraft } from "@/lib/landing-intent";
 import { creditsFor, estimatedSeconds, graphemes, splitProject, type VoicePolicy } from "@/lib/voice";
 import { BuyCreditsInline } from "./buy-credits-inline";
 import { tools } from "@/mocks/catalog";
@@ -721,6 +722,8 @@ export function QuickVoice() {
   const [busy, setBusy] = useState(false);
   const [gen, setGen] = useState<Generation | null>(null);
   const [projectId, setProjectId] = useState("");
+  // Text written on the landing before signing up.
+  useEffect(() => { const draft = takeDraft("voice"); if (draft) setText((t) => t || draft); }, []);
   const fa = v.lang === "fa";
   const tl = (f: string, e: string) => (fa ? f : e);
   const data = v.data;

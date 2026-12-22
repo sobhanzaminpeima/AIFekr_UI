@@ -1,14 +1,57 @@
-import {test,expect} from '@playwright/test';
-test.use({actionTimeout:15000});
-test('landing journeys show relevant workflows and links',async({page})=>{
- await page.goto('/');const main=page.locator('main:visible');await main.getByRole('tab',{name:'تولید محتوا',exact:true}).click();await expect(main.getByRole('tabpanel')).toContainText('یک ایده، چند شکل');await expect(main.getByRole('link',{name:'استودیوی محتوا را ببین'})).toHaveAttribute('href','/social?tab=content');await main.getByRole('tab',{name:'یادگیری و پیشرفت'}).click();await expect(main.getByRole('tabpanel')).toContainText('از سؤال امروز');await main.locator('.journey-flow button').nth(2).click();await expect(main.locator('.journey-focus h4')).toContainText('تمرین و آزمون');
+import { expect, test } from "@playwright/test";
+
+test("the landing is seven short sections with one main action", async ({ page }) => {
+  await page.goto("/");
+  const main = page.locator("main:visible");
+  await expect(main.locator("h1")).toContainText("محتوا، کسب‌وکار و درس");
+  await expect(main.locator(".ld > section")).toHaveCount(7);
+  await expect(main.getByRole("button", { name: "رایگان شروع کن" })).toBeVisible();
 });
-test('landing module explorer filters and navigates to product pages',async({page})=>{
- await page.goto('/');const explorer=page.locator('main:visible .landing-explorer');await explorer.getByRole('textbox',{name:'جستجوی ماژول‌ها'}).fill('سئو');await expect(explorer.locator('.explorer-card')).toHaveCount(1);await explorer.locator('.explorer-card').click();await expect(page).toHaveURL(/features\/seo/);await page.goto('/');await page.locator('main:visible .landing-explorer').getByRole('button',{name:'ورزش',exact:true}).click();await expect(page.locator('main:visible .explorer-card')).toHaveCount(2);
+
+test("each task opens its own tool and the text survives the way to sign-up", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".ld-examples").getByRole("button", { name: "تصویر" }).click();
+  const text = await page.locator("#ld-text").inputValue();
+  expect(text).toContain("کافه");
+  await page.locator(".ld-try").getByRole("button", { name: "رایگان شروع کن" }).click();
+  await expect(page).toHaveURL(/register\?redirect=%2Fimage%2Fgenerate/);
+  const draft = await page.evaluate(() => JSON.parse(localStorage.getItem("aifekr-landing-draft") || "{}").value);
+  expect(draft).toBe(`image:${text}`);
 });
-test('public navigation and footer expose key product destinations',async({page})=>{
- await page.goto('/');const header=page.locator('.public-header:visible');await header.locator('summary').filter({hasText:'محصول'}).click();await expect(header.getByRole('link',{name:'استودیوی صدا',exact:true})).toHaveAttribute('href','/voice-studio');await expect(page.locator('.public-footer:visible .footer-link-groups section')).toHaveCount(3);await expect(page.locator('.public-footer:visible').getByRole('link',{name:'حسابداری',exact:true})).toHaveAttribute('href','/features/accounting');
+
+test("a door saves its goal", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /درس بخوانم/ }).click();
+  await expect(page).toHaveURL(/register\?redirect=%2Fstudent/);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("aifekr-landing-goal") || "{}").value)).toBe("education");
 });
-test('landing supports mobile layout and English copy',async({page})=>{
- await page.setViewportSize({width:360,height:800});await page.goto('/');await expect(page.locator('main:visible #workspace-demo')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();await page.locator('.public-header:visible .menu-btn').click();await page.locator('.public-mobile-preferences:visible').getByRole('combobox',{name:'زبان'}).selectOption('en');await expect(page.locator('main:visible .landing-explorer h2')).toContainText('Find the right workspace');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+
+for (const width of [360, 375, 390, 414])
+  test(`nothing is cut at ${width}px and the page stays under 8 screens`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await page.route("**/api/credits/tiers/public", (r) => r.fulfill({ json: { voice: { credits: 50, seconds: 30 }, tiers: [
+      { id: "a", creditsAmount: 200, priceToman: 118000, discountPercent: 0, badge: "starter" },
+      { id: "b", creditsAmount: 1500, priceToman: 867300, discountPercent: 2, badge: null }] } }));
+    await page.goto("/");
+    const size = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, screens: document.documentElement.scrollHeight / innerHeight }));
+    expect(size.over).toBeLessThanOrEqual(0);
+    expect(size.screens).toBeLessThan(8);
+    // Every line of a pack card, its button included, stays inside the card.
+    await expect(page.locator(".ld-prices .plan-card")).toHaveCount(2);
+    const spilled = await page.evaluate(() => [...document.querySelectorAll(".ld-prices .plan-card")].flatMap((card) => { const c = card.getBoundingClientRect(); return [...card.children].filter((el) => { const r = el.getBoundingClientRect(); return r.left < c.left - 1 || r.right > c.right + 1 || r.bottom > c.bottom + 1; }).map((el) => el.textContent); }));
+    expect(spilled).toEqual([]);
+  });
+
+test("a first visit follows the device theme and a saved choice wins", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.evaluate(() => localStorage.setItem("theme", "dark"));
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("the full tool list has its own page", async ({ page }) => {
+  await page.goto("/features");
+  await expect(page.locator("main:visible .explorer-card").first()).toBeVisible();
 });

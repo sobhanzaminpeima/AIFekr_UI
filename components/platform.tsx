@@ -17,7 +17,9 @@ import {
   Referral,
   Settings,
 } from "./account";
-import { Landing, Auth, Onboarding, PublicPage } from "./public";
+import { Auth, Onboarding, PublicPage } from "./public";
+import { Landing } from "./landing";
+import { LandingModuleExplorer } from "./landing-sections";
 import { Learning, Workout } from "./learning";
 import { allRoutes, publicPages, tools } from "@/mocks/catalog";
 import {
@@ -237,6 +239,7 @@ function LivePlatform({ path, commandCenter }: { path: string; commandCenter: Co
   const section = path.split("/")[1];
   const content =
     path === "/" ? <Landing />
+    : path === "/features" ? <LandingModuleExplorer />
     : path === "/pricing" ? <section className="public-section"><Plans /></section>
     : path === "/login" ? <LiveLogin />
     : path === "/register" ? <LiveRegister />

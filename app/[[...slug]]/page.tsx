@@ -67,6 +67,12 @@ const ownerData=cache(async()=>{
   if(response.status===401)redirect("/owner/login");if(!response.ok)throw Error(`Owner portal unavailable (${response.status})`);return response.json();
 });
 
+const FEATURES_META: Record<string, [string, string]> = {
+  fa: ["همهٔ ابزارهای AIFekr", "فهرست کامل ابزارهای AIFekr برای کار، تولید محتوا و یادگیری."],
+  en: ["All AIFekr tools", "The full list of AIFekr tools for work, content and learning."],
+  de: ["Alle AIFekr-Werkzeuge", "Alle AIFekr-Werkzeuge für Arbeit, Inhalte und Lernen."],
+  tr: ["Tüm AIFekr araçları", "İş, içerik ve öğrenme için tüm AIFekr araçları."],
+};
 const toMetadata = (raw: Record<string, unknown>): Metadata => {
   const { metadataBase, ...rest } = raw as Metadata & { metadataBase?: string };
   return { ...rest, metadataBase: metadataBase ? new URL(metadataBase) : undefined };
@@ -76,6 +82,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const path = await pathOf(params);
   if(MAIN && path === "/owner"){await ownerData();return {title:"AIFekr | Owner portal",robots:{index:false,follow:false}};}
   if (MAIN && v2App(path)) return toMetadata((await shellData(path))!.metadata);
+  // The full module list lives only in this app, so its metadata does too.
+  if (path === "/features") {
+    const lang = (await headers()).get("x-ui-lang") || "fa";
+    const [title, description] = FEATURES_META[lang] ?? FEATURES_META.fa;
+    return { title, description, alternates: { canonical: "https://aifekr.com/features" } };
+  }
   const data = await siteData(path);
   return data?.seo ? toMetadata(data.seo.metadata) : {};
 }
@@ -87,7 +99,7 @@ export default async function Page({ params }: Props) {
   if (MAIN && !v2Ready(path) && !v2App(path)) notFound();
   const data = await siteData(path);
   // Live pages exist only where the main site has the same page (same URL, same SEO).
-  if (MAIN && v2Ready(path) && !data?.seo) notFound();
+  if (MAIN && v2Ready(path) && path !== "/features" && !data?.seo) notFound();
   const shell = await shellData(path);
   // V2 AI Command Center on /home: server-enforced cohort, default off (lib/command-center.ts).
   // The flag decides the V2 frame for every member page, not only Home.

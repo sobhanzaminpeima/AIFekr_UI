@@ -5,6 +5,7 @@
 // hook (live-media.tsx); creations come from /api/gallery and are deleted
 // through /api/gallery/<id>.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { takeDraft } from "@/lib/landing-intent";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import Link from "@/components/site-link";
@@ -103,6 +104,8 @@ export function LiveStudio({ tool }: { tool: Tool }) {
   const credits = useLiveCredits(shell?.user.credits ?? 0);
   const { items } = useCreations([type]);
   const [prompt, setPrompt] = useState(query.get("prompt") || "");
+  // Text written on the landing before signing up.
+  useEffect(() => { const draft = takeDraft("image"); if (draft) setPrompt((p) => p || draft); }, []);
   const [confirm, setConfirm] = useState(false);
   const [stage, setStage] = useState<"" | "queued" | "running" | "done" | "failed">("");
   const submission = useRef(false);

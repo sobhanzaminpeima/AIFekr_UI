@@ -167,17 +167,18 @@ export function CommandCenter() {
     { icon: "GraduationCap", label: tl("کمک برای ساختار پایان‌نامه", "Help me structure my thesis"), run: () => setDraft(tl("موضوع پایان‌نامه من این است: ", "My thesis topic is: ")) },
   ];
   // Four visible, by what the account can actually open; the rest sit behind "more".
-  const order = ["AudioLines", "Home", "GraduationCap", "BarChart3"];
+  const order = ["BarChart3", "Home", "GraduationCap", "AudioLines"];
   const suggestions = [...allSuggestions].sort((a, b) => (order.indexOf(a.icon) + 99) % 99 - (order.indexOf(b.icon) + 99) % 99);
   // Workspace tiles: only modules this account can open (shell access flags).
-  // Someone here to make content starts with voice, the product's lead tool.
+  // Someone here to make content sees the whole studio first, then voice.
   const makesContent = (shell.user.goals ?? []).some((g) => ["content", "media", "youtube"].includes(g));
   const voiceTile = { href: "/voice", icon: "AudioLines", tone: "pink", label: tl("ساخت صدا", "Create voice"), desc: tl("متن فارسی بده، صدای طبیعی بگیر", "Turn your text into natural speech") };
+  const studioTile = { href: "/create", icon: "Play", tone: "orange", label: tl("استودیو محتوا", "Content Studio"), desc: tl("ساخت تصویر، صدا و محتوای بیشتر", "Create images, voice and more") };
   const tiles = [
-    ...(makesContent ? [voiceTile] : []),
+    ...(makesContent ? [studioTile, voiceTile] : []),
     { href: "/learn", icon: "GraduationCap", tone: "violet", label: tl("آموزش", "Education"), desc: tl("مطالعه، تحقیق و دریافت مدرک", "Study, research and get certified") },
     ...(crmAllowed ? [{ href: "/crm", icon: "Home", tone: "green", label: tl("املاک", "Real Estate"), desc: tl("مدیریت فایل‌ها، سرنخ‌ها و فروش", "Manage listings, leads and sales") }] : []),
-    { href: "/create", icon: "Play", tone: "orange", label: tl("استودیو محتوا", "Content Studio"), desc: tl("ساخت تصویر، صدا و محتوای بیشتر", "Create images, voice and more") },
+    ...(makesContent ? [] : [studioTile]),
     { href: "/social", icon: "Share2", tone: "violet", label: tl("شبکه‌های اجتماعی", "Social media"), desc: tl("اینستاگرام، تحلیل، پیشنهاد محتوا و زمان‌بندی", "Instagram, analytics, ideas and scheduling") },
     ...(crmAllowed ? [{ href: "/crm", icon: "BarChart3", tone: "blue", label: tl("کسب‌وکار و CRM", "Business & CRM"), desc: tl("رشد کسب‌وکار با اتوماسیون", "Grow your business with AI automation") }] : []),
     ...(shell.access.hasBusinessAccess ? [{ href: "/accounting", icon: "Calculator", tone: "slate", label: tl("حسابداری", "Accounting"), desc: tl("فاکتور، گزارش و کنترل مالی", "Invoices, reports and financial control") }] : []),

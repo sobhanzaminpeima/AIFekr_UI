@@ -1,6 +1,7 @@
 "use client";
 import {ChatOrganizer} from "./chat-organizer";
 import { useEffect, useRef, useState } from "react";
+import { takeDraft } from "@/lib/landing-intent";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "@/components/site-link";
 import { useApp } from "./providers";
@@ -82,6 +83,8 @@ export function Chat({ persona }: { persona?: string }) {
     if (live && (start === "image" || (start === "video" && videoOn) || start === "music")) { setMode(start); lc.setMediaType(start); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, live]);
+  // Text written on the landing before signing up.
+  useEffect(() => { const draft = takeDraft("chat"); if (draft) setPrompt((p) => p || draft); }, []);
   useEffect(() => {
     if (!live) bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, live]);

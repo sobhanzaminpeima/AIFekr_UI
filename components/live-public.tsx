@@ -87,8 +87,10 @@ type CreditTier = { id: string; creditsAmount: number; priceToman: number; disco
  * (the voice price comes from the live Voice Studio settings). Buying continues on /credits,
  * which asks a visitor to sign in first.
  */
-function CreditPacks() {
+/** The live credit packs. `preview` is the landing's short form: the three smallest, without the intro and feature list. */
+export function CreditPacks({ preview = false }: { preview?: boolean } = {}) {
   const { locale, n } = useApp();
+  const imageCost = useSite()?.costs.imageStandard ?? 0;
   const [state, setState] = useState<{ tiers: CreditTier[]; voice: { credits: number; seconds: number } | null } | null | "error">(null);
   useEffect(() => {
     let live = true;
@@ -101,29 +103,32 @@ function CreditPacks() {
   const best = state.tiers.find((t) => t.badge === "best_value")?.id;
   return (
     <>
-      <p className="center-heading" style={{ marginTop: 0 }}>{pick(locale,
+      {!preview && <p className="center-heading" style={{ marginTop: 0 }}>{pick(locale,
         `کردیت برای همهٔ ابزارها است: صدا، چت، تصویر و موسیقی.${voice ? ` هر صدای تا ${n(voice.seconds)} ثانیه‌ای ${n(voice.credits)} کردیت مصرف می‌کند.` : ""} خرید یک‌باره است و تمدید خودکار ندارد.`,
         `Credits work across every tool: voice, chat, images and music.${voice ? ` Each voice clip up to ${voice.seconds}s uses ${voice.credits} credits.` : ""} One-time purchase, no auto-renewal.`,
         `Credits gelten für alle Werkzeuge.${voice ? ` Ein Sprachclip bis ${voice.seconds}s kostet ${voice.credits} Credits.` : ""}`,
-        `Krediler tüm araçlarda geçerlidir.${voice ? ` ${voice.seconds} sn'ye kadar her ses ${voice.credits} kredi kullanır.` : ""}`)}</p>
+        `Krediler tüm araçlarda geçerlidir.${voice ? ` ${voice.seconds} sn'ye kadar her ses ${voice.credits} kredi kullanır.` : ""}`)}</p>}
       <div className="pricing-grid">
-        {state.tiers.map((t) => {
+        {(preview ? [...state.tiers].sort((a, b) => a.creditsAmount - b.creditsAmount).slice(0, 3) : state.tiers).map((t) => {
+          const images = imageCost > 0 ? Math.floor(t.creditsAmount / imageCost) : 0;
           const clips = voice ? Math.floor(t.creditsAmount / voice.credits) : 0;
           const list = t.discountPercent > 0 ? Math.round(t.priceToman / (1 - t.discountPercent / 100)) : null;
           return (
             <article key={t.id} className={`panel plan-card ${t.id === best ? "recommended" : ""}`}>
               {t.id === best && <span className="recommended-tag">{pick(locale, "به‌صرفه‌ترین", "BEST VALUE", "BESTER WERT", "EN AVANTAJLI")}</span>}
-              <span className="icon-chip orange"><Icon name="AudioLines" size={27} /></span>
-              <h2>{n(t.creditsAmount)} {pick(locale, "کردیت", "credits", "Credits", "kredi")}</h2>
+              {!preview && <span className="icon-chip orange"><Icon name="AudioLines" size={27} /></span>}
+              {preview ? <h3>{n(t.creditsAmount)} {pick(locale, "کردیت", "credits", "Credits", "kredi")}</h3> : <h2>{n(t.creditsAmount)} {pick(locale, "کردیت", "credits", "Credits", "kredi")}</h2>}
               {list && <del>{n(list)} {pick(locale, "تومان", "Toman", "Toman", "Toman")}</del>}
               <strong className="plan-price">{n(t.priceToman)} {pick(locale, "تومان", "Toman", "Toman", "Toman")}</strong>
-              {clips > 0 && <small>{pick(locale, `حدود ${n(clips)} صدای ${n(voice!.seconds)} ثانیه‌ای`, `About ${clips} voice clips of ${voice!.seconds}s`, `Etwa ${clips} Sprachclips à ${voice!.seconds}s`, `Yaklaşık ${clips} adet ${voice!.seconds} sn ses`)}</small>}
-              <Link href="/credits" className={`btn full ${t.id === best ? "primary" : ""}`}>{pick(locale, "خرید کردیت", "Buy credits", "Credits kaufen", "Kredi satın al")}<Icon name="ArrowLeft" size={17} /></Link>
-              <ul>
+              {preview
+                ? images > 0 && <small>{pick(locale, `حدود ${n(images)} تصویر${clips > 0 ? ` یا ${n(clips)} صدای کوتاه` : ""}`, `About ${images} images${clips > 0 ? ` or ${clips} short voice clips` : ""}`, `Etwa ${images} Bilder${clips > 0 ? ` oder ${clips} kurze Sprachclips` : ""}`, `Yaklaşık ${images} görsel${clips > 0 ? ` veya ${clips} kısa ses` : ""}`)}</small>
+                : clips > 0 && <small>{pick(locale, `حدود ${n(clips)} صدای ${n(voice!.seconds)} ثانیه‌ای`, `About ${clips} voice clips of ${voice!.seconds}s`, `Etwa ${clips} Sprachclips à ${voice!.seconds}s`, `Yaklaşık ${clips} adet ${voice!.seconds} sn ses`)}</small>}
+              <Link href="/credits" className={`btn full ${t.id === best ? "primary" : ""}`}>{pick(locale, "خرید کردیت", "Buy credits", "Credits kaufen", "Kredi satın al")}<Icon name={locale === "fa" ? "ArrowLeft" : "ArrowRight"} size={17} /></Link>
+              {!preview && <ul>
                 {t.discountPercent > 0 && <li><Icon name="Check" size={16} />{pick(locale, `${n(t.discountPercent)}٪ تخفیف`, `${t.discountPercent}% off`, `${t.discountPercent}% Rabatt`, `%${t.discountPercent} indirim`)}</li>}
                 <li><Icon name="Check" size={16} />{pick(locale, "قابل استفاده در صدا، چت، تصویر و موسیقی", "Use for voice, chat, images and music", "Für Stimme, Chat, Bilder und Musik", "Ses, sohbet, görsel ve müzikte kullanılır")}</li>
                 <li><Icon name="Check" size={16} />{pick(locale, "خرید یک‌باره؛ بدون تمدید خودکار", "One-time purchase; no automatic renewal", "Einmaliger Kauf; keine automatische Verlängerung", "Tek seferlik satın alma; otomatik yenileme yok")}</li>
-              </ul>
+              </ul>}
             </article>
           );
         })}

@@ -1,10 +1,11 @@
 "use client";
 import Link from "@/components/site-link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "./providers";
 import { Button, Icon } from "./ui";
 import { useShell } from "./live-shell-context";
 import { fill, type WelcomeData } from "@/lib/live-app";
+import { takeLandingGoal } from "@/lib/landing-intent";
 
 /** The design's option icons for the main site's onboarding ids. */
 const ICONS: Record<string, string> = {
@@ -30,6 +31,8 @@ export function LiveOnboarding() {
   // A first visit resumes where it stopped; editing a finished one starts from the first question.
   const [step, setStep] = useState(finished ? 0 : Math.min(initial.step, 3));
   const [goals, setGoals] = useState(initial.answers.goals);
+  // The door picked on the landing answers the goal question in advance; it can still be changed.
+  useEffect(() => { const goal = takeLandingGoal(); if (goal) setGoals((g) => (g.length ? g : [goal])); }, []);
   const [persona, setPersona] = useState(initial.answers.persona);
   const [intent, setIntent] = useState(initial.answers.intent);
   const [chosen, setChosen] = useState(initial.recommendations[0]?.id ?? null);
