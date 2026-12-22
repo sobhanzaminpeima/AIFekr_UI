@@ -21,6 +21,8 @@ test("failures recommend the relevant action in Persian and English", () => {
   expect(mediaFailure(403, { requiresUpgrade: true })).toBe("plan");
   expect(mediaFailure(429, {})).toBe("rate_limited");
   expect(mediaFailure(503, {})).toBe("disabled");
+  expect(mediaFailure(503, { code: "IMAGE_NOT_SAVED" })).toBe("not_saved");
+  expect(failureGuidance("not_saved", true)).toContain("کردیتی کم نشد");
   expect(mediaFailure(422, {})).toBe("invalid_input");
   expect(mediaFailure(502, {})).toBe("provider");
   expect(failureGuidance("provider", false)).toContain("before resubmitting");
