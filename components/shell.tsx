@@ -25,7 +25,11 @@ const nav: [string, TranslationKey, string][] = [
   ["/fit/dashboard", "fit", "Dumbbell"],
 ];
 export function Preferences() {
-  const { locale, setLocale, theme, setTheme, t } = useApp();
+  const { locale, setLocale, themeChoice, setTheme, t } = useApp();
+  const themes = { light: ["Sun", "روشن", "Light", "Hell", "Açık"], dark: ["Moon", "تاریک", "Dark", "Dunkel", "Koyu"], auto: ["Monitor", "خودکار", "Automatic", "Automatisch", "Otomatik"] } as const;
+  const order = ["light", "dark", "auto"] as const;
+  const choice = order.find((c) => c === themeChoice) ?? "auto";
+  const themeName = `${t("theme")}: ${themes[choice][{ fa: 1, en: 2, de: 3, tr: 4 }[locale] as 1]}`;
   return (
     <div className="preferences">
       <select
@@ -40,10 +44,11 @@ export function Preferences() {
       </select>
       <button
         className="icon-btn"
-        aria-label={t("theme")}
-        onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+        aria-label={themeName}
+        title={themeName}
+        onClick={() => setTheme(order[(order.indexOf(choice) + 1) % order.length])}
       >
-        <Icon name={theme === "dark" ? "Sun" : "Moon"} size={18} />
+        <Icon name={themes[choice][0]} size={18} />
       </button>
     </div>
   );
@@ -486,7 +491,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
                 ["/accounting", "BookOpen", "حسابداری", "Accounting"],
                 ["/voice", "AudioLines", "استودیوی صدا", "Voice Studio"],
                 ["/create", "Sparkles", "ابزارهای خلاقیت", "Creative tools"],
-                ["/#all-tools", "LayoutGrid", "همه ماژول‌ها", "All modules"],
+                ["/features", "LayoutGrid", "همه ماژول‌ها", "All modules"],
               ].map(([url, icon, a, b]) => (
                 <Link href={url} key={url}>
                   <Icon name={icon} size={18} />

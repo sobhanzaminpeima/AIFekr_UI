@@ -405,7 +405,7 @@
 .ccx-page{
   --bg:transparent;--surface-0:rgba(20,21,26,.72);--surface-1:rgba(25,27,33,.78);--surface-2:rgba(33,35,43,.82);--surface-3:#2b2e38;--surface-raised:rgba(20,21,26,.8);
   --border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.16);--text-primary:#f5f5f7;--text-secondary:#c3c5ce;--text-muted:#9a9ca8;
-  --primary:#ff6b00;--brand-500:#ff6b00;--brand-600:#f25f00;--brand-gradient:linear-gradient(135deg,#ff8a32,#ff6b00 55%,#e25400);
+  --primary:#ff6b00;--brand-500:#ff6b00;--brand-600:#f25f00;--brand-gradient:linear-gradient(135deg,#cc4a05,#c2410c 55%,#a93609);
   --suite-accent:#ff8a32;--suite-tint:#ff6b0012;--module-accent:#ff8a32;
   position:relative;padding:84px clamp(14px,2.2vw,34px) calc(32px + env(safe-area-inset-bottom));font-size:15px;line-height:1.7;color:var(--x-text)
 }

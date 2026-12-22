@@ -1,0 +1,52 @@
+/* Loaded last. 1) White text on brand orange, both themes: AA needs the deeper
+   end of the brand scale. 2) Light theme: the accents and surfaces that were
+   written for the dark look only. */
+
+.reference-workspace .btn.primary,
+.ccx-page .btn.primary, .ccx-page .btn-primary,
+.ccx-page .module-tabs a.selected, .ccx-page .module-tabs a[aria-current=page],
+.ccx-page .suite-sidebar nav a.selected,
+.ccx-newchat, .ccx-newchat-top { background: var(--brand-gradient); }
+.trd-tf button.on, .trd-tabs button.on { background: #c2410c; }
+
+:root[data-theme="light"] {
+  --accent-text: #a83c00;
+}
+[data-theme="light"] .reference-workspace { --reference-orange: var(--accent-text); --reference-surface: #fff; --reference-edge: #35201628; }
+[data-theme="light"] .ccx { --x-hi: var(--accent-text); --x-muted: #4f525b; }
+[data-theme="light"] .ccx-page { --primary: #c2410c; --text-muted: #4f525b; --suite-accent: var(--accent-text); --module-accent: var(--accent-text); }
+[data-theme="light"] .business-suite { --suite-accent: var(--accent-text); --suite-tint: #a83c000d; }
+[data-theme="light"] .accounting-suite { --suite-accent: #1f6259; --suite-tint: #1f62590d; }
+
+/* The room photo sits behind headings: keep it as a hint, not a backdrop for text. */
+[data-theme="light"] .ccx-room { opacity: .12; filter: sepia(.25) brightness(1.6); }
+[data-theme="light"] .ccx-room::after { background: none; }
+
+[data-theme="light"] .ccx-tabbar [aria-current=page] { color: var(--accent-text); }
+[data-theme="light"] :is(.v2-studio-badge, .v2-studio-chips > span, .v2-studio-chips button:hover) { color: var(--accent-text); }
+[data-theme="light"] .module-tabs a.selected { color: var(--module-accent, var(--accent-text)); }
+[data-theme="light"] .ccx-page .module-tabs a.selected, [data-theme="light"] .ccx-page .module-tabs a[aria-current=page] { color: #fff; }
+[data-theme="light"] .factory-tools > a:hover, [data-theme="light"] .factory-pro > button:hover { background: #0000000a; }
+[data-theme="light"] .trd-paper { background: #f5a36b1f; border-color: #aa421555; }
+[data-theme="light"] .trd-pw-pay { color: #fff; }
+[data-theme="light"] .trd-sig-none { border-color: #35201640; }
+[data-theme="light"] .trd-sig-levels div { background: #35201608; }
+[data-theme="light"] :is(.journey-flow button.selected strong, .journey-copilot strong) { color: var(--accent-text); }
+[data-theme="light"] .ccx .cc-tile :is(p, small) { color: #4f525b; opacity: 1; }
+[data-theme="light"] .ccx-page .suite-ai-button { color: #8f3300; }
+[data-theme="light"] .app-footer { color: var(--text-secondary); }
+/* Shadows meant to lift light text off a dark photo turn into smudges on a light page. */
+[data-theme="light"] .ccx-room { background-color: transparent; }
+[data-theme="light"] .ccx .cc-hero :is(h1, p) { text-shadow: none; }
+[data-theme="light"] .ccx .cc-composer { box-shadow: 0 24px 50px -30px #b5651d80, inset 0 1px 0 #fff; }
+[data-theme="light"] :is(.v2-dl dd.good, .v2-profit dd.good, .v2-pill.good, .v2-health b.good, .v2-table td.good, .v2-cs-score.good, .v2-cs-score.great, .trd-tier.pro) { color: #17693b; }
+[data-theme="light"] :is(.v2-dl dd.bad, .v2-pill.bad, .v2-health b.bad, .v2-table td.bad, .v2-cs-score.weak, .v2-cs-score.poor) { color: #b3261e; }
+[data-theme="light"] :is(.v2-pill.warn, .v2-health b.warn) { color: #875000; }
+[data-theme="light"] .v2-pill.info { color: #5b3fc4; }
+/* The funnel's lighter hues are too bright for white text in either theme. */
+.v2-funnel li { background: linear-gradient(90deg, hsl(var(--h) 65% 27%), hsl(calc(var(--h) - 12) 65% 28%)); }
+.ccx .cc-landing .cc-classic { color: var(--x-text); }
+[data-theme="light"] .ccx-page .chat-composer { box-shadow: 0 18px 40px -26px #b5651d80; }
+[data-theme="light"] .settings-account-banner p { opacity: 1; }
+.chat-organizer > small { opacity: 1; color: var(--text-secondary); }
+[data-theme="dark"] .ccx .cc-hero p { color: #f1f1f4; }

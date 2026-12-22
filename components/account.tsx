@@ -434,7 +434,7 @@ export function Checkout({ path }: { path: string }) {
   );
 }
 export function Settings() {
-  const { fa, t, theme, setTheme, failure, setFailure, locale, tl } = useApp();
+  const { fa, t, themeChoice, setTheme, failure, setFailure, locale, tl } = useApp();
   const [tab, setTab] = useState("profile");
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -497,7 +497,7 @@ export function Settings() {
             e.preventDefault();
             setBusy(true);
             try {
-              await save({ name, email, locale, theme });
+              await save({ name, email, locale, theme: themeChoice });
               setDirty(false);
               toast.success(t("success"));
             } catch {
@@ -565,18 +565,19 @@ export function Settings() {
             <>
               <Preferences />
               <div className="theme-options">
-                {["dark", "light"].map((s) => (
+                {["light", "dark", "auto"].map((s) => (
                   <button
                     type="button"
-                    className={theme === s ? "selected" : ""}
+                    className={themeChoice === s ? "selected" : ""}
+                    aria-pressed={themeChoice === s}
                     key={s}
                     onClick={() => {
                       setTheme(s);
                       setDirty(true);
                     }}
                   >
-                    <Icon name={s === "dark" ? "Moon" : "Sun"} size={25} />
-                    {t(s as "dark")}
+                    <Icon name={s === "dark" ? "Moon" : s === "light" ? "Sun" : "Monitor"} size={25} />
+                    {s === "auto" ? tl("خودکار", "Automatic") : t(s as "dark")}
                   </button>
                 ))}
               </div>

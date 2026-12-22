@@ -18,7 +18,10 @@ toast.error = ((message: Parameters<typeof rawToastError>[0], data?: Parameters<
 type Context = {
   locale: Locale;
   setLocale: (v: Locale) => void;
+  /** The theme on screen: "light" or "dark". */
   theme: string;
+  /** What the visitor picked: "light", "dark", or "auto" (follows the device). */
+  themeChoice: string;
   setTheme: (v: string) => void;
   t: (k: TranslationKey) => string;
   fa: boolean;
@@ -44,7 +47,9 @@ export function Providers({ children, initialLocale }: { children: React.ReactNo
   const live = initialLocale !== undefined;
   const [locale, setLocale] = useState<Locale>(initialLocale ?? "fa");
   toastLang = locale;
-  const [theme, setTheme] = useState("dark");
+  const [themeChoice, setThemeChoice] = useState("auto");
+  const [deviceLight, setDeviceLight] = useState(false);
+  const theme = themeChoice === "auto" ? (deviceLight ? "light" : "dark") : themeChoice;
   const [credits, setCredits] = useState(1240);
   const [items, setItems] = useState<GeneratedItem[]>([]);
   const [failure, setFailure] = useState(false);
@@ -55,12 +60,17 @@ export function Providers({ children, initialLocale }: { children: React.ReactNo
       const s = JSON.parse(localStorage.getItem("aifekr-ui") || "{}");
       if (!live && ["fa", "en", "de", "tr"].includes(s.locale)) setLocale(s.locale);
       const classicTheme = live ? localStorage.getItem("theme") : null;
-      if (classicTheme === "light" || classicTheme === "dark") setTheme(classicTheme);
-      else if (s.theme) setTheme(s.theme);
+      if (["light", "dark", "auto"].includes(classicTheme || "")) setThemeChoice(classicTheme!);
+      else if (["light", "dark", "auto"].includes(s.theme)) setThemeChoice(s.theme);
       if (typeof s.credits === "number") setCredits(s.credits);
       if (Array.isArray(s.items)) setItems(s.items);
     } catch {}
+    const device = window.matchMedia("(prefers-color-scheme: light)");
+    const follow = () => setDeviceLight(device.matches);
+    follow();
+    device.addEventListener("change", follow);
     setLoaded(true);
+    return () => device.removeEventListener("change", follow);
   }, []);
   useEffect(() => {
     if (!loaded) return;
@@ -70,9 +80,9 @@ export function Providers({ children, initialLocale }: { children: React.ReactNo
     if (loaded)
       localStorage.setItem(
         "aifekr-ui",
-        JSON.stringify({ locale, theme, credits, items }),
+        JSON.stringify({ locale, theme: themeChoice, credits, items }),
       );
-  }, [locale, theme, credits, items, loaded]);
+  }, [locale, theme, themeChoice, credits, items, loaded]);
   const t = (key: TranslationKey) => translate(locale, key);
   return (
     <AppContext.Provider
@@ -88,12 +98,13 @@ export function Providers({ children, initialLocale }: { children: React.ReactNo
           else location.reload();
         } : setLocale,
         theme,
+        themeChoice,
         setTheme: live ? (next) => {
           // Shared with the classic design's theme switcher.
           try { localStorage.setItem("theme", next); } catch {}
           document.cookie = `theme=${next}; path=/; max-age=31536000`;
-          setTheme(next);
-        } : setTheme,
+          setThemeChoice(next);
+        } : setThemeChoice,
         t,
         fa: locale === "fa",
         tl: (f, e) => pairText(locale, f, e),

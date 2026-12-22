@@ -7,6 +7,8 @@ import "./workspace-reference.css";
 import "./command-center.css";
 import "./estate-v2.css";
 import "./trade.css";
+import "./landing.css";
+import "./light-theme.css";
 import { Providers } from "@/components/providers";
 import type { Locale } from "@/lib/i18n";
 export const metadata: Metadata = {
@@ -18,6 +20,9 @@ export const metadata: Metadata = {
 };
 // Same viewport as the classic site.
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#0a0a0f" };
+// Sets the theme before the first paint, so a light visitor never sees a dark flash.
+// Same rule as components/providers.tsx: saved choice first, otherwise the device's setting.
+const THEME_SCRIPT = `try{var t=localStorage.getItem("theme");if(!/^(light|dark|auto)$/.test(t||""))t=(JSON.parse(localStorage.getItem("aifekr-ui")||"{}")||{}).theme;if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t}catch(e){}`;
 const LOCALES: Locale[] = ["fa", "en", "de", "tr"];
 export default async function RootLayout({
   children,
@@ -38,6 +43,7 @@ export default async function RootLayout({
         `}</Script>
       </head>}
       <body>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {live && <>
           <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5KPJ94DJ" height="0" width="0" style={{display:"none",visibility:"hidden"}} title="Google Tag Manager" /></noscript>
           <Script src="https://www.googletagmanager.com/gtag/js?id=G-PEZ7X47VRX" strategy="afterInteractive" />

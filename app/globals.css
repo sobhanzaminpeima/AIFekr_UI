@@ -17,7 +17,8 @@
   --brand-700: #c2410c;
   --brand-800: #9a3412;
   --brand-900: #7c2d12;
-  --brand-gradient: linear-gradient(135deg, #ff8a3d, #ea580c 45%, #c2410c);
+  /* Carries white text on buttons, so it stays at 4.5:1 or better along its whole length. */
+  --brand-gradient: linear-gradient(135deg, #cc4a05, #c2410c 45%, #a93609);
   --brand-glow: 0 0 0 1px #f9731659, 0 8px 32px -8px #ea580c8c;
   --bg: #0b0c10;
   --surface-0: #101217;
@@ -55,6 +56,17 @@
   --blue: #216788;
   --lime: #4c6818;
   --orange: #aa4215;
+  /* Names some modules read with a dark fallback; without a light value they stay dark. */
+  --surface: var(--surface-1);
+  --text: var(--text-primary);
+  --muted: var(--text-muted);
+  --accent: var(--primary);
+  --line: var(--border-strong);
+  --soft: var(--surface-2);
+  --bg-primary: var(--surface-1);
+  --bg-secondary: var(--surface-2);
+  --x-card: #fff;
+  --x-dim: #5a5c66;
   color-scheme: light;
 }
 * {
