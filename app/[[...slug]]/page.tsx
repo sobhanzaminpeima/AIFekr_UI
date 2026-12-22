@@ -42,7 +42,7 @@ const siteData = cache(async (path: string): Promise<SiteData | null> => {
   const res = await fetchFrame(`${MAIN}/api/public/site?lang=${encodeURIComponent(lang)}&path=${encodeURIComponent(path)}`, { cache:"no-store", headers: visitorIp(await headers()) });
   // Never fall back to demo content on aifekr.com; the error page is shown instead.
   if (!res.ok) throw new Error(`Site content unavailable (${res.status})`);
-  return (await res.json()) as SiteData;
+  return { ...((await res.json()) as SiteData), signedIn: (await cookies()).has("token") };
 });
 
 /**

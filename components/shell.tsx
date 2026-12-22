@@ -518,17 +518,26 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           <Link href="/learn">{tl("آکادمی", "Academy")}</Link>
           <Link href="/fit">FIT</Link>
           <Link href="/guides">{t("help")}</Link><WebAppInstallButton variant="footer"/>
-          <div className="public-mobile-preferences"><Preferences/><Link href="/login">{t('login')}</Link></div>
+          <div className="public-mobile-preferences"><Preferences/>{live?.signedIn ? <Link href="/home">{tl("میز کار من", "My workspace")}</Link> : <Link href="/login">{t('login')}</Link>}</div>
         </nav>
         <div>
           <Preferences />
-          <Link href="/login" className="login-link">
-            {t("login")}
-          </Link>
-          <Link href="/register" className="btn primary">
-            {t("start")}
-            <Icon name="ArrowUpLeft" size={16} />
-          </Link>
+          {live?.signedIn ? (
+            <Link href="/home" className="btn primary">
+              {tl("میز کار من", "My workspace")}
+              <Icon name="ArrowUpLeft" size={16} />
+            </Link>
+          ) : (
+            <>
+              <Link href="/login" className="login-link">
+                {t("login")}
+              </Link>
+              <Link href="/register" className="btn primary">
+                {t("start")}
+                <Icon name="ArrowUpLeft" size={16} />
+              </Link>
+            </>
+          )}
           <button
             onClick={() => setOpen(!open)}
             className="icon-btn menu-btn"

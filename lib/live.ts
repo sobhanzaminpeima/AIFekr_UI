@@ -17,6 +17,8 @@ export type AuthData = {
 };
 export type SiteData = {
   lang: Locale;
+  /** The visitor has a session cookie: public pages offer "continue" instead of sign-in. Set by this app, not the main site. */
+  signedIn?: boolean;
   /** Growth module of this path, for the same module_viewed events as the classic site. */
   growthModule: string | null;
   seo: { metadata: Record<string, unknown>; jsonLd: Record<string, unknown>[] } | null;
