@@ -47,14 +47,55 @@ const VOICE_ERRORS: Record<string, Tx> = {
   ADMIN_REQUIRED: ["نیاز به دسترسی مدیر", "Admin access required", "Admin-Zugriff nötig", "Yönetici erişimi gerekli"],
   PROVIDER_UNAUTHORIZED: ["کلید ElevenLabs معتبر نیست یا دسترسی ندارد (403).", "The ElevenLabs key is invalid or lacks access (403).", "ElevenLabs-Schlüssel ungültig oder ohne Zugriff (403).", "ElevenLabs anahtarı geçersiz veya yetkisiz (403)."],
   STORAGE_NOT_CONFIGURED: ["ذخیره‌سازی خصوصی تنظیم نشده است.", "Private storage is not configured.", "Privater Speicher nicht eingerichtet.", "Özel depolama ayarlı değil."],
+  KEY_NAME_TAKEN: ["کلیدی با این نام هست؛ نام دیگری بنویسید.", "A key with this name exists; choose another name.", "Dieser Name ist schon vergeben.", "Bu adda bir anahtar var; başka bir ad seçin."],
+  KEY_IN_USE: ["این کلید در حال استفاده است؛ اول کلید دیگری را فعال کنید.", "This key is in use; switch to another one first.", "Dieser Schlüssel wird benutzt; zuerst einen anderen aktivieren.", "Bu anahtar kullanımda; önce başka birine geçin."],
+  APPROVED_MODEL_REQUIRED: ["این حساب مدل‌های تأییدشدهٔ سایت را ندارد.", "This account does not offer the approved models.", "Dieses Konto bietet die freigegebenen Modelle nicht.", "Bu hesap onaylı modelleri sunmuyor."],
   INVALID_JSON: ["JSON پیشرفته معتبر نیست.", "The advanced JSON is invalid.", "Erweitertes JSON ungültig.", "Gelişmiş JSON geçersiz."],
 };
+
+/** Named ElevenLabs keys: add one, switch between them, remove an unused one. Keys are write-only. */
+function VoiceKeys({ keys, busy, act }: { keys: Row[]; busy: boolean; act: (body: Record<string, unknown>, done?: string) => Promise<boolean> }) {
+  const { tx } = useT();
+  const [name, setName] = useState("");
+  const [secret, setSecret] = useState("");
+  const [removing, setRemoving] = useState<Row | null>(null);
+  const label = (k: Row) => k.name ?? tx(["کلید اصلی (قبلی)", "Original key", "Ursprünglicher Schlüssel", "İlk anahtar"]);
+  return (
+    <section className="panel">
+      <h3>{tx(["کلیدهای ElevenLabs", "ElevenLabs keys", "ElevenLabs-Schlüssel", "ElevenLabs anahtarları"])}</h3>
+      <p className="fine-print">{tx(["هر بار یک کلید فعال است. وقتی سهمیهٔ یکی تمام شد، دیگری را فعال کنید؛ کلیدهای دیگر پاک نمی‌شوند.", "One key is active at a time. When its quota runs out, switch to another; the rest are kept.", "Immer ist ein Schlüssel aktiv. Ist sein Kontingent leer, wechseln Sie; die anderen bleiben.", "Aynı anda tek anahtar etkindir. Kotası bitince diğerine geçin; ötekiler silinmez."])}</p>
+      <ul className="voice-keys">
+        {keys.map((k) => (
+          <li key={k.id} className="row-between">
+            <strong><bdi>{label(k)}</bdi></strong>
+            {k.active
+              ? <span className="badge">{tx(["فعال", "Active", "Aktiv", "Etkin"])}</span>
+              : <span className="domain-actions">
+                  <Button disabled={busy} onClick={() => void act({ action: "activateKey", id: k.id }, tx(["کلید فعال شد", "Key activated", "Schlüssel aktiviert", "Anahtar etkinleştirildi"]))}>{tx(["فعال کن", "Use this key", "Verwenden", "Bunu kullan"])}</Button>
+                  {k.name && <Button disabled={busy} onClick={() => setRemoving(k)}>{tx(["حذف", "Remove", "Entfernen", "Kaldır"])}</Button>}
+                </span>}
+          </li>
+        ))}
+      </ul>
+      <form className="domain-fields" onSubmit={(e) => { e.preventDefault(); void act({ action: "addKey", name: name.trim(), secret: secret.trim() }, tx(["کلید اضافه و فعال شد", "Key added and activated", "Schlüssel hinzugefügt und aktiviert", "Anahtar eklendi ve etkinleştirildi"])).then((done) => { if (done) { setName(""); setSecret(""); } }); }}>
+        <label>{tx(["نام کلید", "Key name", "Name", "Anahtar adı"])}<input required minLength={2} maxLength={60} dir="auto" value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label>{tx(["کلید API؛ بعد از ثبت نمایش داده نمی‌شود", "API key; never shown after saving", "API-Schlüssel; wird nie angezeigt", "API anahtarı; kaydedince gösterilmez"])}<input required minLength={10} type="password" autoComplete="new-password" dir="ltr" value={secret} onChange={(e) => setSecret(e.target.value)} /></label>
+        <div className="domain-actions span-2"><Button type="submit" variant="primary" disabled={busy}><Icon name="Plus" size={15} />{tx(["بررسی، افزودن و فعال‌سازی", "Check, add and activate", "Prüfen, hinzufügen, aktivieren", "Denetle, ekle ve etkinleştir"])}</Button></div>
+      </form>
+      {removing && (
+        <Modal title={tx(["حذف کلید", "Remove key", "Schlüssel entfernen", "Anahtarı kaldır"])} onClose={() => setRemoving(null)}>
+          <p>{tx(["این کلید از سایت پاک می‌شود و برگشت ندارد:", "This key is removed from the site for good:", "Dieser Schlüssel wird endgültig entfernt:", "Bu anahtar siteden kalıcı olarak kaldırılır:"])} <bdi>{label(removing)}</bdi></p>
+          <div className="domain-actions"><Button variant="primary" disabled={busy} onClick={() => void act({ action: "removeKey", id: removing.id }, tx(["کلید حذف شد", "Key removed", "Schlüssel entfernt", "Anahtar kaldırıldı"])).then((done) => { if (done) setRemoving(null); })}>{tx(["بله، حذف کن", "Yes, remove", "Ja, entfernen", "Evet, kaldır"])}</Button></div>
+        </Modal>
+      )}
+    </section>
+  );
+}
 
 export function LiveVoiceStudioAdmin() {
   const { n, i, tx } = useT();
   const [data, setData] = useState<Row | null>(null);
   const [s, setS] = useState<Policy | null>(null);
-  const [secret, setSecret] = useState("");
   const [advanced, setAdvanced] = useState("");
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState("");
@@ -83,7 +124,11 @@ export function LiveVoiceStudioAdmin() {
         const bad = d.health?.failures > 0;
         setTest({ ok: !bad, text: bad ? `${found}. ${tx(["اما آخرین ساخت صدا ناموفق بود", "But the last generation failed", "Aber die letzte Erzeugung schlug fehl", "Ancak son üretim başarısız oldu"])}: ${providerReason(d.health.code, i)}` : found, detail: bad ? d.health.detail : null });
       }
-      else { setSecret(""); await load(); if (done) toast.success(done); }
+      else {
+        await load();
+        const q = d.quota?.limit != null ? ` · ${tx(["سهمیه", "Quota", "Kontingent", "Kota"])}: ${n(d.quota.used ?? 0)} / ${n(d.quota.limit)}` : "";
+        if (done) toast.success(done + q);
+      }
       return true;
     } catch (e) {
       const text = err(e instanceof Error ? e.message : "REQUEST_FAILED");
@@ -122,18 +167,19 @@ export function LiveVoiceStudioAdmin() {
         <div className="panel stat"><span>{tx(["تولیدها / کردیت مصرفی", "Jobs / credits charged", "Jobs / verbrauchte Credits", "İşler / harcanan kredi"])}</span><strong>{n(data.totals._count)} / {n(data.totals._sum.chargedCredits || 0)}</strong></div>
       </div>
       <section className="panel">
-        <div className="row-between"><h3>{tx(["آمادگی اتصال", "Readiness", "Bereitschaft", "Hazırlık"])}</h3><Button disabled={busy} onClick={() => void act({ action: "test", ...(secret ? { secret } : {}) })}><Icon name="PlugZap" size={15} />{tx(["تست اتصال و دریافت صداها/مدل‌ها", "Test connection & load voices/models", "Verbindung testen & Stimmen laden", "Bağlantıyı test et ve sesleri al"])}</Button></div>
+        <div className="row-between"><h3>{tx(["آمادگی اتصال", "Readiness", "Bereitschaft", "Hazırlık"])}</h3><Button disabled={busy} onClick={() => void act({ action: "test" })}><Icon name="PlugZap" size={15} />{tx(["تست اتصال و دریافت صداها/مدل‌ها", "Test connection & load voices/models", "Verbindung testen & Stimmen laden", "Bağlantıyı test et ve sesleri al"])}</Button></div>
         {test && <p className={test.ok ? "green" : "red-text"} role={test.ok ? "status" : "alert"}><Icon name={test.ok ? "CheckCircle2" : "AlertCircle"} size={16} /> {test.text}{test.detail && <><br /><bdi dir="ltr">{test.detail}</bdi></>}</p>}
         {!test && data.health?.failures > 0 && <p className="red-text" role="alert"><Icon name="AlertCircle" size={16} /> {tx(["آخرین ساخت صدا ناموفق بود", "The last generation failed", "Die letzte Erzeugung schlug fehl", "Son üretim başarısız oldu"])}: {providerReason(data.health.code, i)}{data.health.detail && <><br /><bdi dir="ltr">{data.health.detail}</bdi></>}</p>}
         <p className="fine-print">{tx(["این دکمه هیچ صدایی تولید نمی‌کند و هزینه‌ای ندارد. خطای ۴۰۳ یا نبود ذخیره‌سازی خصوصی مانع فعال‌سازی است.", "This button never synthesises audio and costs nothing. A 403 or missing private storage blocks activation.", "Dieser Knopf erzeugt nie Audio und kostet nichts. 403 oder fehlender Speicher verhindert die Aktivierung.", "Bu düğme ses üretmez ve ücretsizdir. 403 veya eksik depolama etkinleştirmeyi engeller."])}</p>
       </section>
+
+      <VoiceKeys keys={data.keys ?? []} busy={busy} act={act} />
 
       <section className="panel">
         <h3>{tx(["تنظیمات و نسخهٔ تعرفه", "Settings and pricing version", "Einstellungen und Preisversion", "Ayarlar ve tarife sürümü"])} · v{s.version}</h3>
         <div className="domain-fields">
           <label className="gc-switch"><input type="checkbox" checked={!!s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />{tx(["تولید فعال است", "Generation enabled", "Generierung aktiv", "Üretim açık"])}</label>
           <label className="gc-switch"><input type="checkbox" checked={!!s.paidAccess} onChange={(e) => setS({ ...s, paidAccess: e.target.checked })} />{tx(["دسترسی برای هر مشتری با خرید موفق (از کردیت)", "Open to every customer with a completed purchase (from credits)", "Für alle Kunden mit Kauf (aus Credits)", "Satın alımı olan her müşteriye açık (krediden)"])}</label>
-          <label className="span-2">{tx(["کلید جدید ElevenLabs — خالی یعنی بدون تغییر؛ هرگز نمایش داده نمی‌شود", "New ElevenLabs key — blank keeps the current one; never shown", "Neuer ElevenLabs-Schlüssel — leer = unverändert; nie angezeigt", "Yeni ElevenLabs anahtarı — boş = değişmez; asla gösterilmez"])}<input type="password" autoComplete="new-password" dir="ltr" value={secret} onChange={(e) => setSecret(e.target.value)} /></label>
           <label>{tx(["کردیت هر بازه", "Credits per interval", "Credits pro Intervall", "Aralık başına kredi"])}<input type="number" min={1} max={10000} dir="ltr" value={s.creditsPerInterval} onChange={(e) => setS({ ...s, creditsPerInterval: Number(e.target.value) })} /></label>
           <label>{tx(["بازهٔ صورتحساب (ثانیه)", "Billing interval (seconds)", "Abrechnungsintervall (s)", "Hesaplama aralığı (sn)"])}<select value={s.billingInterval} onChange={(e) => setS({ ...s, billingInterval: Number(e.target.value) })}><option value={30}>30</option><option value={20}>20</option></select></label>
           {LIMITS.map(([k, l]) => <label key={k}>{tx(l)}<input type="number" dir="ltr" value={s[k]} onChange={(e) => setS({ ...s, [k]: Number(e.target.value) })} /></label>)}
@@ -172,7 +218,7 @@ export function LiveVoiceStudioAdmin() {
       {confirmSave && (
         <Modal title={tx(["ثبت نسخهٔ جدید تنظیمات", "Save a new settings version", "Neue Einstellungsversion speichern", "Yeni ayar sürümünü kaydet"])} onClose={() => setConfirmSave(null)}>
           {confirmSave.length ? <><p>{tx(["این تغییرات روی قیمت یا دسترسی همهٔ کاربران اثر دارد:", "These changes affect pricing or access for every user:", "Diese Änderungen betreffen Preise oder Zugang aller Nutzer:", "Bu değişiklikler tüm kullanıcıların fiyat veya erişimini etkiler:"])}</p><ul className="usage-changes" dir="ltr">{confirmSave.map((c) => <li key={c}>{c}</li>)}</ul></> : <p>{tx(["قیمت و دسترسی تغییری نکرده؛ فقط سقف‌ها و مدل‌ها ذخیره می‌شوند.", "Pricing and access are unchanged; only limits and models are saved.", "Preise und Zugang unverändert; nur Limits und Modelle.", "Fiyat ve erişim değişmedi; yalnızca sınırlar ve modeller kaydedilir."])}</p>}
-          <div className="domain-actions"><Button variant="primary" disabled={busy} onClick={() => { const next = merged(); if (next) void act({ action: "settings", settings: next, ...(secret ? { secret } : {}) }, tx(["نسخهٔ جدید ذخیره شد", "New version saved", "Neue Version gespeichert", "Yeni sürüm kaydedildi"])).then((done) => { if (done) setConfirmSave(null); }); }}>{tx(["بله، ذخیره کن", "Yes, save", "Ja, speichern", "Evet, kaydet"])}</Button></div>
+          <div className="domain-actions"><Button variant="primary" disabled={busy} onClick={() => { const next = merged(); if (next) void act({ action: "settings", settings: next }, tx(["نسخهٔ جدید ذخیره شد", "New version saved", "Neue Version gespeichert", "Yeni sürüm kaydedildi"])).then((done) => { if (done) setConfirmSave(null); }); }}>{tx(["بله، ذخیره کن", "Yes, save", "Ja, speichern", "Evet, kaydet"])}</Button></div>
         </Modal>
       )}
       {review && (
