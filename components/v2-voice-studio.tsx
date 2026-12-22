@@ -22,6 +22,7 @@ type Model = { id: string; name: string; languages: { id: string; name: string }
 type Voice = { id: string; name: string; preview: string | null; labels: Record<string, string> };
 type Choice = { voiceId: string; modelId: string; settings: Settings };
 export type VoiceStudioData = {
+  outage?: boolean;
   access?: { planAllowed: boolean; storageReady: boolean; trialRemaining?: number; trialMaxSeconds?: number };
   policy: VoicePolicy & { trialFree?: boolean };
   catalog: { models: Model[]; voices: Voice[] } | null;
@@ -104,6 +105,7 @@ export function VoiceStudioV2({ v }: { v: VoiceStudioCtx }) {
   const reserved = freeSample ? 0 : creditsFor(policy.maxDurationSeconds || 60, policy, modelId || undefined);
   const a = data.access;
   const blocked = !policy.enabled ? err("VOICE_STUDIO_DISABLED")
+    : data.outage ? err("VOICE_TEMPORARILY_UNAVAILABLE")
     : a && !a.planAllowed && !(a.trialRemaining ?? 0) ? err(policy.paidAccess ? "CREDITS_TO_CONTINUE" : "PLAN_REQUIRED")
     : !text.trim() ? "اول متن گویندگی را بنویس."
     : !choice.voiceId ? "یک گوینده انتخاب کن."

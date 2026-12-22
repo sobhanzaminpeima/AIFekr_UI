@@ -78,7 +78,7 @@ export function useFactory() {
   const lang = shell?.lang ?? "fa";
   const copy = shell?.factory ?? null;
   const f = useCallback((en: string, values?: Record<string, string | number>) => fill(copy?.[en] ?? LOCAL_COPY[lang]?.[en] ?? en, values ?? {}), [copy, lang]);
-  const err = useCallback((code: string) => (FAILURES[code] ? f(FAILURES[code]) : `${f("Operation failed")} (${code})`), [f]);
+  const err = useCallback((code: string) => (FAILURES[code] ? f(FAILURES[code]) : f("Operation failed")), [f]);
   const [active, setActive, ready] = useLocalState<string>("aifekr-factory-active", "");
   const [project, setProject] = useState<Project | null>(null);
   const [loadError, setLoadError] = useState("");

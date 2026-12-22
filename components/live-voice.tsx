@@ -39,6 +39,8 @@ type Data = {
   policy: VoicePolicy & {trialFree?:boolean};
   catalog: { models: Model[]; voices: Voice[] } | null;
   catalogError: string | null;
+  /** The outside voice service is down; new jobs are refused before credits are reserved. */
+  outage?: boolean;
   credits: number;
   projects: Project[];
   presets: Preset[];
@@ -55,7 +57,8 @@ export function useVoice() {
   const lang = shell?.lang ?? "fa";
   const copy = shell?.voice ?? null;
   const k = useCallback((en: string, values?: Record<string, string | number>) => fill(copy?.strings[en] ?? en, values ?? {}), [copy]);
-  const err = (code: string) => copy?.errors[code] ?? `${k("Action failed")}: ${code}`;
+  // An unknown code is our problem, not the customer's: they get a plain sentence, never the code.
+  const err = (code: string) => copy?.errors[code] ?? copy?.errors.REQUEST_FAILED ?? k("Action failed");
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState("");
   const [active, setActive] = useLocalState<string>("aifekr-voice-active", "");
@@ -123,7 +126,7 @@ function Notices({ v, offline }: { v: VoiceCtx; offline?: boolean }) {
         <BuyCreditsInline optional={(a.trialRemaining ?? 0) > 0} need={(data.credits ?? 0) + 1} balance={data.credits ?? 0} returnPath="/voice-studio" perMinute={Math.min(data.policy.creditsPerInterval, ...Object.values(data.policy.modelCreditsPerInterval ?? {})) * (60 / data.policy.billingInterval)} />
       )}
       {data.policy.enabled && a && !a.storageReady && banner("storage", err("PRIVATE_STORAGE_REQUIRED"))}
-      {data.catalogError && banner("catalog", err(data.catalogError), "AlertCircle")}
+      {data.outage ? banner("outage", err("VOICE_TEMPORARILY_UNAVAILABLE"), "AlertCircle") : data.catalogError && banner("catalog", err(data.catalogError), "AlertCircle")}
       {offline && banner("offline", k("You are offline. Your text is kept on this device."), "WifiOff")}
     </>
   );
@@ -467,6 +470,7 @@ function GenerateView({ v }: { v: VoiceCtx }) {
   const reserved = freeSample ? 0 : creditsFor(policy.maxDurationSeconds, policy, model?.id);
   const a = data!.access;
   const blockedReason = !policy.enabled ? err("VOICE_STUDIO_DISABLED")
+    : data!.outage ? err("VOICE_TEMPORARILY_UNAVAILABLE")
     : a && !a.planAllowed && !(a.trialRemaining ?? 0) ? err(policy.paidAccess ? "CREDITS_TO_CONTINUE" : "PLAN_REQUIRED")
     : !text.trim() ? k("Write the narration text first.")
     : !choice.voiceId ? k("Choose a voice from the voice list.")
@@ -733,6 +737,7 @@ export function QuickVoice() {
   const reserve = !policy || freeSample ? 0 : creditsFor(max, policy, model?.id);
   const tooLong = !!text.trim() && estimatedSeconds(text, language) > max;
   const blocked = !data ? "" : !policy?.enabled ? v.err("VOICE_STUDIO_DISABLED")
+    : data.outage || data.catalogError ? v.err("VOICE_TEMPORARILY_UNAVAILABLE")
     : data.access && !data.access.planAllowed && !(data.access.trialRemaining ?? 0) && data.credits < reserve ? v.err("INSUFFICIENT_CREDITS")
     : !model || !voiceId ? tl("ساخت صدا الان در دسترس نیست؛ کمی بعد دوباره امتحان کن.", "Voice generation is not available right now.")
     : tooLong ? tl(`متن برای یک بار ساخت بلند است (حداکثر حدود ${n(max)} ثانیه). متن کوتاه‌تر بنویس یا از حالت حرفه‌ای استفاده کن.`, `Too long for one take (about ${max}s max). Shorten it or use Pro mode.`)
@@ -778,7 +783,7 @@ export function QuickVoice() {
           : freeSample ? tl("این صدا رایگان است (نمونهٔ هدیه).", "This one is free (gift sample).")
           : tl(`حدود ${n(seconds)} ثانیه · هزینه: ${n(cost)} کردیت · موجودی: ${n(data.credits)} کردیت`, `About ${seconds}s · cost ${cost} credits · balance ${data.credits}`)}
       </p>
-      {blocked && <p className="orange-text" role="alert">{blocked} {data.credits < reserve && <Link href="/credits">{tl("خرید کردیت", "Buy credits")}</Link>}</p>}
+      {blocked && <p className="orange-text" role="alert">{blocked} {!data.outage && !data.catalogError && data.credits < reserve && <Link href="/credits">{tl("خرید کردیت", "Buy credits")}</Link>}</p>}
       <div className="domain-actions">
         <Button disabled={!!blocked || !text.trim() || working} onClick={() => void make()}>{working ? <Icon name="LoaderCircle" size={16} className="spin" /> : <Icon name="AudioLines" size={16} />}{working ? tl("در حال ساخت…", "Making…") : tl("بساز", "Make")}</Button>
         <Link className="btn" href="/voice-studio">{tl("حالت حرفه‌ای", "Pro mode")}</Link>
