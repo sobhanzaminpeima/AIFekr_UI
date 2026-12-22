@@ -3,6 +3,7 @@ import Link from "@/components/site-link";
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "./providers";
 import { Button, Empty, Icon } from "./ui";
+import { providerReason } from "@/lib/provider-reason";
 
 /**
  * Logs & monitoring and system status on aifekr.com, read-only:
@@ -78,16 +79,24 @@ export function LiveAdminLogs() {
   );
 }
 
+type Health = { id: string; name: string; failures: number; code: string | null; httpStatus: number | null; detail: string | null; lastFailureAt: string | null; lastSuccessAt: string | null; failing?: boolean };
+type Speech = { state: "ok" | "failing" | "not_configured"; code: string | null; httpStatus: number | null; detail: string | null; quota: { used: number; limit: number } | null; last: Health | null };
 type Integration = { key: string; name: string; required: boolean; test?: string; configured: boolean; missing: string[]; mode?: string };
-type System = { process: { uptimeSeconds: number; memoryRssMb: number; heapUsedMb: number; nodeVersion: string }; database: { ok: boolean; latencyMs: number | null; error: string | null }; integrations: Integration[]; recentErrors: { id: string; level: string; source: string; message: string; createdAt: string }[]; checkedAt: string };
+type System = { process: { uptimeSeconds: number; memoryRssMb: number; heapUsedMb: number; nodeVersion: string }; database: { ok: boolean; latencyMs: number | null; error: string | null }; speech?: Speech | null; providers?: Health[]; integrations: Integration[]; recentErrors: { id: string; level: string; source: string; message: string; createdAt: string }[]; checkedAt: string };
 
 export function LiveAdminSystem() {
-  const { n, tx, time } = useTx();
+  const { n, i, tx, time } = useTx();
   const [data, setData] = useState<System | null>(null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => { setFailed(false); try { const r = await fetch("/api/admin/system", { credentials: "include" }); if (!r.ok) throw Error(); setData(await r.json()); } catch { setFailed(true); } }, []);
   useEffect(() => { void load(); }, [load]);
   const uptime = (s: number) => { const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return (d ? n(d) + tx(["ر ", "d ", "T ", "g "]) : "") + n(h) + tx(["س ", "h ", "h ", "s "]) + n(m) + tx(["د", "m", "m", "dk"]); };
+  const speech = data?.speech;
+  const badge = (x: Integration): [string, string] => {
+    if (x.key === "voice_tts" && speech && speech.state !== "not_configured") return speech.state === "ok" ? ["green", tx(["سالم", "Working", "Funktioniert", "Çalışıyor"])] : ["red", tx(["خطا دارد", "Failing", "Fehler", "Hata veriyor"])];
+    // A key being present is not proof that the service works, so this no longer says "connected".
+    return x.configured ? ["", tx(["تنظیم شده", "Configured", "Eingerichtet", "Yapılandırıldı"])] : x.required ? ["red", tx(["الزامی؛ تنظیم نشده", "Required, not set", "Pflicht, fehlt", "Zorunlu, eksik"])] : ["", tx(["اختیاری؛ تنظیم نشده", "Optional, not set", "Optional, fehlt", "İsteğe bağlı, eksik"])];
+  };
   const missingRequired = data?.integrations.filter((x) => x.required && !x.configured) ?? [];
   return (
     <>
@@ -110,13 +119,31 @@ export function LiveAdminSystem() {
       <div className="tool-grid">
         {data?.integrations.map((x) => (
           <article className="panel admin-integration" key={x.key}>
-            <div className="row-between"><h3>{x.name}</h3><span className={"badge " + (x.configured ? "green" : x.required ? "red" : "")}>{x.configured ? tx(["متصل", "Configured", "Eingerichtet", "Yapılandırıldı"]) : x.required ? tx(["الزامی؛ تنظیم نشده", "Required, not set", "Pflicht, fehlt", "Zorunlu, eksik"]) : tx(["اختیاری؛ تنظیم نشده", "Optional, not set", "Optional, fehlt", "İsteğe bağlı, eksik"])}</span></div>
+            <div className="row-between"><h3>{x.name}</h3><span className={"badge " + badge(x)[0]}>{badge(x)[1]}</span></div>
+            {x.key === "voice_tts" && speech?.state === "failing" && <p role="alert">{providerReason(speech.code, i)}{speech.httpStatus ? <> · <bdi dir="ltr">HTTP {speech.httpStatus}</bdi></> : null}{speech.detail && <><br /><bdi dir="ltr">{speech.detail}</bdi></>}</p>}
+            {x.key === "voice_tts" && speech?.quota && <small>{tx(["سهمیهٔ مصرف‌شده", "Quota used", "Kontingent genutzt", "Kullanılan kota"])}: {n(speech.quota.used)} / {n(speech.quota.limit)}</small>}
+            {x.key === "voice_tts" && speech?.last?.lastSuccessAt && <small>{tx(["آخرین ساخت موفق", "Last successful generation", "Letzte erfolgreiche Erzeugung", "Son başarılı üretim"])}: {time(speech.last.lastSuccessAt)}</small>}
             {x.mode && <small>{tx(["حالت", "Mode", "Modus", "Mod"])}: <bdi dir="ltr">{x.mode}</bdi></small>}
             {x.missing.length > 0 && <small>{tx(["تنظیمات لازم", "Needed settings", "Benötigte Einstellungen", "Gerekli ayarlar"])}: <bdi dir="ltr">{x.missing.join(", ")}</bdi></small>}
             {x.test && <small dir="ltr">Test: {x.test}</small>}
           </article>
         ))}
       </div>
+      {!!data?.providers?.length && (
+        <section className="panel">
+          <h3>{tx(["آخرین نتیجهٔ هر سرویس", "Last result per provider", "Letztes Ergebnis je Anbieter", "Sağlayıcı başına son sonuç"])}</h3>
+          <div className="table-scroll"><table className="admin-finance-table">
+            <thead><tr>{[tx(["سرویس", "Provider", "Anbieter", "Sağlayıcı"]), tx(["وضعیت", "Status", "Status", "Durum"]), tx(["خطای پشت سر هم", "Failures in a row", "Fehler in Folge", "Art arda hata"]), tx(["علت", "Reason", "Grund", "Neden"]), tx(["آخرین خطا", "Last failure", "Letzter Fehler", "Son hata"])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <tbody>{data.providers.map((p) => <tr key={p.id}>
+              <td>{p.name}</td>
+              <td><span className={"badge " + (p.failing ? "red" : p.failures ? "amber" : "green")}>{p.failing ? tx(["خطا دارد", "Failing", "Fehler", "Hata veriyor"]) : p.failures ? tx(["ناپایدار", "Unstable", "Instabil", "Kararsız"]) : tx(["سالم", "Working", "Funktioniert", "Çalışıyor"])}</span></td>
+              <td>{n(p.failures)}</td>
+              <td>{p.code ? providerReason(p.code, i) : "—"}{p.detail && <small dir="ltr">{p.detail}</small>}</td>
+              <td>{p.lastFailureAt ? time(p.lastFailureAt) : "—"}</td>
+            </tr>)}</tbody>
+          </table></div>
+        </section>
+      )}
       <section className="panel">
         <div className="row-between"><h3>{tx(["آخرین خطاها", "Latest errors", "Neueste Fehler", "Son hatalar"])}</h3><Link className="text-link" href="/admin/logs">{tx(["همهٔ لاگ‌ها", "All logs", "Alle Protokolle", "Tüm kayıtlar"])} ↗</Link></div>
         {data?.recentErrors.length ? data.recentErrors.map((e) => <div className="activity-item" key={e.id}><Icon name="TriangleAlert" size={16} /><div><strong dir="ltr">{e.source}</strong><p dir="ltr">{e.message}</p><p>{time(e.createdAt)}</p></div></div>) : data && <p className="fine-print">{tx(["خطایی ثبت نشده است.", "No errors recorded.", "Keine Fehler protokolliert.", "Kayıtlı hata yok."])}</p>}

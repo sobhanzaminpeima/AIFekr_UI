@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "./providers";
 import { Button, Empty, Icon, Modal } from "./ui";
+import { providerReason } from "@/lib/provider-reason";
 
 /**
  * Admin voice pages on aifekr.com:
@@ -24,7 +25,7 @@ function useT() {
 async function api<T = Row>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, { ...init, credentials: "include", headers: { "Content-Type": "application/json" } });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(Error(d.code || d.error || "HTTP_" + r.status), { code: d.code || d.error });
+  if (!r.ok) throw Object.assign(Error(d.code || d.error || "HTTP_" + r.status), { code: d.code || d.error, detail: d.detail ?? null, httpStatus: d.httpStatus ?? null });
   return d as T;
 }
 
@@ -50,7 +51,7 @@ const VOICE_ERRORS: Record<string, Tx> = {
 };
 
 export function LiveVoiceStudioAdmin() {
-  const { n, tx } = useT();
+  const { n, i, tx } = useT();
   const [data, setData] = useState<Row | null>(null);
   const [s, setS] = useState<Policy | null>(null);
   const [secret, setSecret] = useState("");
@@ -61,7 +62,8 @@ export function LiveVoiceStudioAdmin() {
   const [note, setNote] = useState("");
   const [ok, setOk] = useState(false);
   const [confirmSave, setConfirmSave] = useState<string[] | null>(null);
-  const err = (code: string) => (VOICE_ERRORS[code] ? tx(VOICE_ERRORS[code]) : code);
+  const [test, setTest] = useState<{ ok: boolean; text: string; detail?: string | null } | null>(null);
+  const err = (code: string) => (VOICE_ERRORS[code] ? tx(VOICE_ERRORS[code]) : providerReason(code, i));
   const load = useCallback(async () => {
     const d = await api("/api/admin/voice-studio", { cache: "no-store" });
     setData(d); setS(d.settings);
@@ -70,12 +72,24 @@ export function LiveVoiceStudioAdmin() {
   useEffect(() => { void load().catch((e) => toast.error(err(e.message))); }, [load]); // eslint-disable-line react-hooks/exhaustive-deps
   async function act(body: Record<string, unknown>, done?: string) {
     setBusy(true);
+    if (body.action === "test") setTest(null);
     try {
       const d = await api("/api/admin/voice-studio", { method: "POST", body: JSON.stringify(body) });
-      if (body.action === "test") { setData((p) => (p ? { ...p, catalog: d } : p)); toast.success(tx(["اتصال برقرار است؛ صداها و مدل‌ها دریافت شد.", "Connected; voices and models loaded.", "Verbunden; Stimmen und Modelle geladen.", "Bağlandı; sesler ve modeller alındı."])); }
+      if (body.action === "test") {
+        setData((p) => (p ? { ...p, catalog: d } : p));
+        const quota = d.quota?.limit != null ? ` · ${tx(["سهمیه", "Quota", "Kontingent", "Kota"])}: ${n(d.quota.used ?? 0)} / ${n(d.quota.limit)}` : "";
+        const found = tx(["اتصال برقرار است", "Connected", "Verbunden", "Bağlandı"]) + ` · ${n(d.voices.length)} ${tx(["صدا", "voices", "Stimmen", "ses"])} · ${n(d.models.length)} ${tx(["مدل", "models", "Modelle", "model"])}${quota}`;
+        // The free check cannot prove that speech works, so a failing last generation is reported here too.
+        const bad = d.health?.failures > 0;
+        setTest({ ok: !bad, text: bad ? `${found}. ${tx(["اما آخرین ساخت صدا ناموفق بود", "But the last generation failed", "Aber die letzte Erzeugung schlug fehl", "Ancak son üretim başarısız oldu"])}: ${providerReason(d.health.code, i)}` : found, detail: bad ? d.health.detail : null });
+      }
       else { setSecret(""); await load(); if (done) toast.success(done); }
       return true;
-    } catch (e) { toast.error(err(e instanceof Error ? e.message : "REQUEST_FAILED")); return false; } finally { setBusy(false); }
+    } catch (e) {
+      const text = err(e instanceof Error ? e.message : "REQUEST_FAILED");
+      if (body.action === "test") { const x = e as { detail?: string | null; httpStatus?: number | null }; setTest({ ok: false, text: text + (x.httpStatus ? ` · HTTP ${x.httpStatus}` : ""), detail: x.detail }); } else toast.error(text);
+      return false;
+    } finally { setBusy(false); }
   }
   function merged(): Policy | null {
     if (!s) return null;
@@ -109,6 +123,8 @@ export function LiveVoiceStudioAdmin() {
       </div>
       <section className="panel">
         <div className="row-between"><h3>{tx(["آمادگی اتصال", "Readiness", "Bereitschaft", "Hazırlık"])}</h3><Button disabled={busy} onClick={() => void act({ action: "test", ...(secret ? { secret } : {}) })}><Icon name="PlugZap" size={15} />{tx(["تست اتصال و دریافت صداها/مدل‌ها", "Test connection & load voices/models", "Verbindung testen & Stimmen laden", "Bağlantıyı test et ve sesleri al"])}</Button></div>
+        {test && <p className={test.ok ? "green" : "red-text"} role={test.ok ? "status" : "alert"}><Icon name={test.ok ? "CheckCircle2" : "AlertCircle"} size={16} /> {test.text}{test.detail && <><br /><bdi dir="ltr">{test.detail}</bdi></>}</p>}
+        {!test && data.health?.failures > 0 && <p className="red-text" role="alert"><Icon name="AlertCircle" size={16} /> {tx(["آخرین ساخت صدا ناموفق بود", "The last generation failed", "Die letzte Erzeugung schlug fehl", "Son üretim başarısız oldu"])}: {providerReason(data.health.code, i)}{data.health.detail && <><br /><bdi dir="ltr">{data.health.detail}</bdi></>}</p>}
         <p className="fine-print">{tx(["این دکمه هیچ صدایی تولید نمی‌کند و هزینه‌ای ندارد. خطای ۴۰۳ یا نبود ذخیره‌سازی خصوصی مانع فعال‌سازی است.", "This button never synthesises audio and costs nothing. A 403 or missing private storage blocks activation.", "Dieser Knopf erzeugt nie Audio und kostet nichts. 403 oder fehlender Speicher verhindert die Aktivierung.", "Bu düğme ses üretmez ve ücretsizdir. 403 veya eksik depolama etkinleştirmeyi engeller."])}</p>
       </section>
 
