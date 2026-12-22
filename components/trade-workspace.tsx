@@ -402,11 +402,15 @@ export function TradeWorkspace({ demo = false }: { demo?: boolean }) {
       <div className="trd-grid">
         <aside className="trd-watch" aria-label="دیده‌بان بازار">
           <h3>{tl("دیده‌بان بازار", "Market watch")}</h3>
-          <ul>{rows.map((r) => (
-            <li key={r.symbol}><button className={r.symbol === symbol ? "on" : ""} onClick={() => setSymbol(r.symbol)}>
+          <ul>{rows.map((r) => {
+            const rf = demo ? null : tradeFreshness({ lastBarT: r.asOf ? Date.parse(r.asOf) : null, interval, cls: r.class, now: clock });
+            const old = !!rf && !rf.usable;
+            return (
+            <li key={r.symbol}><button className={`${r.symbol === symbol ? "on" : ""}${old ? " old" : ""}`} onClick={() => setSymbol(r.symbol)}>
               <span className="sym"><b>{r.symbol}</b><small>{r.label}</small></span><Spark values={r.spark} />
-              <span className="px">{(() => { const rf = demo ? null : tradeFreshness({ lastBarT: r.asOf ? Date.parse(r.asOf) : null, interval, cls: r.class, now: clock }); return <b className={rf && !rf.usable ? "stale" : undefined} title={rf && !rf.usable ? freshnessLabel(rf.state) : undefined}>{rf?.state === "none" ? "—" : fmt(r.last, priceDp(r.symbol))}</b>; })()}<small className={(r.changePct ?? 0) >= 0 ? "pos" : "neg"}>{r.changePct == null ? "—" : `${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(2)}٪`}</small></span>
-            </button></li>))}</ul>
+              <span className="px"><b className={old ? "stale" : undefined}>{rf?.state === "none" ? "—" : fmt(r.last, priceDp(r.symbol))}</b><small className={old ? undefined : (r.changePct ?? 0) >= 0 ? "pos" : "neg"}>{r.changePct == null ? "—" : `${r.changePct >= 0 ? "+" : ""}${r.changePct.toFixed(2)}٪`}</small></span>
+              {rf && <small className="trd-when">{old && rf.state !== "none" ? `${freshnessLabel(rf.state)} · ` : ""}{asOfLabel(rf.asOf)}</small>}
+            </button></li>); })}</ul>
         </aside>
         <main className="trd-main" id="main">
           <div className="trd-chart-head"><b>{symbol}</b><span>{meta?.label}</span><span className={`trd-last${fresh.usable ? "" : " stale"}`}>{fresh.state === "none" ? "—" : fmt(last, priceDp(symbol))}</span>

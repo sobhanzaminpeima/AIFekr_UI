@@ -26,6 +26,8 @@
 .trd-watch .sym,.trd-watch .px{display:flex;flex-direction:column;line-height:1.25}
 .trd-watch .px{align-items:flex-end;font-variant-numeric:tabular-nums}
 .trd-watch small{font-size:11px;color:var(--text-muted)}
+.trd-watch .trd-when{grid-column:1/-1}
+.trd-watch li button.old .trd-spark{filter:grayscale(1);opacity:.55}
 .trd-spark{width:60px;height:20px}
 .pos{color:var(--success)!important}.neg{color:var(--danger)!important}.warn{color:var(--orange)}
 .trd-main{display:flex;flex-direction:column}
