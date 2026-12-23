@@ -2,6 +2,7 @@
 import Link from "@/components/site-link";
 import { useState } from "react";
 import { useApp } from "./providers";
+import { useShell } from "./live-shell-context";
 import { Icon } from "./ui";
 
 export function BusinessDoctorEntry(){
@@ -211,6 +212,20 @@ export const moduleDestinations = [
     ],
   },
 ] as const;
+// Listed only when the server has turned the trade module on for this user.
+const tradeDestination = {
+  href: "/trade",
+  fa: "ترید و بازارها",
+  en: "Trading & markets",
+  icon: "TrendingUp",
+  group: "business",
+  description: [
+    "نمودار، سیگنال آموزشی، اخبار اقتصادی و تمرین معامله",
+    "Charts, educational signals, economic news and practice trading",
+  ],
+  terms: "ترید بازار فارکس طلا ارز دیجیتال نمودار سیگنال معامله trade trading forex gold crypto chart signal market",
+  links: [["/trade", "نمودار و بازارها", "Charts & markets"]],
+} as const;
 const normalize = (value: string) =>
   value
     .toLowerCase()
@@ -225,9 +240,10 @@ export function ModuleDirectory({
   onNavigate?: () => void;
 }) {
   const { fa, tl } = useApp();
+  const tradeEnabled = !!useShell()?.user.tradeEnabled;
   const [query, setQuery] = useState(""),
     [group, setGroup] = useState("all");
-  const rows = moduleDestinations.filter(
+  const rows = [...moduleDestinations, ...(tradeEnabled ? [tradeDestination] : [])].filter(
     (m) =>
       (group === "all" || group === m.group) &&
       normalize(

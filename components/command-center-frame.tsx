@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "@/components/site-link";
-import { BookOpen, Bot, ChevronDown, ChevronRight, Crown, Database, FolderOpen, GraduationCap, Grid2x2, Home, LogOut, Menu, PanelLeftOpen, Play, Search, Settings, Users, Calculator, AudioLines, BarChart3, X, CreditCard, TrendingUp, MessageSquare, Trash2, Plus, MessagesSquare, Share2, Layers, Sparkles, History, UserRound } from "lucide-react";
+import { BookOpen, Bot, CandlestickChart, ChevronDown, ChevronRight, Crown, Database, FolderOpen, GraduationCap, Grid2x2, Home, LogOut, Menu, PanelLeftOpen, Play, Search, Settings, Users, Calculator, AudioLines, BarChart3, X, CreditCard, TrendingUp, MessageSquare, Trash2, Plus, MessagesSquare, Share2, Layers, Sparkles, History, UserRound } from "lucide-react";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
 import { LiveFrame, NotificationBell, useLiveCredits, useLiveProjects } from "./live-shell-widgets";
@@ -105,6 +105,8 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
     { href: "/learn", icon: GraduationCap, tone: "violet", label: tl("آموزش", "Education") },
     { href: "/student", icon: BookOpen, tone: "blue", label: tl("فضای دانشجویی", "Student workspace") },
     { href: "/accounting", icon: Calculator, tone: "slate", label: tl("حسابداری", "Accounting") },
+    // Same rule as the other sidebar: the server decides who has the trade module.
+    ...(shell.user.tradeEnabled ? [{ href: "/trade", icon: CandlestickChart, tone: "green", label: tl("ترید و بازارها", "Trading & markets") }] : []),
     { href: "/seo", icon: TrendingUp, tone: "orange", label: tl("سئو و وب‌سایت", "SEO & Website") },
     { href: "/social", icon: Share2, tone: "violet", label: tl("مدیریت شبکه‌های اجتماعی", "Social media") },
   ];

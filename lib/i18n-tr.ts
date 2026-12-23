@@ -553,6 +553,8 @@ export const TR_TEXT: Record<string, string> = {
   "Small steps": "Küçük adımlar",
   "Small steps toward a stronger you.": "Daha güçlü bir sen için küçük adımlar.",
   "Smart model access": "Akıllı model erişimi",
+  "Trading & markets": "Trading ve piyasalar",
+  "Charts, educational signals, economic news and practice trading": "Grafikler, eğitim amaçlı sinyaller, ekonomi haberleri ve deneme işlemleri",
   "Social Media": "Sosyal medya",
   "Social media and SEO workspace": "Sosyal medya ve SEO çalışma alanı",
   "Social media studio": "Sosyal medya stüdyosu",
