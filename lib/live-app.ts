@@ -22,6 +22,8 @@ export type ShellData = {
   /** Paid workspaces for the sidebar; locked ones carry the plan that opens them. */
   proTools?: { key: string; href: string; icon: string; label: string; unlocked: boolean; requiredPlan: string | null; highlight: "popular" | "new" | null; recommended: boolean }[];
   access: { crmPlanActive: boolean; hasPack: boolean; hasBusinessAccess: boolean; fitnessOnly: boolean; hideBusiness: boolean };
+  /** Only on /crm: the free trial of /lp/crm; null without one or after a purchase. */
+  crmTrial?: { state: "active" | "ended" | "denied"; expiresAt: string | null } | null;
   banners: { expired: boolean; expiresAt: string | null; trial: { endsAt: string; limited: boolean } | null };
   conversations: Conversation[];
   copy: ShellCopy;

@@ -6,6 +6,7 @@
 // tabs are in live-crm-ops.tsx and the real-estate tabs in live-crm-estate.tsx.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CrmV2Overview } from "./v2-crm";
+import { CrmTrialBar, CrmWelcome } from "./crm-trial";
 import { EstateV2Overview } from "./v2-estate";
 import { useV2 } from "./v2-kit";
 import ReactMarkdown from "react-markdown";
@@ -74,7 +75,7 @@ function useCrmState() {
     setContacts(d.contacts || []);
   }, [get]);
   useEffect(() => {
-    fetch("/api/auth/me").then((r) => r.json()).then((d) => setCrmPlan(d.user?.crmPlan || "NONE")).catch(() => setCrmPlan("NONE"));
+    fetch("/api/auth/me").then((r) => r.json()).then((d) => setCrmPlan(d.user?.crmPlan && (!d.user.crmPlanExpiry || Date.parse(d.user.crmPlanExpiry) > Date.now()) ? d.user.crmPlan : "NONE")).catch(() => setCrmPlan("NONE"));
     fetch(`/api/crm/module-access?keys=${REAL_ESTATE_MODULE_KEYS.join(",")}`).then((r) => r.json()).then((d) => setAccess(shownAccess(d.access || {}, d.industry))).catch(() => setAccess({})).finally(() => setAccessLoaded(true));
     fetch("/api/team").then((r) => r.json()).then((d) => setTeam((d.team?.members || []).map((m: TeamMember) => ({ id: m.id, name: m.name, email: m.email })))).catch(() => {});
     void loadPipelines();
@@ -104,6 +105,7 @@ export function LiveCrm({ module, view }: { module: ModuleSpec; view: ViewSpec }
 function CrmView({ view }: { view: string }) {
   const x = useCrm();
   const v2 = useV2();
+  const [newContact, setNewContact] = useState(false);
   const content =
     view === "contacts" ? <ContactsView />
     : view === "automation" ? <><AutomationOverview /><AutomationView /></>
@@ -130,6 +132,9 @@ function CrmView({ view }: { view: string }) {
     : v2 ? <><CrmV2Overview /><BoardView /></> : <BoardView />;
   return (
     <>
+      <CrmTrialBar />
+      <CrmWelcome onNewContact={() => setNewContact(true)} />
+      {newContact && <NewContactModal onClose={() => setNewContact(false)} onCreated={() => { setNewContact(false); void x.loadContacts(); }} />}
       {x.crmPlan === "NONE" && <UpgradeBanner />}
       {content}
     </>
@@ -139,23 +144,23 @@ function CrmView({ view }: { view: string }) {
 type BusinessOffer = { planCode: string; name: string; nameEn?: string | null; category: string; offers?: Record<string, { minor: number; currency: string; credits: number; days: number }> };
 
 /**
- * Shown in the business workspace to an account without a business package:
- * the published business packages with their price in the visitor's currency
+ * Shown in the business workspace to an account without a CRM plan:
+ * the published CRM packages with their price in the visitor's currency
  * (main site /api/packages), each opening the in-platform checkout.
  */
 function UpgradeBanner() {
-  const { c, lang } = useCrm();
+  const { c, lang, shell } = useCrm();
   const [plans, setPlans] = useState<BusinessOffer[] | null>(null);
   useEffect(() => {
     fetch("/api/packages", { credentials: "include", cache: "no-store" }).then((r) => (r.ok ? r.json() : { packages: [] }))
-      .then((d) => setPlans(((d.packages || []) as BusinessOffer[]).filter((p) => p.category === "BUSINESS" && p.offers && Object.keys(p.offers).length)))
+      .then((d) => setPlans(((d.packages || []) as BusinessOffer[]).filter((p) => p.planCode.startsWith("CRM_") && p.offers && Object.keys(p.offers).length)))
       .catch(() => setPlans([]));
   }, []);
   const fa = lang === "fa";
   const money = (minor: number, currency: string) => currency === "IRT" ? (lang === "fa" ? `${minor.toLocaleString("fa-IR")} تومان` : `${minor.toLocaleString("en-US")} Toman`) : new Intl.NumberFormat(lang, { style: "currency", currency }).format(minor / 100);
   return (
     <div className="panel crm-upgrade">
-      <div><strong>{c.upgrade.banner}</strong><p>{c.upgrade.bannerSub}</p></div>
+      <div><strong>{c.upgrade.banner}</strong>{shell?.crmTrial?.state !== "ended" && <p>{c.upgrade.bannerSub}</p>}</div>
       {plans === null ? <p className="muted">…</p> : (
         <div className="domain-actions">
           {plans.map((p) => {
@@ -166,7 +171,7 @@ function UpgradeBanner() {
               </a>
             );
           })}
-          <a className="btn primary" href="/plans?category=BUSINESS">{fa ? "مقایسه و خرید پکیج کسب‌وکار" : "Compare and buy a business package"}</a>
+          <a className="btn primary" href="/plans?category=BUSINESS">{fa ? "مقایسهٔ پلن‌ها" : "Compare plans"}</a>
         </div>
       )}
     </div>
@@ -479,12 +484,7 @@ function ContactsView() {
   async function addSample() {
     setSampling(true);
     try {
-      const { contact } = await api<{ contact: Contact }>("/api/crm/contacts", { name: fa ? "نمونه: سارا محمدی" : "Sample: Sara Mohammadi", company: fa ? "مشتری نمونه" : "Sample customer", status: "lead", isTest: true });
-      // A brand-new workspace has no pipeline yet: create the default one, as the board's own button does.
-      const pipeline = x.pipelines?.find((p) => p.isDefault) ?? x.pipelines?.[0]
-        ?? (await api<{ pipeline: Pipeline }>("/api/crm/pipelines", { name: c.empty.defaultPipelineName }).then((d) => d.pipeline));
-      const stage = pipeline?.stages[0];
-      if (pipeline && stage) await api("/api/crm/deals", { contactId: contact.id, pipelineId: pipeline.id, stageId: stage.id, title: fa ? "معاملهٔ نمونه" : "Sample deal", value: 0 });
+      await api("/api/crm/sample");
       await Promise.all([x.loadContacts(), x.loadPipelines()]);
     } catch (e) { toast.error((e as Error).message); } finally { setSampling(false); }
   }
@@ -507,9 +507,9 @@ function ContactsView() {
       {!contacts.length ? (
         <>
           <EmptyText text={c.empty.noContacts} />
-          {/* First result in seconds: one sample contact and deal, marked as test data so it can be hidden. */}
+          {/* First result in seconds: sample customers, deals and follow-ups, cleared again with one click. */}
           <div className="domain-actions">
-            <Button disabled={sampling} onClick={() => void addSample()}>{fa ? "ساخت مخاطب و معامله نمونه" : "Add a sample contact and deal"}</Button>
+            <Button disabled={sampling} onClick={() => void addSample()}>{fa ? "با دادهٔ نمونه امتحان کن" : "Try with sample data"}</Button>
           </div>
         </>
       ) : !filtered.length ? <EmptyText text={s("No contacts match your search")} /> : (

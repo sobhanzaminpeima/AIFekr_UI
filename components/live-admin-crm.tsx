@@ -13,7 +13,8 @@ import { Empty, Icon } from "./ui";
 type Tx = [string, string, string, string];
 type Owner = { id: string; name: string | null; email: string | null; phone: string | null; plan: string; crmPlan: string };
 type Workspace = { ownerId: string; owner: Owner | null; count: number; statuses: Record<string, number>; lastCreatedAt: string };
-type Data = { totalContacts: number; totalWorkspaces: number; workspaces: Workspace[] };
+type Trial = { user: { id: string; name: string | null; email: string | null; phone: string | null } | null; startedAt: string; expiresAt: string; active: boolean; bought: string | null };
+type Data = { trials?: { active: number; total: number; bought: number; trials: Trial[] }; totalContacts: number; totalWorkspaces: number; workspaces: Workspace[] };
 
 const STATUS: Record<string, [Tx, string]> = {
   lead: [["لید", "Lead", "Lead", "Aday"], ""],
@@ -83,6 +84,7 @@ export function LiveAdminCrm() {
           <div className="panel stat" key={a}><span>{a}</span><strong>{b === undefined ? "—" : n(b)}</strong></div>
         ))}
       </div>
+      {data?.trials && <TrialTable data={data.trials} />}
       <section className="panel data-panel">
         <div className="table-toolbar">
           <h2>{tx(["فضاهای کاری", "Workspaces", "Arbeitsbereiche", "Çalışma alanları"])}</h2>
@@ -137,5 +139,38 @@ export function LiveAdminCrm() {
         {data && !rows.length && <Empty />}
       </section>
     </div>
+  );
+}
+
+/** The free 3-day trial of /lp/crm: who is on it, when it ends, who bought a CRM plan afterwards. */
+function TrialTable({ data }: { data: NonNullable<Data["trials"]> }) {
+  const { n, locale } = useApp();
+  const i = { fa: 0, en: 1, de: 2, tr: 3 }[locale] ?? 1;
+  const tx = (c: Tx) => c[i];
+  const date = (iso: string) => new Date(iso).toLocaleString(["fa-IR", "en-GB", "de-DE", "tr-TR"][i], { dateStyle: "medium", timeStyle: "short" });
+  return (
+    <section className="panel data-panel">
+      <div className="table-toolbar">
+        <h2>{tx(["۳ روز رایگان CRM", "3-day CRM trial", "3 Tage CRM gratis", "3 günlük ücretsiz CRM"])}</h2>
+        <span className="muted">{tx(["در حال استفاده", "Running", "Laufend", "Süren"])}: {n(data.active)} · {tx(["کل", "Total", "Gesamt", "Toplam"])}: {n(data.total)} · {tx(["خریدند", "Bought", "Gekauft", "Satın aldı"])}: {n(data.bought)}</span>
+      </div>
+      {!data.trials.length ? <Empty /> : (
+        <div className="table-wrap table-scroll">
+          <table>
+            <thead><tr>{[tx(["کاربر", "User", "Benutzer", "Kullanıcı"]), tx(["شروع", "Started", "Beginn", "Başlangıç"]), tx(["پایان", "Ends", "Ende", "Bitiş"]), tx(["وضعیت", "Status", "Status", "Durum"])].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <tbody>
+              {data.trials.map((t, k) => (
+                <tr key={t.user?.id ?? k}>
+                  <td>{t.user ? <Link className="admin-user-name" href={"/admin/users/" + encodeURIComponent(t.user.id)}><span>{t.user.name || t.user.email || t.user.phone}<small dir="ltr">{t.user.email || t.user.phone || "—"}</small></span></Link> : <span className="muted">{tx(["حساب حذف‌شده", "Deleted account", "Gelöschtes Konto", "Silinmiş hesap"])}</span>}</td>
+                  <td>{date(t.startedAt)}</td>
+                  <td>{date(t.expiresAt)}</td>
+                  <td>{t.bought ? <span className="badge green">{tx(["خرید", "Bought", "Gekauft", "Satın aldı"])}: {t.bought}</span> : t.active ? <span className="badge blue">{tx(["فعال", "Active", "Aktiv", "Aktif"])}</span> : <span className="badge">{tx(["تمام شد", "Ended", "Beendet", "Bitti"])}</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   );
 }

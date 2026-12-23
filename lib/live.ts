@@ -17,6 +17,8 @@ export type AuthData = {
 };
 export type SiteData = {
   lang: Locale;
+  /** This browser opened /lp/crm, so signing up starts the free CRM trial (signed cookie, checked by the main site). */
+  crmOffer?: boolean;
   /** The visitor has a session cookie: public pages offer "continue" instead of sign-in. Set by this app, not the main site. */
   signedIn?: boolean;
   /** Growth module of this path, for the same module_viewed events as the classic site. */
@@ -54,7 +56,7 @@ export type SiteData = {
 };
 
 /** Pages this app renders on aifekr.com; must match V2_ROUTES in the main site's lib/theme/uiTheme.ts. */
-export const V2_READY = ["/", "/pricing", "/about", "/contact", "/guides", "/features", "/solutions", "/login", "/register", "/privacy", "/terms", "/security", "/ai-chat", "/ai-team", "/industry", "/start", "/fit", "/explore", "/owner/login", "/verify-certificate", "/f", "/p", "/o", "/i", "/share", "/agent", "/s"];
+export const V2_READY = ["/", "/lp/crm", "/pricing", "/about", "/contact", "/guides", "/features", "/solutions", "/login", "/register", "/privacy", "/terms", "/security", "/ai-chat", "/ai-team", "/industry", "/start", "/fit", "/explore", "/owner/login", "/verify-certificate", "/f", "/p", "/o", "/i", "/share", "/agent", "/s"];
 export function v2Ready(path: string) {
   const clean = path.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
   if (/^\/student\/(?!chat$)[^/]+$/.test(clean)) return true;

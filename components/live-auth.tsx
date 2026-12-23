@@ -70,6 +70,14 @@ const ART: Record<Locale, [string, string, string]> = {
   tr: ["BİR KIVILCIM. BİN OLASILIK.", "Büyük fikirlerin için küçük bir alan.", "Üret. Öğren. İlerle."],
 };
 
+/** Sign-up for a visitor of /lp/crm: title and line with the trial, and the line when this browser has no offer. */
+const CRM_ENTRY: Record<Locale, [string, string, string]> = {
+  fa: ["یک قدم تا ۳ روز CRM رایگان", "بدون کارت بانکی · بدون پرداخت خودکار", "بعد از ثبت‌نام مستقیم وارد CRM می‌شی."],
+  en: ["One step to 3 free CRM days", "No card · No automatic payment", "After sign-up you go straight to the CRM."],
+  de: ["Ein Schritt bis zu 3 Gratistagen CRM", "Keine Karte · Keine automatische Zahlung", "Nach der Registrierung geht es direkt ins CRM."],
+  tr: ["3 gün ücretsiz CRM'e bir adım", "Kart yok · Otomatik ödeme yok", "Kayıttan sonra doğrudan CRM'e geçersin."],
+};
+
 const TITLES: Record<Locale, { login: string; register: string }> = {
   fa: { login: "خوش برگشتی!", register: "خوش آمدی!" },
   en: { login: "Welcome back.", register: "Welcome!" },
@@ -288,7 +296,7 @@ export function LiveRegister() {
   }, [params]);
   const [form, setForm] = useState({ firstName: "", lastName: "", country: "IR", email: "", phone: "", password: "", confirmPassword: "" });
   const [registerLang, setRegisterLang] = useState<Locale>(lang);
-  const [accountType, setAccountType] = useState(accountTypeFor(planCode, packSlug ? "BUSINESS" : "PERSONAL"));
+  const [accountType, setAccountType] = useState(accountTypeFor(planCode, packSlug || params.get("entry") === "crm" ? "BUSINESS" : "PERSONAL"));
   const [showPass, setShowPass] = useState(false);
   const [loading, setLoading] = useState(false);
   const [packName, setPackName] = useState("");
@@ -296,6 +304,8 @@ export function LiveRegister() {
   const [marketingConsent, setMarketingConsent] = useState(false);
   const dialCode = auth.countries.find((c) => c.code === form.country)?.dialCode || "";
   const entryChat = params.get("entry") === "chat";
+  // From /lp/crm: a business account, only the fields sign-up needs, and straight into the CRM.
+  const entryCrm = params.get("entry") === "crm" && !planCode && !packSlug;
   const studentPlan = accountType === "STUDENT" ? auth.studentPlanCode : "";
 
   useEffect(() => {
@@ -310,11 +320,14 @@ export function LiveRegister() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return void toast.error(EMAIL_REQUIRED[lang] ?? EMAIL_REQUIRED.en);
     if (!form.password) return void toast.error(copy.errPasswordRequired);
     if (!form.phone.trim()) return void toast.error(extra.phoneRequired || extra.phoneInvalid);
-    if (form.password && form.password !== form.confirmPassword) return void toast.error(copy.errPasswordMismatch);
+    if (!entryCrm && form.password !== form.confirmPassword) return void toast.error(copy.errPasswordMismatch);
     if (form.password && form.password.length < 6) return void toast.error(copy.errPasswordShort);
     if (!agreed) return void toast.error(copy.errMustAgree);
+    // The short form has no country field: Iran, unless the number itself starts with another country code.
+    const abroad = entryCrm && /^(\+|00)(?!98)/.test(form.phone.trim().replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 1776)));
+    const country = abroad ? "" : form.country;
     let composedPhone: string;
-    try { composedPhone = registrationPhone(form.phone, form.country, dialCode); }
+    try { composedPhone = registrationPhone(form.phone, country, abroad ? "" : dialCode); }
     catch { return void toast.error(extra.phoneInvalid); }
     setLoading(true);
     try {
@@ -322,7 +335,7 @@ export function LiveRegister() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          firstName: form.firstName, lastName: form.lastName || undefined, country: form.country || undefined,
+          firstName: form.firstName, lastName: form.lastName || undefined, country: country || undefined,
           language: registerLang, selectedPlan: planCode || studentPlan || undefined, accountType,
           email: form.email.trim(), phone: composedPhone, password: form.password,
           industryPackSlug: packSlug || undefined, ref: refCode || undefined, promoCode: promoCode || undefined,
@@ -354,12 +367,12 @@ export function LiveRegister() {
 
   return (
     <AuthFrame
-      title={TITLES[lang].register}
-      subtitle={copy.subtitle}
+      title={entryCrm && site.crmOffer ? CRM_ENTRY[lang][0] : TITLES[lang].register}
+      subtitle={entryCrm ? (site.crmOffer ? CRM_ENTRY[lang][1] : CRM_ENTRY[lang][2]) : copy.subtitle}
       eyebrow={packName ? <p className="badge orange auth-pack">{copy.selectedPack} {packName}</p> : null}
     >
       <form onSubmit={submit} className="auth-register">
-        <label>
+        {!entryCrm && <><label>
           {extra.promoLabel}
           <input value={promoCode} onChange={(e) => setPromoCode(e.target.value)} maxLength={30} dir="ltr" />
           <small>{extra.promoHint}</small>
@@ -369,18 +382,18 @@ export function LiveRegister() {
           <select value={accountType} disabled={/^(STUDENT_|TEAM_|CRM_)/.test(planCode)} onChange={(e) => setAccountType(accountTypeFor(null, e.target.value))}>
             {(["FITNESS", "PERSONAL", "STUDENT", "BUSINESS"] as const).map((type) => <option key={type} value={type}>{extra.accountTypes[type]}</option>)}
           </select>
-        </label>
-        <div className="form-grid">
+        </label></>}
+        <div className={entryCrm ? undefined : "form-grid"}>
           <label>
             {copy.firstNameLabel}
             <input value={form.firstName} onChange={set("firstName")} placeholder={copy.firstNamePlaceholder} autoComplete="given-name" required />
           </label>
-          <label>
+          {!entryCrm && <label>
             {copy.lastNameLabel}
             <input value={form.lastName} onChange={set("lastName")} placeholder={copy.lastNamePlaceholder} autoComplete="family-name" />
-          </label>
+          </label>}
         </div>
-        <label>
+        {!entryCrm && <><label>
           {copy.countryLabel}
           <select value={form.country} onChange={set("country")}>
             <option value="">{copy.countryPlaceholder}</option>
@@ -394,7 +407,7 @@ export function LiveRegister() {
               <button key={l.code} type="button" aria-pressed={registerLang === l.code} className={registerLang === l.code ? "selected" : ""} onClick={() => setRegisterLang(l.code)}>{l.label}</button>
             ))}
           </div>
-        </fieldset>
+        </fieldset></>}
         <label>
           {copy.emailLabel}
           <input type="email" required aria-required="true" value={form.email} onChange={set("email")} placeholder="example@email.com" dir="ltr" autoComplete="email" />
@@ -415,7 +428,7 @@ export function LiveRegister() {
             </button>
           </span>
         </label>
-        {form.password && (
+        {form.password && !entryCrm && (
           <label>
             {copy.confirmPasswordLabel}
             <input type="password" value={form.confirmPassword} onChange={set("confirmPassword")} placeholder="••••••••" dir="ltr" autoComplete="new-password" />

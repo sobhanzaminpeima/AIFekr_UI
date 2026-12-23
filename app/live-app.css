@@ -1176,3 +1176,20 @@ a.acc-kpi:hover{transform:translateY(-2px)}
 .domain-fields>label:has(textarea){grid-column:1/-1}
 .domain-fields textarea{resize:vertical;box-sizing:border-box}
 .domain-fields ::placeholder{opacity:.45}
+
+/* CRM: free trial bar and first steps (components/crm-trial.tsx) */
+.crm-trial-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-block-end:14px;padding:10px 16px;border-radius:14px;background:#ea580c1f;border:1px solid #ea580c59;font-size:14px;line-height:1.8}
+.crm-trial-bar span{display:inline-flex;align-items:center;gap:7px}
+.crm-trial-bar.ended span{flex:1 1 260px}
+.crm-trial-bar a:not(.btn){display:inline-flex;align-items:center;min-block-size:36px;margin-inline-start:auto;color:var(--orange);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.crm-welcome{display:grid;gap:14px;margin-block-end:14px}
+.crm-welcome-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.crm-welcome-head h2{margin:0;font-size:19px;line-height:1.6}
+.crm-welcome ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px;margin:0;padding:0;list-style:none}
+.crm-welcome li button{display:flex;align-items:center;gap:11px;inline-size:100%;min-block-size:54px;padding:8px 14px;border-radius:14px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text-primary);font:inherit;font-size:15px;text-align:start;cursor:pointer}
+.crm-welcome li button.next{border-color:var(--orange)}
+.crm-welcome li i{flex:none;display:grid;place-items:center;inline-size:30px;block-size:30px;border-radius:50%;background:#ea580c2b;color:var(--orange);font-style:normal;font-weight:700}
+.crm-welcome li button.done i{background:var(--success);color:#0b0c10}
+.crm-welcome>.btn{justify-self:start}
+.crm-welcome .sr-only{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.crm-sample-clear{margin-block-end:14px}

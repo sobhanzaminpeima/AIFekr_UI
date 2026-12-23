@@ -83,6 +83,7 @@ import { EconomyOrders, LiveVideoFactoryAdmin } from "./live-admin-video-factory
 import { GamingShorts } from "./live-gaming-shorts";
 import { LiveGrowthCenter, LiveGrowthCustomer } from "./live-admin-growth-center";
 import { LiveAdminSms } from "./live-admin-sms";
+import { CrmLanding } from "./crm-landing";
 import { LiveAdminCrm } from "./live-admin-crm";
 import { LiveAdminReCatalog } from "./live-admin-re-catalog";
 import { LiveAdminConnect } from "./live-admin-connect";
@@ -233,6 +234,8 @@ function LivePlatform({ path, commandCenter }: { path: string; commandCenter: Co
   if (/^\/i\/[^/]+$/.test(path)) return <LiveInvoiceView token={decodeURIComponent(path.split("/")[2])} />;
   if (/^\/student\/[^/]+$/.test(path)) return <LiveStudentCard />;
   if (path.startsWith("/f/")) return <LiveLeadForm />;
+  // A campaign page for one product: no site menu, no footer.
+  if (path === "/lp/crm") return <CrmLanding />;
   if (path.startsWith("/p/")) return <LiveProperty id={decodeURIComponent(path.split("/")[2])} />;
   if (/^\/agent\/[^/]+$/.test(path)) return <LiveAgentSite slug={decodeURIComponent(path.split("/")[2])} />;
   if (/^\/s\/[^/]+$/.test(path)) return <LiveSharedListing token={decodeURIComponent(path.split("/")[2])} />;

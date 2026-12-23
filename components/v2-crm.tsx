@@ -18,7 +18,7 @@ const json = (url: string) => fetch(url, { credentials: "include", cache: "no-st
 const DAY = 86400000;
 const SOURCE: Record<string, [string, string]> = {
   organic: ["ارگانیک", "Organic"], instagram: ["اینستاگرام", "Instagram"], website: ["وب‌سایت", "Website"], referral: ["معرفی", "Referral"],
-  ads: ["تبلیغات", "Ads"], import: ["ورود فایل", "Import"], form: ["فرم", "Form"], whatsapp: ["واتس‌اپ", "WhatsApp"], telegram: ["تلگرام", "Telegram"], manual: ["دستی", "Manual"],
+  ads: ["تبلیغات", "Ads"], import: ["ورود فایل", "Import"], form: ["فرم", "Form"], whatsapp: ["واتس‌اپ", "WhatsApp"], telegram: ["تلگرام", "Telegram"], manual: ["دستی", "Manual"], sample: ["نمونه", "Sample"],
 };
 const DONUT = ["#ff8a32", "#8b5cf6", "#3b82f6", "#22c55e", "#94a3b8"];
 

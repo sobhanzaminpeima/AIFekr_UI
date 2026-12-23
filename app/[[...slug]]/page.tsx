@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { Platform } from "@/components/platform";
 import { SiteProvider } from "@/components/site-link";
 import GrowthTracker from "@/components/growth-tracker";
+import crmOg from "@/assets/crm-og.png";
 import { v2Ready, type SiteData } from "@/lib/live";
 import { v2App, type ShellData } from "@/lib/live-app";
 import { ShellProvider } from "@/components/live-shell-context";
@@ -42,7 +43,7 @@ const siteData = cache(async (path: string): Promise<SiteData | null> => {
   const res = await fetchFrame(`${MAIN}/api/public/site?lang=${encodeURIComponent(lang)}&path=${encodeURIComponent(path)}`, { cache:"no-store", headers: visitorIp(await headers()) });
   // Never fall back to demo content on aifekr.com; the error page is shown instead.
   if (!res.ok) throw new Error(`Site content unavailable (${res.status})`);
-  return { ...((await res.json()) as SiteData), signedIn: (await cookies()).has("token") };
+  return { ...((await res.json()) as SiteData), signedIn: (await cookies()).has("token"), crmOffer: (await cookies()).has("afk_crm_offer") };
 });
 
 /**
@@ -89,7 +90,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title, description, alternates: { canonical: "https://aifekr.com/features" } };
   }
   const data = await siteData(path);
-  return data?.seo ? toMetadata(data.seo.metadata) : {};
+  const metadata = data?.seo ? toMetadata(data.seo.metadata) : {};
+  if (path !== "/lp/crm") return metadata;
+  // The CRM page has its own share image, shipped with this app.
+  const images = [{ url: new URL(crmOg.src, "https://aifekr.com").href, width: 1200, height: 630, alt: "CRM فارسی AI فکر" }];
+  return { ...metadata, openGraph: { ...metadata.openGraph, images }, twitter: { ...metadata.twitter, images } };
 }
 
 export default async function Page({ params }: Props) {
