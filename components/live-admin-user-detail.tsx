@@ -2,6 +2,7 @@
 import Link from "@/components/site-link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { STUDENT_NOTICE } from "./live-admin-access";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
 import { Button, Empty, Icon, Modal, download } from "./ui";
@@ -340,6 +341,7 @@ function AccessForm({ user, tx, put, planNames, modules, locale, reloadModules, 
     for (const [moduleKey, enabled] of Object.entries(draft)) {
       const res = await fetch("/api/admin/users/" + encodeURIComponent(user.id) + "/module-overrides", { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ moduleKey, enabled }) });
       if (!res.ok) { ok = false; const out = await res.json().catch(() => ({})); toast.error(out.error || moduleKey); }
+      else if (moduleKey === "student.workspace" && enabled && (await res.json().catch(() => ({}))).needsPackage) toast(tx(STUDENT_NOTICE), { duration: 9000 });
     }
     if (Object.keys(draft).length) { setDraft({}); await reloadModules(); if (ok) toast.success(tx(["دسترسی ماژول‌ها ذخیره شد", "Module access saved", "Modulzugriff gespeichert", "Modül erişimi kaydedildi"])); }
     if (!Object.keys(body).length && !Object.keys(draft).length) toast(tx(["تغییری ثبت نشده است", "Nothing has changed", "Keine Änderungen", "Değişiklik yok"]));

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { toPng } from "html-to-image";
 import QRCode from "qrcode";
 import { useApp } from "./providers";
+import { inviteOffer, type InvitePackage } from "@/lib/invite-offer";
 import { Button, Empty, Icon, Modal } from "./ui";
 
 /**
@@ -35,13 +36,16 @@ async function json<T>(r: Response): Promise<T> {
 
 /* ───────────────────────── Invite tool ───────────────────────── */
 
-type InviteUser = { id: string; name: string | null; email: string | null; phone: string | null; referralCode: string | null; trialStartsAt: string | null; trialEndsAt: string | null; accountType?: string; planExpiry?: string | null };
+type InviteUser = { id: string; name: string | null; email: string | null; phone: string | null; referralCode: string | null; trialStartsAt: string | null; trialEndsAt: string | null; accountType?: string; plan?: string; planExpiry?: string | null; crmPlan?: string | null; crmPlanExpiry?: string | null; realEstatePackage?: boolean };
 type SearchUser = { id: string; name: string | null; email: string | null; phone: string | null };
+
+/** Allowing the student module is only a permission: it never changes the plan, account type or credits. */
+export const STUDENT_NOTICE: Tx = ["اجازهٔ ماژول ثبت شد. پلن، نوع حساب و اعتبار کاربر تغییر نکرد؛ فضای دانشجویی وقتی باز می‌شود که پکیج دانشجویی هم فعال باشد.", "Module permission saved. Plan, account type and credits did not change; the student workspace opens once a student package is active.", "Modulrecht gespeichert. Tarif, Kontotyp und Guthaben bleiben gleich; der Lernbereich öffnet erst mit aktivem Studentenpaket.", "Modül izni kaydedildi. Plan, hesap türü ve kredi değişmedi; öğrenci alanı ancak öğrenci paketi etkinken açılır."];
 
 const TEMPLATES: Record<Lang, string> = {
   fa: `سلام {name} عزیز 👋
 
-به AIfekr خوش اومدی! یک هفته دسترسی کامل Pro + پکیج املاک برات فعال کردیم تا خودت امتحان کنی.
+به AIfekr خوش اومدی! {offer}
 
 🔑 یوزرنیم: {username}
 🔑 پسورد موقت: {password}
@@ -53,7 +57,7 @@ const TEMPLATES: Record<Lang, string> = {
 تیم AIfekr`,
   en: `Hi {name} 👋
 
-Welcome to AIfekr! We've activated 7 days of full Pro access + the complete Real Estate package for you to try.
+Welcome to AIfekr! {offer}
 
 🔑 Username: {username}
 🔑 Temporary password: {password}
@@ -65,7 +69,7 @@ Reach out anytime with questions.
 The AIfekr Team`,
   de: `Hallo {name} 👋
 
-Willkommen bei AIfekr! Wir haben 7 Tage vollen Pro-Zugang + das komplette Immobilien-Paket für dich freigeschaltet.
+Willkommen bei AIfekr! {offer}
 
 🔑 Benutzername: {username}
 🔑 Vorläufiges Passwort: {password}
@@ -77,7 +81,7 @@ Bei Fragen sind wir für dich da.
 Das AIfekr-Team`,
   tr: `Merhaba {name} 👋
 
-AIfekr'e hoş geldin! Denemen için 7 günlük tam Pro erişimi + eksiksiz Emlak paketini etkinleştirdik.
+AIfekr'e hoş geldin! {offer}
 
 🔑 Kullanıcı adı: {username}
 🔑 Geçici şifre: {password}
@@ -88,19 +92,19 @@ Kişisel bağlantın: {link}
 Sorun olursa her zaman yazabilirsin.
 AIfekr Ekibi`,
 };
-const fill = (lang: Lang, v: { name: string; username: string; password: string; link: string }) => TEMPLATES[lang].replaceAll("{name}", v.name).replaceAll("{username}", v.username).replaceAll("{password}", v.password).replaceAll("{link}", v.link);
+const fill = (lang: Lang, v: { name: string; username: string; password: string; link: string; offer: string }) => TEMPLATES[lang].replaceAll("{offer}", v.offer).replaceAll("{name}", v.name).replaceAll("{username}", v.username).replaceAll("{password}", v.password).replaceAll("{link}", v.link);
 const LANG_LABEL: Record<Lang, string> = { fa: "فارسی", en: "English", de: "Deutsch", tr: "Türkçe" };
 
 const CARD_WIDTH = 1080;
 const CARD_HEIGHT = 1350;
-const CARD: Record<Lang, { title: string; subtitle: string; about: string; usernameLabel: string; passwordLabel: string; linkLabel: string; proBadge: string; packageBadge: string; days: string }> = {
-  fa: { title: "دعوت‌نامهٔ AiFekr", subtitle: "دسترسی کامل، آمادهٔ استفاده", about: "AiFekr پلتفرم ایجنت‌های هوش مصنوعی برای کسب‌وکارهاست — از مدیریت مشتری (CRM) و ایجنت فروش گرفته تا ایجنت صوتی تماس، تولید محتوا و مشاور قیمت‌گذاری املاک، هرکدوم ۲۴/۷ برای شما کار می‌کنن.", usernameLabel: "یوزرنیم", passwordLabel: "پسورد موقت", linkLabel: "لینک اختصاصی شما", proBadge: "Pro — ۷ روز رایگان", packageBadge: "پکیج املاک کامل", days: "روز" },
-  en: { title: "AiFekr Invitation", subtitle: "Full access, ready to use", about: "AiFekr is an AI agent platform for businesses — from CRM and a sales agent to a voice call agent, content generation, and a real-estate pricing advisor, each working for you around the clock.", usernameLabel: "Username", passwordLabel: "Temporary password", linkLabel: "Your personal link", proBadge: "Pro — 7 days free", packageBadge: "Full Real Estate Package", days: "days" },
-  de: { title: "AiFekr-Einladung", subtitle: "Voller Zugang, sofort einsatzbereit", about: "AiFekr ist eine KI-Agenten-Plattform für Unternehmen — von CRM und einem Vertriebsagenten über einen Sprach-Anrufagenten bis hin zu Content-Erstellung und einem Immobilien-Preisberater, jeder rund um die Uhr für Sie im Einsatz.", usernameLabel: "Benutzername", passwordLabel: "Vorläufiges Passwort", linkLabel: "Dein persönlicher Link", proBadge: "Pro — 7 Tage gratis", packageBadge: "Komplettes Immobilien-Paket", days: "Tage" },
-  tr: { title: "AiFekr Daveti", subtitle: "Tam erişim, kullanıma hazır", about: "AiFekr, işletmeler için bir yapay zekâ ajan platformudur — CRM ve satış ajanından sesli arama ajanına, içerik üretimine ve emlak fiyat danışmanına kadar her biri sizin için günün her saati çalışır.", usernameLabel: "Kullanıcı adı", passwordLabel: "Geçici şifre", linkLabel: "Kişisel bağlantın", proBadge: "Pro — 7 gün ücretsiz", packageBadge: "Eksiksiz Emlak Paketi", days: "gün" },
+const CARD: Record<Lang, { title: string; subtitle: string; about: string; usernameLabel: string; passwordLabel: string; linkLabel: string }> = {
+  fa: { title: "دعوت‌نامهٔ AiFekr", subtitle: "حساب شما آمادهٔ استفاده است", about: "AiFekr پلتفرم ایجنت‌های هوش مصنوعی برای کسب‌وکارهاست — از مدیریت مشتری (CRM) و ایجنت فروش گرفته تا ایجنت صوتی تماس، تولید محتوا و مشاور قیمت‌گذاری املاک، هرکدوم ۲۴/۷ برای شما کار می‌کنن.", usernameLabel: "یوزرنیم", passwordLabel: "پسورد موقت", linkLabel: "لینک اختصاصی شما" },
+  en: { title: "AiFekr Invitation", subtitle: "Your account is ready to use", about: "AiFekr is an AI agent platform for businesses — from CRM and a sales agent to a voice call agent, content generation, and a real-estate pricing advisor, each working for you around the clock.", usernameLabel: "Username", passwordLabel: "Temporary password", linkLabel: "Your personal link" },
+  de: { title: "AiFekr-Einladung", subtitle: "Dein Konto ist einsatzbereit", about: "AiFekr ist eine KI-Agenten-Plattform für Unternehmen — von CRM und einem Vertriebsagenten über einen Sprach-Anrufagenten bis hin zu Content-Erstellung und einem Immobilien-Preisberater, jeder rund um die Uhr für Sie im Einsatz.", usernameLabel: "Benutzername", passwordLabel: "Vorläufiges Passwort", linkLabel: "Dein persönlicher Link" },
+  tr: { title: "AiFekr Daveti", subtitle: "Hesabın kullanıma hazır", about: "AiFekr, işletmeler için bir yapay zekâ ajan platformudur — CRM ve satış ajanından sesli arama ajanına, içerik üretimine ve emlak fiyat danışmanına kadar her biri sizin için günün her saati çalışır.", usernameLabel: "Kullanıcı adı", passwordLabel: "Geçici şifre", linkLabel: "Kişisel bağlantın" },
 };
 
-const InviteCard = forwardRef<HTMLDivElement, { lang: Lang; name: string; username: string; password: string; link: string; trialDays: number; qr?: string; text: string }>(function InviteCard({ lang, name, username, password, link, trialDays, qr, text }, ref) {
+const InviteCard = forwardRef<HTMLDivElement, { lang: Lang; name: string; username: string; password: string; link: string; badges: string[]; footer: string; qr?: string; text: string }>(function InviteCard({ lang, name, username, password, link, badges, footer, qr, text }, ref) {
   const s = CARD[lang];
   const rtl = lang === "fa";
   const row = (label: string, value: string) => <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}><span style={{ fontSize: 15, color: "#B8B8BC" }}>{label}</span><span style={{ fontSize: 20, fontWeight: 700, color: "#fff", direction: "ltr", wordBreak: "break-all", textAlign: "right" }}>{value}</span></div>;
@@ -117,8 +121,7 @@ const InviteCard = forwardRef<HTMLDivElement, { lang: Lang; name: string; userna
         {text.trim() && <div style={{ fontSize: 15, color: "#DADADC", marginTop: 16, lineHeight: 1.8, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{text.trim()}</div>}
         <div style={{ fontSize: 26, fontWeight: 700, marginTop: 26 }}>{name}</div>
         <div style={{ display: "flex", gap: 10, marginTop: 16, flexWrap: "wrap" }}>
-          <span style={{ padding: "7px 16px", borderRadius: 999, background: "rgba(245,130,31,0.15)", border: "1px solid rgba(245,130,31,0.5)", color: "#F5821F", fontSize: 16, fontWeight: 600 }}>{s.proBadge}</span>
-          <span style={{ padding: "7px 16px", borderRadius: 999, background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.15)", color: "#fff", fontSize: 16, fontWeight: 600 }}>{s.packageBadge}</span>
+          {badges.map((b) => <span key={b} style={{ padding: "7px 16px", borderRadius: 999, background: "rgba(245,130,31,0.15)", border: "1px solid rgba(245,130,31,0.5)", color: "#F5821F", fontSize: 16, fontWeight: 600 }}>{b}</span>)}
         </div>
         <div style={{ marginTop: 28, background: "#1C1C1E", border: "1px solid rgba(245,130,31,0.35)", borderRadius: 20, padding: 24 }}>
           {row(s.usernameLabel, username)}
@@ -136,7 +139,7 @@ const InviteCard = forwardRef<HTMLDivElement, { lang: Lang; name: string; userna
       <div style={{ flex: 1 }} />
       <div style={{ zIndex: 1, borderTop: "1px solid rgba(255,255,255,0.1)", paddingTop: 20, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span style={{ fontSize: 18, fontWeight: 600, color: "#fff" }}>www.aifekr.com</span>
-        <span style={{ fontSize: 14, color: "#B8B8BC" }}>{trialDays} {s.days}</span>
+        <span style={{ fontSize: 14, color: "#B8B8BC" }}>{footer}</span>
       </div>
     </div>
   );
@@ -196,7 +199,10 @@ export function LiveInviteTool() {
 
   const username = user?.email || user?.phone || "";
   const link = user?.referralCode ? location.origin + "/register?ref=" + user.referralCode : "";
-  const trialDays = user?.trialStartsAt && user?.trialEndsAt ? Math.round((new Date(user.trialEndsAt).getTime() - new Date(user.trialStartsAt).getTime()) / 86_400_000) : 7;
+  // The text and the card say what the account really has (lib/invite-offer).
+  const [packages, setPackages] = useState<InvitePackage[]>([]);
+  useEffect(() => { fetch("/api/admin/packages", { credentials: "include" }).then((r) => r.json()).then((d) => setPackages(d.packages || [])).catch(() => {}); }, []);
+  const offer = inviteOffer(user ?? {}, lang, packages);
   useEffect(() => {
     if (!link) { setQr(undefined); return; }
     QRCode.toDataURL(link, { margin: 1, width: 240, color: { dark: "#0B0B0C", light: "#FFFFFF" } }).then(setQr).catch(() => setQr(undefined));
@@ -204,8 +210,8 @@ export function LiveInviteTool() {
   // Regenerate the text from the template unless the admin edited it by hand.
   useEffect(() => {
     if (edited || !user) return;
-    setText(fill(lang, { name: user.name || username, username, password: password || "••••••••", link }));
-  }, [lang, user, username, password, link, edited]);
+    setText(fill(lang, { name: user.name || username, username, password: password || "••••••••", link, offer: offer.line }));
+  }, [lang, user, username, password, link, offer.line, edited]);
 
   async function resetPassword() {
     if (!user) return;
@@ -220,7 +226,7 @@ export function LiveInviteTool() {
     if (!user) return;
     setAsk(null); setBusy("student");
     try {
-      const d = await json<{ user?: Partial<InviteUser> }>(await fetch("/api/admin/users/" + encodeURIComponent(user.id) + "/module-overrides", { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ moduleKey: "student.workspace", enabled: true }) }));
+      const d = await json<{ user?: Partial<InviteUser> }>(await fetch("/api/admin/users/" + encodeURIComponent(user.id) + "/student", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ days: 90 }) }));
       setUser((c) => (c ? { ...c, ...d.user } : c));
       toast.success(tx(["پکیج دانشجویی فعال شد", "Student package activated", "Studentenpaket aktiviert", "Öğrenci paketi etkinleştirildi"]));
     } catch (e) { toast.error(e instanceof Error ? e.message : "FAILED"); } finally { setBusy(""); }
@@ -314,7 +320,7 @@ export function LiveInviteTool() {
             <h3>{tx(["پیش‌نمایش کارت دعوت", "Invite card preview", "Kartenvorschau", "Kart önizlemesi"])}</h3>
             <div className="invite-card-frame" dir="ltr" style={{ width: CARD_WIDTH * scale, height: CARD_HEIGHT * scale }}>
               <div style={{ position: "absolute", top: 0, left: 0, width: CARD_WIDTH, height: CARD_HEIGHT, transform: `scale(${scale})`, transformOrigin: "top left" }}>
-                <InviteCard ref={cardRef} lang={lang} name={user.name || username} username={username} password={password || "••••••••"} link={link} trialDays={trialDays} qr={qr} text={text} />
+                <InviteCard ref={cardRef} lang={lang} name={user.name || username} username={username} password={password || "••••••••"} link={link} badges={offer.badges} footer={offer.footer} qr={qr} text={text} />
               </div>
             </div>
             <Button variant="primary" disabled={busy === "card"} onClick={() => void downloadCard()}><Icon name="Download" size={16} />{tx(["دانلود کارت (PNG)", "Download card (PNG)", "Karte laden (PNG)", "Kartı indir (PNG)"])}</Button>
@@ -437,7 +443,8 @@ function CustomerOverrides() {
     const prev = m.override;
     setMods((l) => l && l.map((x) => (x.key === m.key ? { ...x, override: value } : x)));
     const r = await fetch(`/api/admin/users/${encodeURIComponent(sel.id)}/module-overrides`, { method: "PATCH", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ moduleKey: m.key, enabled: value }) }).catch(() => null);
-    if (!r?.ok) { toast.error(tx(["ذخیره نشد؛ تغییر برگردانده شد", "Not saved; change reverted", "Nicht gespeichert; zurückgesetzt", "Kaydedilmedi; geri alındı"])); setMods((l) => l && l.map((x) => (x.key === m.key ? { ...x, override: prev } : x))); }
+    if (!r?.ok) { toast.error(tx(["ذخیره نشد؛ تغییر برگردانده شد", "Not saved; change reverted", "Nicht gespeichert; zurückgesetzt", "Kaydedilmedi; geri alındı"])); setMods((l) => l && l.map((x) => (x.key === m.key ? { ...x, override: prev } : x))); return; }
+    if ((await r.json().catch(() => ({}))).needsPackage) toast(tx(STUDENT_NOTICE), { duration: 9000 });
   }
   const OPTIONS: [boolean | null, Tx][] = [[true, ["فعال", "On", "An", "Açık"]], [null, ["پیش‌فرض پک", "Pack default", "Paket-Standard", "Paket varsayılanı"]], [false, ["غیرفعال", "Off", "Aus", "Kapalı"]]];
   return (
