@@ -15,9 +15,10 @@ function onceThisSession(key: string): boolean {
   try { if (sessionStorage.getItem(key)) return false; sessionStorage.setItem(key, "1"); return true; } catch { return true; }
 }
 
-export default function GrowthTracker() {
+/** `growthModule` is for a page that renders without the site context. */
+export default function GrowthTracker({ growthModule = null }: { growthModule?: string | null }) {
   const pathname = usePathname();
-  const moduleId = useSite()?.growthModule ?? null;
+  const moduleId = useSite()?.growthModule ?? growthModule;
   const landed = useRef(false);
   useEffect(() => {
     if (landed.current) return;

@@ -5,46 +5,14 @@ import { notFound, redirect } from "next/navigation";
 import { Platform } from "@/components/platform";
 import { SiteProvider } from "@/components/site-link";
 import GrowthTracker from "@/components/growth-tracker";
-import crmOg from "@/assets/crm-og.png";
-import { v2Ready, type SiteData } from "@/lib/live";
+import { MAIN, fetchFrame, siteData, toMetadata, visitorIp } from "@/lib/site-data";
+import { v2Ready } from "@/lib/live";
 import { v2App, type ShellData } from "@/lib/live-app";
 import { ShellProvider } from "@/components/live-shell-context";
 import { commandCenterAccess, COMMAND_CENTER_ENV, HOME_PREFERENCE_COOKIE } from "@/lib/command-center";
 
-const MAIN = process.env.UI_MAIN_ORIGIN;
-
-/**
- * The visitor's address as nginx reported it. The main site rate-limits by
- * client IP; without this every request from this app would count against one
- * shared bucket and, under load, answer 429 for everybody.
- */
-function visitorIp(h: Headers): Record<string, string> {
-  const out: Record<string, string> = {};
-  const forwarded = h.get("x-forwarded-for"), real = h.get("x-real-ip");
-  if (forwarded) out["x-forwarded-for"] = forwarded;
-  if (real) out["x-real-ip"] = real;
-  return out;
-}
-/** One quick retry for a transient 429/5xx from the main site, so a busy moment does not become the error page. */
-async function fetchFrame(url: string, init: RequestInit): Promise<Response> {
-  const res = await fetch(url, init);
-  if (res.status !== 429 && res.status < 500) return res;
-  const wait = Math.min(1500, Number(res.headers.get("retry-after") || 0) * 1000 || 400);
-  await new Promise((r) => setTimeout(r, wait));
-  return fetch(url, init);
-}
 type Props = { params: Promise<{ slug?: string[] }> };
 const pathOf = async (params: Props["params"]) => "/" + ((await params).slug?.join("/") ?? "");
-
-/** Real public content from the main site, cached for a minute; null outside live mode. */
-const siteData = cache(async (path: string): Promise<SiteData | null> => {
-  if (!MAIN || !(v2Ready(path) || v2App(path))) return null;
-  const lang = (await headers()).get("x-ui-lang") || "fa";
-  const res = await fetchFrame(`${MAIN}/api/public/site?lang=${encodeURIComponent(lang)}&path=${encodeURIComponent(path)}`, { cache:"no-store", headers: visitorIp(await headers()) });
-  // Never fall back to demo content on aifekr.com; the error page is shown instead.
-  if (!res.ok) throw new Error(`Site content unavailable (${res.status})`);
-  return { ...((await res.json()) as SiteData), signedIn: (await cookies()).has("token"), crmOffer: (await cookies()).has("afk_crm_offer") };
-});
 
 /**
  * A signed-in page's frame from the main site, with the visitor's own cookies.
@@ -74,11 +42,6 @@ const FEATURES_META: Record<string, [string, string]> = {
   de: ["Alle AIFekr-Werkzeuge", "Alle AIFekr-Werkzeuge für Arbeit, Inhalte und Lernen."],
   tr: ["Tüm AIFekr araçları", "İş, içerik ve öğrenme için tüm AIFekr araçları."],
 };
-const toMetadata = (raw: Record<string, unknown>): Metadata => {
-  const { metadataBase, ...rest } = raw as Metadata & { metadataBase?: string };
-  return { ...rest, metadataBase: metadataBase ? new URL(metadataBase) : undefined };
-};
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const path = await pathOf(params);
   if(MAIN && path === "/owner"){await ownerData();return {title:"AIFekr | Owner portal",robots:{index:false,follow:false}};}
@@ -90,11 +53,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title, description, alternates: { canonical: "https://aifekr.com/features" } };
   }
   const data = await siteData(path);
-  const metadata = data?.seo ? toMetadata(data.seo.metadata) : {};
-  if (path !== "/lp/crm") return metadata;
-  // The CRM page has its own share image, shipped with this app.
-  const images = [{ url: new URL(crmOg.src, "https://aifekr.com").href, width: 1200, height: 630, alt: "CRM فارسی AI فکر" }];
-  return { ...metadata, openGraph: { ...metadata.openGraph, images }, twitter: { ...metadata.twitter, images } };
+  return data?.seo ? toMetadata(data.seo.metadata) : {};
 }
 
 export default async function Page({ params }: Props) {

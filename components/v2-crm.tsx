@@ -4,6 +4,7 @@
 // (/api/crm/deals, /contacts, /tasks, /pipelines). Suggestions are rules over
 // those records (overdue tasks, stale open deals, leads without a deal).
 import { useEffect, useMemo, useState } from "react";
+import { useCrm } from "./live-crm-context";
 import Link from "@/components/site-link";
 import { AlertTriangle, BarChart3, Bell, CalendarClock, CheckSquare, Filter, Lightbulb, MessageSquare, PieChart, PlusCircle, Sparkles, Target, TrendingUp, UserPlus, Users, Zap, Briefcase, Megaphone } from "lucide-react";
 import { useShell } from "./live-shell-context";
@@ -28,6 +29,7 @@ export function CrmV2Overview() {
   const t = (a: string, b: string) => (fa ? a : b);
   const loc = fa ? "fa-IR" : "en-US";
   const num = (n: number, d = 0) => n.toLocaleString(loc, { maximumFractionDigits: d });
+  const { revision } = useCrm();
   const [deals, setDeals] = useState<Deal[] | null>(null);
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [tasks, setTasks] = useState<Task[] | null>(null);
@@ -42,7 +44,7 @@ export function CrmV2Overview() {
     json("/api/crm/tasks").then((d) => setTasks(d.tasks ?? [])).catch(() => setTasks([]));
     json("/api/accounting/workspace-mode").then((d) => setBase(d?.baseCurrency ?? null)).catch(() => {});
     json("/api/crm/pipelines").then((d) => setPipes(d.pipelines ?? [])).catch(() => setPipes([]));
-  }, []);
+  }, [revision]);
 
   const s = useMemo(() => {
     if (!deals || !contacts) return null;

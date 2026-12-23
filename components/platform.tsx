@@ -83,7 +83,7 @@ import { EconomyOrders, LiveVideoFactoryAdmin } from "./live-admin-video-factory
 import { GamingShorts } from "./live-gaming-shorts";
 import { LiveGrowthCenter, LiveGrowthCustomer } from "./live-admin-growth-center";
 import { LiveAdminSms } from "./live-admin-sms";
-import { CrmLanding } from "./crm-landing";
+import { CrmSignupFrame } from "./crm-landing";
 import { LiveAdminCrm } from "./live-admin-crm";
 import { LiveAdminReCatalog } from "./live-admin-re-catalog";
 import { LiveAdminConnect } from "./live-admin-connect";
@@ -119,6 +119,17 @@ export function Platform({ path, commandCenter = "off" }: { path: string; comman
     <Suspense fallback={<Skeleton />}>
       <PlatformContent path={path} />
     </Suspense>
+  );
+}
+/** Sign-up in the site's frame, or in the CRM page's own plain one, where no menu leads away from the free trial. */
+function RegisterPage() {
+  const { tl } = useApp();
+  if (useSearchParams().get("entry") === "crm") return <CrmSignupFrame><LiveRegister /></CrmSignupFrame>;
+  return (
+    <>
+      <a className="skip-link" href="#main">{tl("رفتن به محتوا", "Skip to content")}</a>
+      <PublicShell><LiveRegister /></PublicShell>
+    </>
   );
 }
 /**
@@ -234,8 +245,7 @@ function LivePlatform({ path, commandCenter }: { path: string; commandCenter: Co
   if (/^\/i\/[^/]+$/.test(path)) return <LiveInvoiceView token={decodeURIComponent(path.split("/")[2])} />;
   if (/^\/student\/[^/]+$/.test(path)) return <LiveStudentCard />;
   if (path.startsWith("/f/")) return <LiveLeadForm />;
-  // A campaign page for one product: no site menu, no footer.
-  if (path === "/lp/crm") return <CrmLanding />;
+  if (path === "/register") return <RegisterPage />;
   if (path.startsWith("/p/")) return <LiveProperty id={decodeURIComponent(path.split("/")[2])} />;
   if (/^\/agent\/[^/]+$/.test(path)) return <LiveAgentSite slug={decodeURIComponent(path.split("/")[2])} />;
   if (/^\/s\/[^/]+$/.test(path)) return <LiveSharedListing token={decodeURIComponent(path.split("/")[2])} />;
@@ -245,7 +255,6 @@ function LivePlatform({ path, commandCenter }: { path: string; commandCenter: Co
     : path === "/features" ? <LandingModuleExplorer />
     : path === "/pricing" ? <section className="public-section"><Plans /></section>
     : path === "/login" ? <LiveLogin />
-    : path === "/register" ? <LiveRegister />
     : path === "/ai-chat" || path === "/ai-team" || path === "/start" ? <LiveContentPage />
     : path === "/fit" ? <LiveFit />
     : path === "/explore" ? <LiveExplore />

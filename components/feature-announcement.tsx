@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import Link from "@/components/site-link";
 import { useApp } from "./providers";
+import { useShell } from "./live-shell-context";
 import { Icon } from "./ui";
 
 const KEY = "aifekr-announce-live-v1";
@@ -27,15 +28,17 @@ const LOCALES = ["fa", "en", "de", "tr"] as const;
 export function FeatureAnnouncement({ path }: { path: string }) {
   const { locale } = useApp();
   const say = (k: keyof typeof COPY) => COPY[k][Math.max(0, LOCALES.indexOf(locale as (typeof LOCALES)[number]))];
+  // Someone starting the free CRM trial gets the CRM's own welcome; this waits for another page.
+  const crmTrial = !!useShell()?.crmTrial;
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    if (path === "/live") return;
+    if (path === "/live" || crmTrial) return;
     let seen = "1";
     try { seen = localStorage.getItem(KEY) || ""; } catch { /* private mode: never nag */ }
     if (seen) return;
     const t = window.setTimeout(() => setOpen(true), 1200);
     return () => clearTimeout(t);
-  }, [path]);
+  }, [path, crmTrial]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") dismiss(); };

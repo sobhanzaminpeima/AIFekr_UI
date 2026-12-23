@@ -62,6 +62,8 @@ function useCrmState() {
   const [crmPlan, setCrmPlan] = useState<string | null>(null);
   const [pipelines, setPipelines] = useState<Pipeline[] | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  /** Grows with every contact load after the first, so views with their own numbers fetch them again. */
+  const [revision, setRevision] = useState(-1);
   const [team, setTeam] = useState<TeamMember[]>([]);
   const [openContactId, setOpenContactId] = useState<string | null>(null);
 
@@ -73,6 +75,7 @@ function useCrmState() {
   const loadContacts = useCallback(async () => {
     const d = await get<{ contacts: Contact[] }>("/api/crm/contacts").catch(() => ({ contacts: [] }));
     setContacts(d.contacts || []);
+    setRevision((r) => r + 1);
   }, [get]);
   useEffect(() => {
     fetch("/api/auth/me").then((r) => r.json()).then((d) => setCrmPlan(d.user?.crmPlan && (!d.user.crmPlanExpiry || Date.parse(d.user.crmPlanExpiry) > Date.now()) ? d.user.crmPlan : "NONE")).catch(() => setCrmPlan("NONE"));
@@ -82,7 +85,7 @@ function useCrmState() {
     void loadContacts();
   }, [loadPipelines, loadContacts]);
 
-  return { shell, lang, c, s, L, api, get, access, accessLoaded, crmPlan, pipelines, loadPipelines, contacts, loadContacts, team, openContactId, setOpenContactId, ready: !!copy };
+  return { shell, lang, c, s, L, api, get, access, accessLoaded, crmPlan, pipelines, loadPipelines, contacts, loadContacts, revision: Math.max(0, revision), team, openContactId, setOpenContactId, ready: !!copy };
 }
 export type CrmCtx = ReturnType<typeof useCrmState>;
 
@@ -854,7 +857,7 @@ function Documents({ contactId }: { contactId: string }) {
 // ── Follow-ups calendar ────────────────────────────────────────────────────
 type CalendarItem = { id: string; date: string; label: string; type: "task" | "deal" | "viewing"; who?: string | null; taskId?: string };
 function CalendarView() {
-  const { c, s, lang, api, get, contacts } = useCrm();
+  const { c, s, lang, api, get, contacts, revision } = useCrm();
   const { fa } = useApp();
   const [items, setItems] = useState<CalendarItem[] | null>(null);
   const [form, setForm] = useState({ title: "", contactId: "", dueDate: "" });
@@ -873,7 +876,7 @@ function CalendarView() {
       ...(viewingData.viewings || []).map((v) => ({ id: `viewing-${v.id}`, date: v.scheduledAt, label: `${s("Viewing")}: ${v.property.title}${v.contact ? ` — ${v.contact.name}` : ""} · ${time(v.scheduledAt)}`, type: "viewing" as const, who: v.assignedTo?.name ?? null })),
     ].sort((a, b) => a.date.localeCompare(b.date)));
   }, [get, lang, s]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); }, [load, revision]);
   async function add() {
     setError("");
     try {

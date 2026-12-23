@@ -3,13 +3,20 @@ import "./crm-landing.css";
 // /lp/crm: the page behind the CRM Reels (99% phones, mostly inside Instagram).
 // One product, one action. No site menu, no full footer and no other section of
 // AIFekr. The sample runs in the browser only: no AI request, nothing is saved.
-// Prices come from the same published packages as /pricing (useSite().plans).
+// Prices come from the same published packages as /pricing (site.plans).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import phone from "@/assets/crm-phone.webp";
 import { crmSignupHref } from "@/lib/crm-trial";
-import { useSite } from "./site-link";
-import { Icon } from "./ui";
+import type { SiteData } from "@/lib/live";
+import { ArrowDown, ArrowLeft, BellOff, Check, CircleHelp, MessageCircle, Phone, Plus, Sparkles } from "lucide-react";
+
+// Its own route (app/lp/crm) and its own icons: the shared UI kit would bring the whole platform's code to a phone on mobile data.
+const ICONS = { ArrowDown, ArrowLeft, BellOff, Check, CircleHelp, MessageCircle, Phone, Plus, Sparkles };
+function Icon({ name, size }: { name: keyof typeof ICONS; size: number }) {
+  const C = ICONS[name];
+  return <C size={size} strokeWidth={1.75} aria-hidden="true" />;
+}
 
 const fa = (n: number) => n.toLocaleString("fa-IR");
 
@@ -72,11 +79,19 @@ function Demo() {
   );
 }
 
-const PROBLEMS: [string, string][] = [
+const PROBLEMS: [keyof typeof ICONS, string][] = [
   ["BellOff", "مشتری زنگ زد، یادت رفت جواب بدی"],
   ["MessageCircle", "شماره‌ها توی واتساپ و دفتر گم شدن"],
   ["CircleHelp", "نمی‌دونی کدوم معامله کجاست"],
 ];
+const Logo = () => <span className="lpc-brand"><span className="brand-mark"><Icon name="Sparkles" size={20} /></span>AI فکر</span>;
+const Foot = () => <footer className="lpc-foot"><a href="/contact">تماس</a><a href="/privacy">حریم خصوصی</a><a href="/terms">شرایط</a></footer>;
+
+/** Around the short sign-up that follows this page: same plain top and bottom. */
+export function CrmSignupFrame({ children }: { children: React.ReactNode }) {
+  return <div className="lpc lpc-signup"><header className="lpc-top"><Logo /></header>{children}<Foot /></div>;
+}
+
 /** Only what the CRM really does today (main site api/crm/*). */
 const FEATURES: { title: string; text: string; art: React.ReactNode }[] = [
   { title: "مشتری‌ها", text: "شماره، یادداشت و سابقهٔ هر مشتری یه‌جاست و گم نمی‌شه.", art: <><span className="who">س</span><span className="lines"><i /><i /></span><span className="dot" /></> },
@@ -101,8 +116,7 @@ const FAQ: [string, string][] = [
 /** Who each plan is for. Name and price are the published package's own. */
 const PLAN_NOTE: Record<string, string> = { CRM_SOLO: "برای یک نفر", CRM_TEAM: "برای تیم، تا ۵ نفر" };
 
-export function CrmLanding() {
-  const site = useSite()!;
+export function CrmLanding({ site }: { site: Pick<SiteData, "plans" | "signedIn"> }) {
   const search = useSearchParams().toString();
   const signedIn = !!site.signedIn;
   const href = signedIn ? "/crm" : crmSignupHref(search);
@@ -124,7 +138,7 @@ export function CrmLanding() {
   return (
     <div className="lpc">
       <header className="lpc-top">
-        <span className="lpc-brand"><span className="brand-mark"><Icon name="Sparkles" size={20} /></span>AI فکر</span>
+        <Logo />
         {!signedIn && <a href="/login?redirect=/crm">ورود</a>}
       </header>
       <main id="main">
@@ -189,7 +203,7 @@ export function CrmLanding() {
           <a className="lpc-second" href="/contact">سؤال دارم</a>
         </section>
       </main>
-      <footer className="lpc-foot"><a href="/contact">تماس</a><a href="/privacy">حریم خصوصی</a><a href="/terms">شرایط</a></footer>
+      <Foot />
       <div className={"lpc-bar" + (bar ? " on" : "")} inert={!bar}><a className="lpc-cta" href={href}>{label}</a></div>
     </div>
   );
