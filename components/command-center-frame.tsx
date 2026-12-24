@@ -14,6 +14,7 @@ import { LiveFrame, NotificationBell, useLiveCredits, useLiveProjects } from "./
 import { Command, Modal } from "./ui";
 import { ModuleDirectory } from "./module-directory";
 import { V2Context } from "./v2-kit";
+import { wheelToSide } from "./scroll-bar-nav";
 import { planName } from "@/lib/labels";
 
 // Imported, not /public: behind aifekr.com only /_v2/* reaches this app, and
@@ -48,7 +49,10 @@ export function CommandCenterFrame({ children, path = "/home" }: { children: Rea
     const t = window.setTimeout(show, 60);
     const onClick = (e: MouseEvent) => { if ((e.target as HTMLElement).closest?.(".ccx-page :is(.suite-sidebar, .module-tabs)")) window.setTimeout(show, 120); };
     document.addEventListener("click", onClick);
-    return () => { window.clearTimeout(t); document.removeEventListener("click", onClick); };
+    // A mouse wheel over a section menu moves it sideways (not passive: the page must not scroll too).
+    const onWheel = (e: WheelEvent) => { const bar = (e.target as HTMLElement).closest?.<HTMLElement>(".ccx-page :is(.suite-sidebar, .module-tabs)"); if (bar) wheelToSide(bar, e); };
+    document.addEventListener("wheel", onWheel, { passive: false });
+    return () => { window.clearTimeout(t); document.removeEventListener("click", onClick); document.removeEventListener("wheel", onWheel); };
   }, [path]);
   // Recent chats, as in the classic sidebar: follows new/renamed chats; a chat can be deleted (DELETE /api/chat/history/:id).
   const router = useRouter();

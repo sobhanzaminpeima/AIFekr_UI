@@ -9,6 +9,7 @@ import { FinanceState, initialFinance, journalTotals } from "@/lib/finance";
 import { GATED_TABS } from "@/lib/crm";
 import { useCrmPulse, useLiveCrm } from "./live-crm-context";
 import { useAccountingPulse, useLiveAccounting } from "./live-accounting-context";
+import { ScrollBarNav } from "./scroll-bar-nav";
 import { MODE_INFO, viewInMode } from "@/lib/accounting-modes";
 const crmGroups = [
   [
@@ -240,6 +241,7 @@ export function BusinessShell({
   return (
     <div className={`business-suite ${crm ? "crm-suite" : "accounting-suite"}`}>
       {menu && <button type="button" className="suite-menu-overlay" aria-label={fa ? "بستن منوی ماژول" : "Close module menu"} onClick={() => setMenu(false)} />}
+      <ScrollBarNav>
       <aside id="suite-navigation" className={`suite-sidebar ${menu ? "is-open" : ""}`}>
         <div className="suite-identity">
           <span className="suite-mark">
@@ -331,6 +333,7 @@ export function BusinessShell({
           <Icon name="ArrowUpLeft" size={16} />
         </button>
       </aside>
+      </ScrollBarNav>
       <div className="suite-main">
         <header className="suite-topbar">
           <div>
