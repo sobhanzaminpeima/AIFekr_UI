@@ -788,6 +788,7 @@ a.re-kpi:hover,a.re-kpi:focus-visible{border-color:#ff6b00}
 .re-msgs{list-style:none;margin:12px 0;padding:0;display:grid;gap:8px;max-height:52vh;overflow:auto}
 .re-msg{max-width:85%;padding:10px 12px;border-radius:12px;border:1px solid var(--border);display:grid;gap:4px}.re-msg p{margin:0;white-space:pre-wrap}
 .re-msg.out{justify-self:end;background:var(--surface-1)}.re-msg.draft{border-style:dashed;border-color:#ff6b00}
+.social-inbox{margin-top:14px}.social-inbox>section{min-width:0}.social-inbox .re-inbox-list ul{max-height:60vh;overflow:auto}.social-inbox .re-msg p{overflow-wrap:anywhere}@media(max-width:760px){.social-inbox .re-inbox-list ul{max-height:30vh}}
 .re-reply{display:grid;gap:8px}.re-reply textarea{width:100%;box-sizing:border-box}
 .re-brief-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
 .re-brief-item{display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:12px;border-inline-start-width:4px}
@@ -1193,3 +1194,7 @@ a.acc-kpi:hover{transform:translateY(-2px)}
 .crm-welcome>.btn{justify-self:start}
 .crm-welcome .sr-only{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .crm-sample-clear{margin-block-end:14px}
+.follow-funnel{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.module-workspace .follow-funnel>div,.follow-funnel>div{display:block;flex:1 1 90px;padding:10px 12px;border:1px solid var(--border);border-radius:12px}
+.follow-funnel dt{font-size:12px;color:var(--muted)}
+.follow-funnel dd{margin:2px 0 0;text-align:start;font-size:20px;font-weight:700}

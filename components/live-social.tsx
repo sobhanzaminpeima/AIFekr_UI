@@ -14,6 +14,8 @@ import { useShell } from "./live-shell-context";
 import { Button, Modal } from "./ui";
 import { socialDraft, campaignLinks, socialPillars } from "@/lib/social-contract";
 import { socialLabel } from "@/lib/social-copy";
+import { campaignDmStatus, deliveryReason, dmStatus, followFunnel, publicStatus, type FollowFunnel } from "@/lib/social-delivery";
+import { SocialInbox } from "./social-inbox";
 import { LineChart } from "./seo-charts";
 import { ConnectionHealth } from "./connection-health";
 import { AutomationOverview } from "./automation-overview";
@@ -131,7 +133,7 @@ function Records({
           {items.map((row, i) => (
             <tr key={String(row.id ?? i)}>
               {columns.map((c) => (
-                <td key={c.key}>
+                <td key={c.key} data-label={fa ? c.fa : c.en}>
                   <bdi>
                     {row[c.key] == null
                       ? "—"
@@ -460,8 +462,8 @@ function SocialView({ view }: { view: string }) {
   if (view === "brand") return <Brand />;
   if (view === "analytics" || view === "growth-report")
     return <Analytics report={view === "growth-report"} />;
-  if (view === "messages" || view === "direct-rules")
-    return <Direct inbox={view === "messages"} />;
+  if (view === "messages") return <Messages />;
+  if (view === "direct-rules") return <Direct />;
   if (view === "campaigns") return <><AutomationOverview /><Campaigns /></>;
   if (view === "competitors")
     return (
@@ -688,7 +690,7 @@ function Webhooks() {
     [fa ? "پایان اعتبار توکن" : "Token expires", when(state.tokenExpiry)],
     [fa ? "دریافت رویدادها فعال است" : "Events subscribed", !state.subscriptionChecked ? (fa ? "بررسی نشد" : "Could not check") : state.subscribed ? yes : no],
     [fa ? "آخرین رویداد دریافتی" : "Last event received", when(state.lastEventAt)],
-    [fa ? "نتیجهٔ آخرین پاسخ" : "Last delivery result", state.lastDeliveryResult ? ({ failed: fa ? "ناموفق" : "Failed", error: fa ? "ناموفق" : "Failed", sent: fa ? "ارسال شد" : "Sent", success: fa ? "ارسال شد" : "Sent", skipped: fa ? "رد شد" : "Skipped" }[String(state.lastDeliveryResult).toLowerCase()] ?? String(state.lastDeliveryResult)) : none],
+    [fa ? "نتیجهٔ آخرین پاسخ" : "Last delivery result", state.lastDeliveryResult ? dmStatus(state.lastDeliveryResult, fa) : none],
     [fa ? "زمان بررسی" : "Checked at", when(state.checkedAt)],
   ] : [];
   return (
@@ -1228,7 +1230,19 @@ function InboxSync() {
     </p>
   );
 }
-function Direct({ inbox }: { inbox: boolean }) {
+function Messages() {
+  const { fa } = useSocial();
+  const state = useData(IG + "inbox");
+  return (
+    <section className="panel">
+      <Status {...state} />
+      <Button onClick={state.reload}>{fa ? "تازه‌سازی" : "Refresh"}</Button>
+      <InboxSync />
+      {state.data && <SocialInbox fa={fa} threads={(state.data.threads ?? []) as React.ComponentProps<typeof SocialInbox>["threads"]} reply={(id) => <Reply key={id} recipient={id} onDone={state.reload} />} />}
+    </section>
+  );
+}
+function Direct() {
   const { fa } = useSocial();
   const state = useData(IG + "direct-rules");
   const delivery = [
@@ -1267,102 +1281,80 @@ function Direct({ inbox }: { inbox: boolean }) {
       {state.data && (
         <>
           <Button onClick={state.reload}>{fa ? "تازه‌سازی" : "Refresh"}</Button>
-          {!inbox && (
-            <>
-              <Form
-                title={fa ? "قانون پاسخ جدید" : "New reply rule"}
-                url={IG + "direct-rules"}
-                fields={[
-                  f("name", "نام", "Name"),
-                  f("triggerType", "نوع محرک", "Trigger type", "select", [
-                    "keyword",
-                    "all_messages",
-                    "ai_fallback",
-                  ]),
-                  f(
-                    "keywords",
-                    "کلمات کلیدی با ویرگول",
-                    "Comma-separated keywords",
-                    "text",
-                    undefined,
-                    true,
-                  ),
-                  f("response", "پاسخ", "Response", "textarea"),
-                  ...delivery,
-                ]}
-                initial={{ delayMinSeconds: 0, delayMaxSeconds: 0 }}
-                onDone={state.reload}
-                caution={
-                  fa
-                    ? "این قانون پس از ذخیره می‌تواند به پیام‌های ورودی حساب متصل پاسخ بدهد."
-                    : "Once saved this rule can reply to incoming messages on the connected account."
-                }
-              />
-              <Records
-                items={rows(state.data.rules)}
-                columns={[
-                  f("name", "نام", "Name"),
-                  f("keywords", "کلمات", "Keywords"),
-                  f("response", "پاسخ", "Response"),
-                  f("isActive", "فعال", "Active"),
-                ]}
-                actions={(r) => (
-                  <>
-                    <Confirm
-                      title={
-                        r.isActive
-                          ? fa
-                            ? "توقف"
-                            : "Pause"
-                          : fa
-                            ? "فعال‌سازی"
-                            : "Enable"
-                      }
-                      url={IG + `direct-rules/${enc(String(r.id))}`}
-                      method="PATCH"
-                      body={{ isActive: !r.isActive }}
-                      onDone={state.reload}
-                    />
-                    <Form
-                      title={fa ? "ویرایش" : "Edit"}
-                      url={IG + `direct-rules/${enc(String(r.id))}`}
-                      method="PATCH"
-                      fields={[
-                        f("name", "نام", "Name"),
-                        f("response", "پاسخ", "Response", "textarea"),
-                        ...delivery,
-                      ]}
-                      initial={r}
-                      onDone={state.reload}
-                    />
-                    <Confirm
-                      title={fa ? "حذف قانون" : "Delete rule"}
-                      url={IG + `direct-rules/${enc(String(r.id))}`}
-                      method="DELETE"
-                      onDone={state.reload}
-                    />
-                  </>
-                )}
-              />
-            </>
-          )}
-          <h3>{fa ? "پیام‌های اخیر" : "Recent messages"}</h3>
-          {inbox && <InboxSync />}
-          <Records
-            empty={fa ? "هنوز پیامی از اینستاگرام دریافت نشده است." : "No Instagram messages received yet."}
-            items={rows(state.data.recentMessages)}
-            columns={[
-              f("senderId", "فرستنده", "Sender"),
-              f("direction", "جهت", "Direction"),
-              f("text", "پیام", "Message"),
-              f("status", "وضعیت", "Status"),
-              f("createdAt", "زمان", "Time"),
+          <Form
+            title={fa ? "قانون پاسخ جدید" : "New reply rule"}
+            url={IG + "direct-rules"}
+            fields={[
+              f("name", "نام", "Name"),
+              f("triggerType", "نوع محرک", "Trigger type", "select", [
+                "keyword",
+                "all_messages",
+                "ai_fallback",
+              ]),
+              f(
+                "keywords",
+                "کلمات کلیدی با ویرگول",
+                "Comma-separated keywords",
+                "text",
+                undefined,
+                true,
+              ),
+              f("response", "پاسخ", "Response", "textarea"),
+              ...delivery,
             ]}
-            actions={(r) =>
-              r.direction === "inbound" && (
-                <Reply recipient={String(r.senderId)} onDone={state.reload} />
-              )
+            initial={{ delayMinSeconds: 0, delayMaxSeconds: 0 }}
+            onDone={state.reload}
+            caution={
+              fa
+                ? "این قانون پس از ذخیره می‌تواند به پیام‌های ورودی حساب متصل پاسخ بدهد."
+                : "Once saved this rule can reply to incoming messages on the connected account."
             }
+          />
+          <Records
+            items={rows(state.data.rules)}
+            columns={[
+              f("name", "نام", "Name"),
+              f("keywords", "کلمات", "Keywords"),
+              f("response", "پاسخ", "Response"),
+              f("isActive", "فعال", "Active"),
+            ]}
+            actions={(r) => (
+              <>
+                <Confirm
+                  title={
+                    r.isActive
+                      ? fa
+                        ? "توقف"
+                        : "Pause"
+                      : fa
+                        ? "فعال‌سازی"
+                        : "Enable"
+                  }
+                  url={IG + `direct-rules/${enc(String(r.id))}`}
+                  method="PATCH"
+                  body={{ isActive: !r.isActive }}
+                  onDone={state.reload}
+                />
+                <Form
+                  title={fa ? "ویرایش" : "Edit"}
+                  url={IG + `direct-rules/${enc(String(r.id))}`}
+                  method="PATCH"
+                  fields={[
+                    f("name", "نام", "Name"),
+                    f("response", "پاسخ", "Response", "textarea"),
+                    ...delivery,
+                  ]}
+                  initial={r}
+                  onDone={state.reload}
+                />
+                <Confirm
+                  title={fa ? "حذف قانون" : "Delete rule"}
+                  url={IG + `direct-rules/${enc(String(r.id))}`}
+                  method="DELETE"
+                  onDone={state.reload}
+                />
+              </>
+            )}
           />
         </>
       )}
@@ -1405,6 +1397,7 @@ function Campaigns() {
   const { fa } = useSocial();
   const state = useData(IG + "campaigns");
   const [logs, setLogs] = useState<Row[] | null>(null),
+    [follow, setFollow] = useState<FollowFunnel | null>(null),
     [error, setError] = useState("");
   const fields = [
     f(
@@ -1528,14 +1521,16 @@ function Campaigns() {
                     const d = await request(
                       IG + `campaigns/${enc(String(r.id))}/logs`,
                     );
-                    // Jalali date and local time, a plain status, and no empty cells.
-                    const statusName: Record<string, [string, string]> = { sent: ["ارسال شد", "Sent"], success: ["ارسال شد", "Sent"], failed: ["ناموفق", "Failed"], error: ["ناموفق", "Failed"], skipped: ["رد شد", "Skipped"], pending: ["در صف", "Queued"] };
+                    // Jalali date and local time, a plain status for each of the two sends, and no empty cells.
+                    setFollow((d.follow as FollowFunnel | null) ?? null);
                     setLogs(rows(d.logs).map((l) => ({
                       ...l,
                       createdAt: l.createdAt ? new Date(String(l.createdAt)).toLocaleString(fa ? "fa-IR" : "en-GB", { dateStyle: "medium", timeStyle: "short" }) : "—",
-                      status: statusName[String(l.status).toLowerCase()]?.[fa ? 0 : 1] ?? String(l.status ?? "—"),
+                      username: l.username ? "@" + String(l.username) : "—",
+                      dm: campaignDmStatus(l, fa),
+                      publicReply: publicStatus(l.publicReplyStatus, fa),
                       commentText: l.commentText ? String(l.commentText) : (fa ? "(متن کامنت ثبت نشد)" : "(comment text not recorded)"),
-                      errorMessage: l.errorMessage ? String(l.errorMessage) : "—",
+                      note: [deliveryReason(l.errorMessage, fa), l.publicReplyError ? (fa ? "پاسخ عمومی: " : "Public reply: ") + deliveryReason(l.publicReplyError, fa) : ""].filter(Boolean).join(" · ") || "—",
                     })));
                   } catch (e) {
                     setError((e as Error).message);
@@ -1559,12 +1554,15 @@ function Campaigns() {
           title={fa ? "گزارش ارسال" : "Delivery log"}
           onClose={() => setLogs(null)}
         >
+          {follow && <dl className="follow-funnel">{followFunnel(follow, fa).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
           <Records
             items={logs}
             columns={[
+              f("username", "کاربر", "User"),
               f("commentText", "کامنت", "Comment"),
-              f("status", "وضعیت", "Status"),
-              f("errorMessage", "خطا", "Error"),
+              f("dm", "دایرکت", "DM"),
+              f("publicReply", "پاسخ عمومی", "Public reply"),
+              f("note", "توضیح", "Note"),
               f("createdAt", "زمان", "Time"),
             ]}
           />
