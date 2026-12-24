@@ -1198,3 +1198,9 @@ a.acc-kpi:hover{transform:translateY(-2px)}
 .module-workspace .follow-funnel>div,.follow-funnel>div{display:block;flex:1 1 90px;padding:10px 12px;border:1px solid var(--border);border-radius:12px}
 .follow-funnel dt{font-size:12px;color:var(--muted)}
 .follow-funnel dd{margin:2px 0 0;text-align:start;font-size:20px;font-weight:700}
+.sms-steps{display:grid;gap:14px;margin-block:14px}
+.sms-steps>div{padding:14px;border:1px solid var(--border);border-radius:14px;display:grid;gap:10px}
+.sms-steps textarea{width:100%}
+.sms-table{overflow-x:auto}
+.sms-table table{width:100%;min-width:820px;border-collapse:collapse}
+.sms-table th,.sms-table td{padding:9px 10px;text-align:start;border-bottom:1px solid var(--border);font-size:13px;white-space:nowrap}

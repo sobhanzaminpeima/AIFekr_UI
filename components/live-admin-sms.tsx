@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useApp } from "./providers";
 import { Button, Modal } from "./ui";
+import { CRM_STATES, CrmTrialSms, type CrmState } from "./live-admin-sms-crm";
 
 type Tx = [string, string, string, string];
 type Row = Record<string, unknown>;
@@ -52,6 +53,7 @@ export function LiveAdminSms() {
       </header>
       <Settings config={state.config} onSaved={load} />
       <WelcomeSms />
+      <CrmTrialSms />
       <PhoneSignup enabled={state.phoneSignup} configured={state.config.configured && !!state.config.otpTemplateId} onChanged={load} />
       <AudienceCard stats={state.stats} quota={state.quota} />
       <Composer configured={state.config.configured && !!state.config.lineNumber} quota={state.quota} onSent={load} />
@@ -220,7 +222,7 @@ function Composer({ configured, quota, onSent }: { configured: boolean; quota: Q
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [people, setPeople] = useState<Record<string, Recipient>>({});
   const [phones, setPhones] = useState("");
-  const [segment, setSegment] = useState<{ plans: string[]; paid: "" | "paid" | "unpaid"; days: string; languages: string[]; consentedOnly: boolean; zeroCredits: boolean }>({ plans: [], paid: "", days: "", languages: [], consentedOnly: false, zeroCredits: false });
+  const [segment, setSegment] = useState<{ plans: string[]; paid: "" | "paid" | "unpaid"; days: string; languages: string[]; consentedOnly: boolean; zeroCredits: boolean; crm: "" | CrmState }>({ plans: [], paid: "", days: "", languages: [], consentedOnly: false, zeroCredits: false, crm: "" });
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<Row | null>(null);
   const [allowDuplicate, setAllowDuplicate] = useState(false);
@@ -231,7 +233,7 @@ function Composer({ configured, quota, onSent }: { configured: boolean; quota: Q
   const audience = (): Audience => kind === "one" ? { type: "phones", phones: oneMobile ? [oneMobile] : [] }
     : kind === "users" ? { type: "users", userIds: Object.keys(picked) }
     : kind === "phones" ? { type: "phones", phones: phones.split(/[\s,،]+/).filter(Boolean) }
-    : { type: "segment", segment: { ...(segment.plans.length ? { plans: segment.plans } : {}), ...(segment.paid ? { paid: segment.paid } : {}), ...(Number(segment.days) > 0 ? { signedUpWithinDays: Number(segment.days) } : {}), ...(segment.languages.length ? { languages: segment.languages } : {}), ...(segment.consentedOnly ? { consentedOnly: true } : {}), ...(segment.zeroCredits ? { zeroCredits: true } : {}) } };
+    : { type: "segment", segment: { ...(segment.plans.length ? { plans: segment.plans } : {}), ...(segment.paid ? { paid: segment.paid } : {}), ...(Number(segment.days) > 0 ? { signedUpWithinDays: Number(segment.days) } : {}), ...(segment.languages.length ? { languages: segment.languages } : {}), ...(segment.consentedOnly ? { consentedOnly: true } : {}), ...(segment.zeroCredits ? { zeroCredits: true } : {}), ...(segment.crm ? { crm: segment.crm } : {}) } };
   const hasAudience = kind === "one" ? !!oneMobile : kind === "users" ? Object.keys(picked).length > 0 : kind === "phones" ? phones.trim().length > 0 : true;
   const reset = () => { setPreview(null); setAllowDuplicate(false); };
   const pickedIds = Object.keys(picked);
@@ -329,6 +331,12 @@ function Composer({ configured, quota, onSent }: { configured: boolean; quota: Q
               <option value="">{tx(["همه", "Everyone", "Alle", "Herkes"])}</option>
               <option value="paid">{tx(["حداقل یک خرید موفق", "At least one purchase", "Mindestens ein Kauf", "En az bir satın alma"])}</option>
               <option value="unpaid">{tx(["بدون خرید", "No purchase yet", "Noch kein Kauf", "Henüz satın alma yok"])}</option>
+            </select>
+          </label>
+          <label>CRM
+            <select value={segment.crm} onChange={(e) => { reset(); setSegment({ ...segment, crm: e.target.value as "" | CrmState }); }}>
+              <option value="">{tx(["همه", "Everyone", "Alle", "Herkes"])}</option>
+              {CRM_STATES.map(([id, label]) => <option key={id} value={id}>{tx(label)}</option>)}
             </select>
           </label>
           <label>{tx(["ثبت‌نام در چند روز اخیر (خالی = همه)", "Signed up in the last N days (empty = all)", "In den letzten N Tagen registriert (leer = alle)", "Son N günde kaydolanlar (boş = hepsi)"])}<input inputMode="numeric" dir="ltr" value={segment.days} onChange={(e) => { reset(); setSegment({ ...segment, days: e.target.value.replace(/\D/g, "") }); }} /></label>

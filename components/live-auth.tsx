@@ -1,4 +1,5 @@
 "use client";
+import { CRM_SMS_CONSENT } from "@/lib/crm-sms-consent";
 import { storedReferral } from "@/lib/referral-capture";
 // Sign-in and sign-up on aifekr.com in the new design. Every request, field,
 // rule and redirect is the classic pages' own ((auth)/login and
@@ -302,6 +303,7 @@ export function LiveRegister() {
   const [packName, setPackName] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
+  const [smsConsent, setSmsConsent] = useState(false);
   const dialCode = auth.countries.find((c) => c.code === form.country)?.dialCode || "";
   const entryChat = params.get("entry") === "chat";
   // From /lp/crm: a business account, only the fields sign-up needs, and straight into the CRM.
@@ -341,6 +343,7 @@ export function LiveRegister() {
           industryPackSlug: packSlug || undefined, ref: refCode || undefined, promoCode: promoCode || undefined,
           ...(entryChat ? { entry: "chat" } : { redirect: params.get("redirect") || undefined }),
           marketingConsent,
+          ...(entryCrm && smsConsent ? { crmSmsConsent: true } : {}),
         }),
       });
       const data = await res.json();
@@ -419,6 +422,13 @@ export function LiveRegister() {
             <input type="tel" required aria-required="true" value={form.phone} onChange={set("phone")} placeholder={form.country === "IR" ? "9123456789" : "123456789"} dir="ltr" autoComplete="tel-national" />
           </span>
         </label>
+        {/* Its own consent, optional and unchecked: agreeing to email is not agreeing to SMS. */}
+        {entryCrm && site.crmOffer && (
+          <label className="check-label">
+            <input type="checkbox" checked={smsConsent} onChange={(e) => setSmsConsent(e.target.checked)} />
+            <span>{CRM_SMS_CONSENT[lang] ?? CRM_SMS_CONSENT.en}</span>
+          </label>
+        )}
         <label>
           {copy.passwordLabel}
           <span className="password-field">

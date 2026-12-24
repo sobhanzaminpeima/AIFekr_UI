@@ -3,9 +3,10 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useApp } from "./providers";
 import { Button, Icon } from "./ui";
+import { CRM_SMS_CONSENT } from "@/lib/crm-sms-consent";
 
 type Copy = { title: string; body: string; country: string; phone: string; save: string; required: string; invalid: string; logout: string };
-type Data = { required: boolean; hasPhone: boolean; lang: string; copy: Copy; countries: { code: string; name: string; dialCode: string }[] };
+type Data = { required: boolean; hasPhone: boolean; lang: string; crmTrial?: boolean; copy: Copy; countries: { code: string; name: string; dialCode: string }[] };
 
 /**
  * Required mobile number (main site lib/auth/phoneRequirement). The main site
@@ -17,7 +18,7 @@ export function LiveCompletePhone() {
   const params = useSearchParams();
   const redirect = params.get("redirect") || "";
   const [data, setData] = useState<Data | null>(null);
-  const [country, setCountry] = useState("IR"), [phone, setPhone] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [country, setCountry] = useState("IR"), [phone, setPhone] = useState(""), [error, setError] = useState(""), [busy, setBusy] = useState(false), [smsConsent, setSmsConsent] = useState(false);
   useEffect(() => {
     fetch("/api/account/phone", { cache: "no-store" }).then((r) => r.json()).then((d: Data) => {
       if (d.hasPhone) { location.replace(redirect || "/home"); return; }
@@ -30,7 +31,7 @@ export function LiveCompletePhone() {
     e.preventDefault();
     if (!phone.trim()) return setError(c.required);
     setBusy(true); setError("");
-    const r = await fetch("/api/account/phone", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ country, phone, redirect, lang: data!.lang }) }).catch(() => null);
+    const r = await fetch("/api/account/phone", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ country, phone, redirect, lang: data!.lang, ...(data!.crmTrial && smsConsent ? { crmSmsConsent: true } : {}) }) }).catch(() => null);
     const d = await r?.json().catch(() => ({}));
     if (r?.ok) location.replace(d.redirect || "/home");
     else { setError(d?.error || c.invalid); setBusy(false); }
@@ -54,6 +55,12 @@ export function LiveCompletePhone() {
             <input type="tel" required aria-required="true" inputMode="tel" autoComplete="tel-national" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={country === "IR" ? "9123456789" : "123456789"} dir="ltr" />
           </span>
         </label>
+        {data.crmTrial && (
+          <label className="check-label">
+            <input type="checkbox" checked={smsConsent} onChange={(e) => setSmsConsent(e.target.checked)} />
+            <span>{CRM_SMS_CONSENT[data.lang] ?? CRM_SMS_CONSENT.en}</span>
+          </label>
+        )}
         {error && <p role="alert" className="form-error" style={{ color: "var(--danger, #ef4444)" }}>{error}</p>}
         <Button type="submit" variant="primary full" disabled={busy}>{c.save}</Button>
         <Button variant="ghost full" onClick={() => { void fetch("/api/auth/logout", { method: "POST" }).finally(() => location.replace("/login")); }}>{c.logout}</Button>

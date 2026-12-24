@@ -1,0 +1,2 @@
+/** The optional SMS consent beside the mobile field on the CRM path. Separate from the email consent. */
+export const CRM_SMS_CONSENT: Record<string, string> = { fa: "راهنما و یادآوری CRM را با پیامک بفرستید (اختیاری).", en: "Send me CRM tips and reminders by SMS (optional).", de: "CRM-Tipps und Erinnerungen per SMS senden (optional).", tr: "CRM ipuçlarını ve hatırlatmaları SMS ile gönderin (isteğe bağlı)." };
