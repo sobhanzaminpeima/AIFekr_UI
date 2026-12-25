@@ -301,11 +301,11 @@ export function LandingDetails() {
             {tl("CRM و حسابداری، هرکدام فضای تخصصی خودشان را دارند؛ همراه با بینش‌هایی که کمک می‌کنند موضوع مهم بعدی را پیدا کنی.", "CRM and accounting each have specialist workspaces, with insights that help you find what needs attention next.")}
           </p>
           <div className="domain-actions">
-            <Link href="/crm?tab=board" className="btn primary">
+            <Link href="/features/crm" className="btn primary">
               {tl("کشف CRM", "Explore CRM")}
               <Icon name="ArrowLeft" size={16} />
             </Link>
-            <Link href="/accounting" className="btn">
+            <Link href="/features/accounting" className="btn">
               {tl("دیدن دفتر مالی", "Explore accounting")}
             </Link>
           </div>
@@ -360,7 +360,7 @@ export function LandingDetails() {
         <div className="personal-worlds">
           {[
             [
-              "/student",
+              "/solutions/students",
               "GraduationCap",
               "blue",
               "یک همراه برای مسیر یادگیری",
@@ -371,7 +371,7 @@ export function LandingDetails() {
               "Explore student tools",
             ],
             [
-              "/fitness",
+              "/fit",
               "Dumbbell",
               "lime",
               "هر روز، کمی قوی‌تر",
