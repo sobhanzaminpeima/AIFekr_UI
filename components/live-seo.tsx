@@ -70,6 +70,10 @@ export function LiveSeo({
     selected = list.find((s) => s.id === id) ?? list[0];
   return (
     <LiveModuleFrame module={module} view={view}>
+      <section className="panel" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap", padding: "12px 16px" }}>
+        <span>{fa ? "می‌خواهی یک وب‌سایت جدید با هوش مصنوعی بسازی و همینجا سئویش را مدیریت کنی؟" : "Want to build a new AI website and manage its SEO here?"}</span>
+        <a href="/website-designer" className="btn primary">{fa ? "طراحی وب‌سایت جدید" : "Build a new website"}</a>
+      </section>
       {v2 && view.id === "overview" && sites.data && <SeoV2Overview fa={fa} site={selected ? { id: String(selected.id), url: String(selected.url ?? ""), name: selected.name == null ? null : String(selected.name), lastScore: selected.lastScore == null ? null : Number(selected.lastScore) } : null} />}
       <section className="panel reference-seo-site">
         <LiveLoad {...sites} />
