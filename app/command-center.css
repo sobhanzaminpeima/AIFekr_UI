@@ -243,7 +243,28 @@
 .ccx-menu{display:none}
 .ccx-utils{display:flex;align-items:center;gap:10px}
 .ccx-round{border-radius:50%;inline-size:46px;block-size:46px;background:rgba(20,21,26,.55);border:1px solid var(--x-line)}
-.ccx-bell :is(button,a){inline-size:46px;block-size:46px;border-radius:50%;background:rgba(20,21,26,.55);border:1px solid var(--x-line);color:var(--x-text2)}
+.ccx-bell > .bell > button.notification-btn{inline-size:46px;block-size:46px;border-radius:50%;background:rgba(20,21,26,.55);border:1px solid var(--x-line);color:var(--x-text2)}
+.ccx-bell .bell-menu{position:absolute;z-index:120;inline-size:min(380px,calc(100vw - 24px));max-inline-size:calc(100vw - 24px);inset-block-start:calc(100% + 10px);inset-inline-start:0;inset-inline-end:auto;padding:0;overflow:hidden;border-radius:18px;border:1px solid rgba(255,255,255,.12);background:rgba(20,21,28,.96);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 24px 60px -16px rgba(0,0,0,.78);text-align:start}
+.ccx-bell .bell-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-block-end:1px solid rgba(255,255,255,.09);font-size:13px;white-space:nowrap}
+.ccx-bell .bell-head strong{font-size:14px;font-weight:700;color:var(--x-text,#fff)}
+.ccx-bell .bell-head-actions{display:flex;align-items:center;gap:10px;margin-inline-start:auto}
+.ccx-bell .bell-head a,.ccx-bell .bell-head button{inline-size:auto!important;block-size:auto!important;border:0!important;border-radius:8px!important;background:transparent!important;padding:4px 8px!important;font-size:12px!important;color:#ffb26b!important;white-space:nowrap;cursor:pointer;text-decoration:none}
+.ccx-bell .bell-head a:hover,.ccx-bell .bell-head button:hover{background:rgba(255,107,0,.14)!important}
+.ccx-bell .bell-list{max-block-size:400px;overflow-y:auto;display:grid}
+.ccx-bell .bell-list button{display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:4px!important;inline-size:100%!important;block-size:auto!important;min-block-size:0!important;border:0!important;border-block-end:1px solid rgba(255,255,255,.07)!important;border-radius:0!important;padding:12px 16px!important;background:transparent!important;color:var(--x-text2,#cbd5e1)!important;text-align:start!important;white-space:normal!important;line-height:1.55!important;cursor:pointer}
+.ccx-bell .bell-list button:hover{background:rgba(255,255,255,.05)!important}
+.ccx-bell .bell-list button.unread{background:rgba(255,107,0,.09)!important;color:var(--x-text,#fff)!important;position:relative;padding-inline-start:26px!important}
+.ccx-bell .bell-list button.unread::before{content:"";position:absolute;inset-inline-start:12px;inset-block-start:18px;inline-size:7px;block-size:7px;border-radius:50%;background:#ff6b00;box-shadow:0 0 8px #ff6b00}
+.ccx-bell .bell-list button strong{font-size:13px;font-weight:600;color:inherit;overflow-wrap:anywhere}
+.ccx-bell .bell-list button span{font-size:12px;color:var(--x-muted,#9ca3af);overflow-wrap:anywhere}
+.ccx-bell .bell-list button small{font-size:11px;color:var(--x-muted,#71717a)}
+.ccx-bell .bell-empty{padding:28px 16px;text-align:center;font-size:13px;color:var(--x-muted,#9ca3af)}
+[data-theme=light] .ccx-bell .bell-menu{background:#fff;border-color:#e4e4e7;box-shadow:0 20px 50px -15px rgba(0,0,0,.18)}
+[data-theme=light] .ccx-bell .bell-head{border-block-end-color:#e4e4e7}
+[data-theme=light] .ccx-bell .bell-head strong{color:#18181b}
+[data-theme=light] .ccx-bell .bell-head a,[data-theme=light] .ccx-bell .bell-head button{color:#ea580c!important}
+[data-theme=light] .ccx-bell .bell-list button{border-block-end-color:#f4f4f5!important;color:#3f3f46!important}
+[data-theme=light] .ccx-bell .bell-list button.unread{background:#fff7ed!important;color:#18181b!important}
 .ccx-profile{position:relative}
 .ccx-profile>button{display:flex;align-items:center;gap:6px;border:0;background:none;color:var(--x-text2);cursor:pointer}
 .ccx-avatar{display:grid;place-items:center;inline-size:46px;block-size:46px;border-radius:50%;background:linear-gradient(135deg,#ff8a32,#b03c00);color:#fff;font-weight:600;font-size:18px;border:2px solid rgba(255,255,255,.12)}

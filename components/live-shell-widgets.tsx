@@ -146,8 +146,11 @@ export function NotificationBell() {
       {open && (
         <div className="bell-menu panel" role="dialog" aria-label={t.bellTooltip}>
           <div className="bell-head">
-            <strong>{t.bellTooltip}</strong><Link href="/notifications" onClick={()=>setOpen(false)}>{lang === "fa" ? "همهٔ اعلان‌ها" : "View all"}</Link>
-            {unread > 0 && <button className="text-btn" onClick={() => { setItems((p) => p.map((x) => ({ ...x, isRead: true }))); setUnread(0); void patch({ all: true }); }}>{t.markAllRead}</button>}
+            <strong>{t.bellTooltip}</strong>
+            <div className="bell-head-actions">
+              {unread > 0 && <button type="button" className="text-btn" onClick={() => { setItems((p) => p.map((x) => ({ ...x, isRead: true }))); setUnread(0); void patch({ all: true }); }}>{t.markAllRead}</button>}
+              <Link href="/notifications" onClick={()=>setOpen(false)}>{lang === "fa" ? "همه" : "All"}</Link>
+            </div>
           </div>
           {!items.length ? <p className="muted bell-empty">{t.empty}</p> : (
             <div className="bell-list">

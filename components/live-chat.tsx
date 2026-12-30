@@ -85,6 +85,7 @@ export function useLiveChat(conversationFromPath: string | null) {
   const [documentBusy, setDocumentBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [outOfCredits, setOutOfCredits] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const tools = useMediaTools(chat, mediaType, lang, s);
   const { settings, setSettings, sourceImages, setSourceImages } = tools;
@@ -150,7 +151,16 @@ export function useLiveChat(conversationFromPath: string | null) {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: abort.current.signal,
         body: JSON.stringify({ message: question, attachments: attached, conversationId, model, expertMode, ...(shell?.assistant ? { assistantType: shell.assistant.type } : {}), history: history.slice(-10).filter((m) => !m.media).map((m) => ({ role: m.role, content: m.content })) }),
       });
-      if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || chat.error); }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        if (res.status === 402 || err.code === "INSUFFICIENT_CREDITS") {
+          setOutOfCredits(true);
+          setMessages((prev) => prev.filter((m) => m.id !== answerId));
+          return;
+        }
+        throw new Error(err.error || chat.error);
+      }
+      setOutOfCredits(false);
       const convId = res.headers.get("X-Conversation-Id");
       if (convId && !conversationId) { current.current = convId; setConversationId(convId); history_replace(`/chat/${convId}`); }
       if (convId) announce(convId, !conversationId ? text.slice(0, 50) : undefined);
@@ -308,6 +318,7 @@ export function useLiveChat(conversationFromPath: string | null) {
     documents, setDocuments, documentBusy, attachDocument, sourceImages, setSourceImages, uploading: tools.uploading, uploadReference: tools.uploadReference, refLimit: tools.refLimit,
     translate: tools.translate, templates: tools.templates, pickTemplate: tools.pickTemplate, settings, setSettings, imageProviders: tools.imageProviders, videoProviders: tools.videoProviders, puterReady: tools.puterReady,
     listening: listening || tinyMic.listening, toggleVoice, speakingId, toggleSpeak, reload: load,
+    outOfCredits, clearOutOfCredits: () => setOutOfCredits(false),
   };
 }
 export type LiveChat = ReturnType<typeof useLiveChat>;

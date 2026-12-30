@@ -304,6 +304,50 @@ export function Chat({ persona }: { persona?: string }) {
         </div>
       )}
       <div className="chat-composer-wrap">
+        {live && lc.outOfCredits && (
+          <div
+            role="alert"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              padding: "14px 16px",
+              marginBlockEnd: 10,
+              borderRadius: 16,
+              border: "1px solid rgba(255,107,0,.45)",
+              background: "linear-gradient(135deg, rgba(255,107,0,.16), rgba(20,21,28,.92))",
+            }}
+          >
+            <div style={{ minInlineSize: 0, flex: "1 1 220px" }}>
+              <strong style={{ display: "block", fontSize: 14.5 }}>
+                {fa ? "اعتبار گفتگوی شما تمام شده است" : "You're out of chat credits"}
+              </strong>
+              <span style={{ fontSize: 12.5, opacity: 0.85 }}>
+                {fa
+                  ? "برای ادامه گفتگو بدون وقفه و دسترسی به مدل‌های پیشرفته‌تر، اشتراک یا بسته اعتبار تهیه کنید."
+                  : "Upgrade your plan or top up credits to continue chatting without interruption."}
+              </span>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <Link href="/pricing" className="btn primary" style={{ minBlockSize: 38, padding: "0 14px" }}>
+                {fa ? "مشاهده و خرید اشتراک" : "Upgrade plan"}
+              </Link>
+              <Link href="/credits" className="btn" style={{ minBlockSize: 38, padding: "0 14px" }}>
+                {fa ? "شارژ اعتبار" : "Add credits"}
+              </Link>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={fa ? "بستن" : "Dismiss"}
+                onClick={() => lc.clearOutOfCredits()}
+              >
+                <Icon name="X" size={16} />
+              </button>
+            </div>
+          </div>
+        )}
         <div className="chips mode-chips">
           {(["all", "image", "video", "music", "voice"] as const).filter((key) => key !== "video" || videoOn).map((key) => (
             <button
