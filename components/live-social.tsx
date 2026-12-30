@@ -1393,11 +1393,211 @@ function Reply({
     />
   );
 }
+function CampaignAnalyticsModal({
+  id,
+  name,
+  onClose,
+}: {
+  id: string;
+  name: string;
+  onClose: () => void;
+}) {
+  const { fa } = useSocial();
+  const [range, setRange] = useState<"7d" | "30d" | "90d" | "all">("all");
+  const state = useData(IG + `campaigns/${enc(id)}/analytics?range=${range}`);
+  const metrics = (state.data?.metrics ?? null) as Record<string, number | null> | null;
+  const campaign = (state.data?.campaign ?? null) as Row | null;
+  const fmt = (v: number | null | undefined) =>
+    v == null ? "—" : v.toLocaleString(fa ? "fa-IR" : "en-US");
+  const fmtPct = (v: number | null | undefined) =>
+    v == null ? "—" : `${v.toLocaleString(fa ? "fa-IR" : "en-US")}%`;
+  const fmtTime = (v: unknown) =>
+    v
+      ? new Date(String(v)).toLocaleString(fa ? "fa-IR" : "en-GB", {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })
+      : "—";
+  const activity = rows(state.data?.recentActivity).map((l) => ({
+    ...l,
+    createdAt: fmtTime(l.createdAt),
+    username: l.commenterUsername ? "@" + String(l.commenterUsername) : "—",
+    commentText: l.commentText ? String(l.commentText) : "—",
+    dm: dmStatus(l.status, fa),
+    publicReply: publicStatus(l.publicReplyStatus, fa),
+    note:
+      [
+        l.error ? deliveryReason(l.error, fa) : "",
+        l.publicReplyError
+          ? (fa ? "پاسخ عمومی: " : "Public reply: ") +
+            deliveryReason(l.publicReplyError, fa)
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · ") || "—",
+  }));
+  const errors = rows(state.data?.errorLogs).map((l) => ({
+    ...l,
+    createdAt: fmtTime(l.createdAt),
+    username: l.commenterUsername ? "@" + String(l.commenterUsername) : "—",
+    note:
+      [
+        l.error ? deliveryReason(l.error, fa) : "",
+        l.publicReplyError ? deliveryReason(l.publicReplyError, fa) : "",
+      ]
+        .filter(Boolean)
+        .join(" · ") || "—",
+  }));
+  const kpis: Array<[string, string, string]> = metrics
+    ? [
+        [fa ? "کل کامنت‌های دریافتی" : "Received comments", fmt(metrics.totalReceivedComments), ""],
+        [fa ? "کامنت‌های مطابق" : "Matching comments", fmt(metrics.matchingComments), "tone-orange"],
+        [fa ? "کاربران یکتای مطابق" : "Unique matched users", fmt(metrics.uniqueMatchedUsers), ""],
+        [fa ? "دایرکت تأییدشده توسط متا" : "Meta-accepted DMs", fmt(metrics.privateRepliesAccepted), "tone-orange"],
+        [fa ? "پاسخ عمومی ارسالی" : "Public replies sent", fmt(metrics.publicRepliesSent), ""],
+        [fa ? "کلیک انسانی لینک" : "Unique human clicks", fmt(metrics.humanLinkClicks), "tone-orange"],
+        [fa ? "ثبت‌نام سایت" : "Website registrations", fmt(metrics.registrations), ""],
+        [fa ? "کاربران فعال‌شده" : "Activated users", fmt(metrics.activatedUsers), ""],
+        [fa ? "تبدیل به پرداخت" : "Paid conversions", fmt(metrics.paidConversions), "tone-orange"],
+        [
+          fa ? "درآمد منتسب (تومان)" : "Attributed revenue (Toman)",
+          fmt(metrics.attributedRevenueToman),
+          "",
+        ],
+        [fa ? "تکراریِ مسدودشده" : "Duplicates prevented", fmt(metrics.duplicatesPrevented), ""],
+        [fa ? "ارسال ناموفق" : "Failed messages", fmt(metrics.failedMessages), metrics.failedMessages ? "tone-red" : ""],
+      ]
+    : [];
+  const ranges: Array<["7d" | "30d" | "90d" | "all", string, string]> = [
+    ["7d", "۷ روز", "7d"],
+    ["30d", "۳۰ روز", "30d"],
+    ["90d", "۹۰ روز", "90d"],
+    ["all", "همه", "All"],
+  ];
+  return (
+    <Modal
+      title={(fa ? "تحلیل کمپین: " : "Campaign analytics: ") + name}
+      onClose={onClose}
+    >
+      <div style={{ display: "grid", gap: 16 }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 8,
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+            {ranges.map(([key, faLbl, enLbl]) => (
+              <Button
+                key={key}
+                variant={range === key ? "primary" : undefined}
+                onClick={() => setRange(key)}
+              >
+                {fa ? faLbl : enLbl}
+              </Button>
+            ))}
+          </div>
+          {campaign && (
+            <span style={{ fontSize: 13, opacity: 0.85 }}>
+              {campaign.isActive
+                ? fa
+                  ? "وضعیت: فعال"
+                  : "Status: Active"
+                : fa
+                  ? "وضعیت: پیش‌نویس / متوقف"
+                  : "Status: Draft / Paused"}
+              {campaign.postId ? ` · Reel: ${String(campaign.postId)}` : ""}
+              {campaign.utmCampaign ? ` · UTM: ${String(campaign.utmCampaign)}` : ""}
+            </span>
+          )}
+        </div>
+        <Status {...state} />
+        {metrics && (
+          <>
+            <div className="v2-kpis">
+              {kpis.map(([label, value, tone]) => (
+                <div key={label} className={`v2-kpi ${tone}`}>
+                  <div className="v2-kpi-head">
+                    <span>{label}</span>
+                  </div>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+            </div>
+            <dl className="follow-funnel">
+              <div>
+                <dt>{fa ? "نرخ کلیک (CTR)" : "Click-through rate (CTR)"}</dt>
+                <dd>{fmtPct(metrics.ctrPct)}</dd>
+              </div>
+              <div>
+                <dt>{fa ? "نرخ تبدیل به ثبت‌نام" : "Registration rate"}</dt>
+                <dd>{fmtPct(metrics.registrationRatePct)}</dd>
+              </div>
+              <div>
+                <dt>{fa ? "نرخ تبدیل به پرداخت" : "Paid conversion rate"}</dt>
+                <dd>{fmtPct(metrics.paidConversionRatePct)}</dd>
+              </div>
+              <div>
+                <dt>{fa ? "خارج از بازه ۷ روزه" : "Outside 7-day window"}</dt>
+                <dd>{fmt(metrics.outsideWindowSkipped)}</dd>
+              </div>
+            </dl>
+            <p className="plan-notice" style={{ fontSize: 12 }}>
+              {fa
+                ? "تمامی اعداد مستقیماً از دیتابیس تولید خوانده می‌شوند. وضعیت تحویل/خوانده‌شدن فراتر از تأیید رسمی متا نمایش داده نمی‌شود."
+                : "All numbers come directly from the production database. Read/delivery metrics beyond Meta API acceptance are not fabricated."}
+            </p>
+            <div>
+              <h4 style={{ margin: "0 0 8px" }}>
+                {fa ? "فعالیت‌های اخیر اتوماسیون" : "Recent automation activity"}
+              </h4>
+              <Records
+                items={activity}
+                empty={
+                  fa
+                    ? "هنوز رویدادی برای این کمپین ثبت نشده است."
+                    : "No automation events recorded yet."
+                }
+                columns={[
+                  f("username", "کاربر", "User"),
+                  f("commentText", "کامنت", "Comment"),
+                  f("dm", "وضعیت دایرکت", "DM status"),
+                  f("publicReply", "پاسخ عمومی", "Public reply"),
+                  f("note", "توضیح", "Note"),
+                  f("createdAt", "زمان", "Time"),
+                ]}
+              />
+            </div>
+            {errors.length > 0 && (
+              <div>
+                <h4 style={{ margin: "0 0 8px" }}>
+                  {fa ? "لاگ خطاها" : "Error logs"}
+                </h4>
+                <Records
+                  items={errors}
+                  columns={[
+                    f("username", "کاربر", "User"),
+                    f("note", "علت خطا", "Error detail"),
+                    f("createdAt", "زمان", "Time"),
+                  ]}
+                />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Modal>
+  );
+}
 function Campaigns() {
   const { fa } = useSocial();
   const state = useData(IG + "campaigns");
   const [logs, setLogs] = useState<Row[] | null>(null),
     [follow, setFollow] = useState<FollowFunnel | null>(null),
+    [analyticsFor, setAnalyticsFor] = useState<{ id: string; name: string } | null>(null),
     [error, setError] = useState("");
   const fields = [
     f(
@@ -1516,6 +1716,16 @@ function Campaigns() {
                 onDone={state.reload}
               />
               <Button
+                onClick={() =>
+                  setAnalyticsFor({
+                    id: String(r.id),
+                    name: String(r.name ?? r.keyword ?? r.id),
+                  })
+                }
+              >
+                {fa ? "تحلیل و قیف تبدیل" : "Analytics & funnel"}
+              </Button>
+              <Button
                 onClick={async () => {
                   try {
                     const d = await request(
@@ -1547,6 +1757,13 @@ function Campaigns() {
               />
             </>
           )}
+        />
+      )}
+      {analyticsFor && (
+        <CampaignAnalyticsModal
+          id={analyticsFor.id}
+          name={analyticsFor.name}
+          onClose={() => setAnalyticsFor(null)}
         />
       )}
       {logs && (

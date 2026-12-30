@@ -16,6 +16,7 @@ const PUBLIC: Record<string, Pair> = {
   sending: ["در حال ارسال", "Sending"],
   failed: ["ناموفق", "Failed"],
   unknown: ["نامشخص؛ دستی بررسی کنید", "Unknown — check by hand"],
+  skipped: ["فرستاده نشد (دایرکت تأیید نشد)", "Skipped (DM not accepted)"],
 };
 const REASON: Record<string, Pair> = {
   answered_by_owner: ["خودتان قبلاً زیر این کامنت جواب داده‌اید", "You had already replied under this comment"],
@@ -23,6 +24,8 @@ const REASON: Record<string, Pair> = {
   rate_limit_750_per_hour: ["سقف ارسال ساعتی پر شده بود", "The hourly sending limit was reached"],
   follow_gate_needs_contact_id: ["اینستاگرام شناسهٔ این شخص را نداد", "Instagram did not give this person's id"],
   interrupted_while_sending: ["سرور هنگام ارسال قطع شد؛ خودکار دوباره فرستاده نمی‌شود", "The server stopped mid-send; it is not resent automatically"],
+  duplicate_recipient_in_campaign: ["این کاربر قبلاً پیام این کمپین را دریافت کرده است", "This user already received this campaign DM"],
+  outside_7_day_window: ["بیش از ۷ روز از زمان کامنت گذشته است", "Comment is outside the 7-day Meta eligibility window"],
 };
 const pick = (map: Record<string, Pair>, key: unknown, fa: boolean) => map[String(key ?? "")]?.[fa ? 0 : 1];
 export const dmStatus = (status: unknown, fa: boolean) => pick(DM, status, fa) ?? String(status ?? "—");
