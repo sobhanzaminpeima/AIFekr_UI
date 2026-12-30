@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useApp } from "./providers";
 import { Button, Empty, Icon, Modal } from "./ui";
 import { DynamicProviders, LlmUsageCredits } from "./live-admin-llm-providers";
+import { TinyAsrAdminPanel } from "./live-admin-tinyasr";
 
 /**
  * Admin AI and billing pages on aifekr.com:
@@ -336,6 +337,7 @@ export function LiveLlm() {
       <DynamicProviders />
       <CustomProviders />
       <MediaProviders />
+      <TinyAsrAdminPanel />
       <LlmUsageCredits />
 
       {ask && (
