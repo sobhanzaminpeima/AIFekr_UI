@@ -1479,7 +1479,7 @@ function CampaignAnalyticsModal({
       title={(fa ? "تحلیل کمپین: " : "Campaign analytics: ") + name}
       onClose={onClose}
     >
-      <div style={{ display: "grid", gap: 16 }}>
+      <div className="ig-camp-modal-body">
         <div
           style={{
             display: "flex",
@@ -1598,6 +1598,8 @@ function Campaigns() {
   const [logs, setLogs] = useState<Row[] | null>(null),
     [follow, setFollow] = useState<FollowFunnel | null>(null),
     [analyticsFor, setAnalyticsFor] = useState<{ id: string; name: string } | null>(null),
+    [query, setQuery] = useState(""),
+    [filter, setFilter] = useState<"all" | "active" | "paused">("all"),
     [error, setError] = useState("");
   const fields = [
     f(
@@ -1613,8 +1615,8 @@ function Campaigns() {
     f("dmMessage", "پیام دایرکت", "Direct message", "textarea"),
     f(
       "publicReplyMessage",
-      "پاسخ عمومی",
-      "Public reply",
+      "پاسخ عمومی (چند پیام را با || جدا کنید)",
+      "Public reply (separate variations with ||)",
       "textarea",
       undefined,
       true,
@@ -1644,120 +1646,289 @@ function Campaigns() {
       true,
     ),
   ];
+  const allItems = state.data ? rows(state.data.campaigns) : [];
+  const activeCount = allItems.filter((c) => !!c.isActive).length;
+  const q = query.trim().toLowerCase();
+  const visibleItems = allItems.filter((c) => {
+    if (filter === "active" && !c.isActive) return false;
+    if (filter === "paused" && c.isActive) return false;
+    if (!q) return true;
+    const hay = `${c.name ?? ""} ${c.keyword ?? ""} ${c.postId ?? ""} ${c.dmMessage ?? ""}`.toLowerCase();
+    return hay.includes(q);
+  });
+  const parseKeywords = (raw: unknown) =>
+    String(raw ?? "")
+      .split(/[,،]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  const parseReplyCount = (raw: unknown) =>
+    String(raw ?? "")
+      .split("||")
+      .map((s) => s.trim())
+      .filter(Boolean).length;
+  const fmtNum = (v: unknown) => (Number(v) || 0).toLocaleString(fa ? "fa-IR" : "en-US");
   return (
     <section className="panel">
-      <Status {...state} />
-      <Form
-        title={fa ? "کمپین جدید" : "New campaign"}
-        url={IG + "campaigns"}
-        fields={fields}
-        map={(d) => {
-          const { linksText, ...rest } = d;
-          return { ...rest, links: campaignLinks(String(linksText ?? "")) };
-        }}
-        onDone={state.reload}
-        caution={
-          fa
-            ? "کمپین می‌تواند در پاسخ به کامنت‌ها پیام ارسال کند؛ متن و محدودهٔ پست‌ها را بررسی کنید."
-            : "Campaigns can send replies to comments. Review the message and post scope."
-        }
-      />
-      {error && <p role="alert">{error}</p>}
-      {state.data && (
-        <Records
-          items={rows(state.data.campaigns)}
-          columns={[
-            f("name", "نام", "Name"),
-            f("keyword", "محرک", "Keyword"),
-            f("dmMessage", "پیام", "Message"),
-            f("isActive", "فعال", "Active"),
-          ]}
-          actions={(r) => (
-            <>
-              <Form
-                title={fa ? "ویرایش" : "Edit"}
-                url={IG + `campaigns/${enc(String(r.id))}`}
-                method="PATCH"
-                fields={fields}
-                initial={{
-                  ...r,
-                  linksText: (() => {
-                    try {
-                      return rows(JSON.parse(String(r.links ?? "[]")))
-                        .map((l) => `${l.label} | ${l.url}`)
-                        .join("\n");
-                    } catch {
-                      return "";
-                    }
-                  })(),
-                }}
-                map={(d) => {
-                  const { linksText, ...rest } = d;
-                  return {
-                    ...rest,
-                    links: campaignLinks(String(linksText ?? "")),
-                  };
-                }}
-                onDone={state.reload}
-              />
-              <Confirm
-                title={
-                  r.isActive
-                    ? fa
-                      ? "توقف"
-                      : "Pause"
-                    : fa
-                      ? "فعال‌سازی"
-                      : "Enable"
-                }
-                url={IG + `campaigns/${enc(String(r.id))}`}
-                method="PATCH"
-                body={{ isActive: !r.isActive }}
-                onDone={state.reload}
-              />
-              <Button
-                onClick={() =>
-                  setAnalyticsFor({
-                    id: String(r.id),
-                    name: String(r.name ?? r.keyword ?? r.id),
-                  })
-                }
-              >
-                {fa ? "تحلیل و قیف تبدیل" : "Analytics & funnel"}
-              </Button>
-              <Button
-                onClick={async () => {
-                  try {
-                    const d = await request(
-                      IG + `campaigns/${enc(String(r.id))}/logs`,
-                    );
-                    // Jalali date and local time, a plain status for each of the two sends, and no empty cells.
-                    setFollow((d.follow as FollowFunnel | null) ?? null);
-                    setLogs(rows(d.logs).map((l) => ({
-                      ...l,
-                      createdAt: l.createdAt ? new Date(String(l.createdAt)).toLocaleString(fa ? "fa-IR" : "en-GB", { dateStyle: "medium", timeStyle: "short" }) : "—",
-                      username: l.username ? "@" + String(l.username) : "—",
-                      dm: campaignDmStatus(l, fa),
-                      publicReply: publicStatus(l.publicReplyStatus, fa),
-                      commentText: l.commentText ? String(l.commentText) : (fa ? "(متن کامنت ثبت نشد)" : "(comment text not recorded)"),
-                      note: [deliveryReason(l.errorMessage, fa), l.publicReplyError ? (fa ? "پاسخ عمومی: " : "Public reply: ") + deliveryReason(l.publicReplyError, fa) : ""].filter(Boolean).join(" · ") || "—",
-                    })));
-                  } catch (e) {
-                    setError((e as Error).message);
-                  }
-                }}
-              >
-                {fa ? "گزارش ارسال" : "Delivery log"}
-              </Button>
-              <Confirm
-                title={fa ? "حذف کمپین" : "Delete campaign"}
-                url={IG + `campaigns/${enc(String(r.id))}`}
-                method="DELETE"
-                onDone={state.reload}
-              />
-            </>
+      <div className="ig-camp-toolbar">
+        <div className="ig-camp-title">
+          <h3>{fa ? "کمپین‌های کامنت به دایرکت" : "Comment-to-DM campaigns"}</h3>
+          {state.data && (
+            <span className="ig-camp-count">
+              {fa
+                ? `${fmtNum(allItems.length)} کمپین · ${fmtNum(activeCount)} فعال`
+                : `${fmtNum(allItems.length)} campaigns · ${fmtNum(activeCount)} active`}
+            </span>
           )}
-        />
+        </div>
+        <div className="ig-camp-controls">
+          <input
+            type="search"
+            className="ig-camp-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={fa ? "جستجو در نام، کلیدواژه یا ریلز..." : "Search name, keyword or Reel..."}
+            aria-label={fa ? "جستجوی کمپین" : "Search campaigns"}
+          />
+          <div className="ig-camp-filters" role="group" aria-label={fa ? "فیلتر وضعیت" : "Status filter"}>
+            {(
+              [
+                ["all", "همه", "All"],
+                ["active", "فعال", "Active"],
+                ["paused", "متوقف", "Paused"],
+              ] as const
+            ).map(([k, faLbl, enLbl]) => (
+              <button
+                key={k}
+                type="button"
+                className={filter === k ? "on" : undefined}
+                onClick={() => setFilter(k)}
+              >
+                {fa ? faLbl : enLbl}
+              </button>
+            ))}
+          </div>
+          <Form
+            title={fa ? "+ کمپین جدید" : "+ New campaign"}
+            url={IG + "campaigns"}
+            fields={fields}
+            map={(d) => {
+              const { linksText, ...rest } = d;
+              return { ...rest, links: campaignLinks(String(linksText ?? "")) };
+            }}
+            onDone={state.reload}
+            caution={
+              fa
+                ? "کمپین می‌تواند در پاسخ به کامنت‌ها پیام ارسال کند؛ متن و محدودهٔ پست‌ها را بررسی کنید."
+                : "Campaigns can send replies to comments. Review the message and post scope."
+            }
+          />
+        </div>
+      </div>
+      <Status {...state} />
+      {error && <p role="alert" className="plan-notice">{error}</p>}
+      {state.data && !visibleItems.length && (
+        <p className="crm-empty">
+          {allItems.length
+            ? fa
+              ? "کمپینی با این فیلتر پیدا نشد."
+              : "No campaigns match your filter."
+            : fa
+              ? "هنوز کمپینی ثبت نشده است."
+              : "No campaigns yet."}
+        </p>
+      )}
+      {state.data && visibleItems.length > 0 && (
+        <div className="ig-camp-list">
+          {visibleItems.map((r) => {
+            const kws = parseKeywords(r.keyword);
+            const shownKws = kws.slice(0, 6);
+            const extraKws = Math.max(0, kws.length - shownKws.length);
+            const replyCount = parseReplyCount(r.publicReplyMessage);
+            const postId = r.postId ? String(r.postId).trim() : "";
+            const title = String(r.name ?? "").trim() || (fa ? "کمپین بدون نام" : "Untitled campaign");
+            const active = !!r.isActive;
+            return (
+              <article
+                key={String(r.id)}
+                className={`ig-camp-card${postId ? " is-scoped" : ""}${active ? "" : " is-paused"}`}
+              >
+                <div className="ig-camp-head">
+                  <div className="ig-camp-name-wrap">
+                    <h4 className="ig-camp-name">{title}</h4>
+                    {postId ? (
+                      <span className="ig-pill reel">
+                        {fa ? `ریلز: ${postId}` : `Reel: ${postId}`}
+                      </span>
+                    ) : (
+                      <span className="ig-pill">
+                        {fa ? "همه پست‌ها" : "All posts"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="ig-camp-badges">
+                    <span className="ig-pill">
+                      {fa
+                        ? `${fmtNum(r.triggerCount)} اجرا`
+                        : `${fmtNum(r.triggerCount)} runs`}
+                    </span>
+                    <span className={`ig-pill ${active ? "live" : "paused"}`}>
+                      {active
+                        ? fa
+                          ? "فعال"
+                          : "Active"
+                        : fa
+                          ? "پیش‌نویس / متوقف"
+                          : "Draft / Paused"}
+                    </span>
+                  </div>
+                </div>
+                {shownKws.length > 0 && (
+                  <div className="ig-camp-keywords">
+                    <span className="ig-camp-kw-label">
+                      {fa ? "کلیدواژه‌ها:" : "Keywords:"}
+                    </span>
+                    {shownKws.map((kw, i) => (
+                      <span key={`${kw}-${i}`} className="ig-chip">
+                        {kw}
+                      </span>
+                    ))}
+                    {extraKws > 0 && (
+                      <span className="ig-chip more">
+                        {fa ? `+${fmtNum(extraKws)} دیگر` : `+${fmtNum(extraKws)} more`}
+                      </span>
+                    )}
+                  </div>
+                )}
+                <div className="ig-camp-msg">
+                  <p>{String(r.dmMessage ?? "—")}</p>
+                  <div className="ig-camp-meta">
+                    <span>
+                      {replyCount > 1
+                        ? fa
+                          ? `${fmtNum(replyCount)} پاسخ عمومی چرخشی`
+                          : `${fmtNum(replyCount)} rotated public replies`
+                        : replyCount === 1
+                          ? fa
+                            ? "۱ پاسخ عمومی"
+                            : "1 public reply"
+                          : fa
+                            ? "بدون پاسخ عمومی"
+                            : "No public reply"}
+                    </span>
+                    {!!r.followGateEnabled && (
+                      <span>{fa ? "شرط فالو فعال" : "Follow gate on"}</span>
+                    )}
+                  </div>
+                </div>
+                <div className="ig-camp-actions">
+                  <Button
+                    className="ig-camp-analytics-btn"
+                    onClick={() =>
+                      setAnalyticsFor({
+                        id: String(r.id),
+                        name: title,
+                      })
+                    }
+                  >
+                    {fa ? "تحلیل و قیف تبدیل" : "Analytics & funnel"}
+                  </Button>
+                  <Button
+                    onClick={async () => {
+                      try {
+                        const d = await request(
+                          IG + `campaigns/${enc(String(r.id))}/logs`,
+                        );
+                        setFollow((d.follow as FollowFunnel | null) ?? null);
+                        setLogs(
+                          rows(d.logs).map((l) => ({
+                            ...l,
+                            createdAt: l.createdAt
+                              ? new Date(String(l.createdAt)).toLocaleString(
+                                  fa ? "fa-IR" : "en-GB",
+                                  { dateStyle: "medium", timeStyle: "short" },
+                                )
+                              : "—",
+                            username: l.username ? "@" + String(l.username) : "—",
+                            dm: campaignDmStatus(l, fa),
+                            publicReply: publicStatus(l.publicReplyStatus, fa),
+                            commentText: l.commentText
+                              ? String(l.commentText)
+                              : fa
+                                ? "(متن کامنت ثبت نشد)"
+                                : "(comment text not recorded)",
+                            note:
+                              [
+                                deliveryReason(l.errorMessage, fa),
+                                l.publicReplyError
+                                  ? (fa ? "پاسخ عمومی: " : "Public reply: ") +
+                                    deliveryReason(l.publicReplyError, fa)
+                                  : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ") || "—",
+                          })),
+                        );
+                      } catch (e) {
+                        setError((e as Error).message);
+                      }
+                    }}
+                  >
+                    {fa ? "گزارش ارسال" : "Delivery log"}
+                  </Button>
+                  <Form
+                    title={fa ? "ویرایش" : "Edit"}
+                    url={IG + `campaigns/${enc(String(r.id))}`}
+                    method="PATCH"
+                    fields={fields}
+                    initial={{
+                      ...r,
+                      linksText: (() => {
+                        try {
+                          return rows(JSON.parse(String(r.links ?? "[]")))
+                            .map((l) => `${l.label} | ${l.url}`)
+                            .join("\n");
+                        } catch {
+                          return "";
+                        }
+                      })(),
+                    }}
+                    map={(d) => {
+                      const { linksText, ...rest } = d;
+                      return {
+                        ...rest,
+                        links: campaignLinks(String(linksText ?? "")),
+                      };
+                    }}
+                    onDone={state.reload}
+                  />
+                  <Confirm
+                    title={
+                      active
+                        ? fa
+                          ? "توقف"
+                          : "Pause"
+                        : fa
+                          ? "فعال‌سازی"
+                          : "Enable"
+                    }
+                    url={IG + `campaigns/${enc(String(r.id))}`}
+                    method="PATCH"
+                    body={{ isActive: !active }}
+                    onDone={state.reload}
+                  />
+                  <div className="ig-camp-delete">
+                    <Confirm
+                      title={fa ? "حذف کمپین" : "Delete"}
+                      url={IG + `campaigns/${enc(String(r.id))}`}
+                      method="DELETE"
+                      onDone={state.reload}
+                    />
+                  </div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
       )}
       {analyticsFor && (
         <CampaignAnalyticsModal
@@ -1771,18 +1942,29 @@ function Campaigns() {
           title={fa ? "گزارش ارسال" : "Delivery log"}
           onClose={() => setLogs(null)}
         >
-          {follow && <dl className="follow-funnel">{followFunnel(follow, fa).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
-          <Records
-            items={logs}
-            columns={[
-              f("username", "کاربر", "User"),
-              f("commentText", "کامنت", "Comment"),
-              f("dm", "دایرکت", "DM"),
-              f("publicReply", "پاسخ عمومی", "Public reply"),
-              f("note", "توضیح", "Note"),
-              f("createdAt", "زمان", "Time"),
-            ]}
-          />
+          <div className="ig-camp-modal-body">
+            {follow && (
+              <dl className="follow-funnel">
+                {followFunnel(follow, fa).map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            <Records
+              items={logs}
+              columns={[
+                f("username", "کاربر", "User"),
+                f("commentText", "کامنت", "Comment"),
+                f("dm", "دایرکت", "DM"),
+                f("publicReply", "پاسخ عمومی", "Public reply"),
+                f("note", "توضیح", "Note"),
+                f("createdAt", "زمان", "Time"),
+              ]}
+            />
+          </div>
         </Modal>
       )}
     </section>
