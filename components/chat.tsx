@@ -9,6 +9,7 @@ import { Button, copy, Icon, Modal } from "./ui";
 import * as api from "@/lib/api/client";
 import { toast } from "sonner";
 import { ActionCard, Answer, dataSourceLabel, MediaResult, MediaSettings, PromptBoxCard, TemplateGallery, useLiveChat, type LiveMessage } from "./live-chat";
+import { MedicalReportCard, type MedicalReportView } from "./medical-report-card";
 import { isImageRequest } from "@/lib/image-intent";
 import { composerShouldReset } from "@/lib/chat-composer";
 import { LiveTalk } from "./live-talk";
@@ -29,6 +30,12 @@ export function Chat({ persona }: { persona?: string }) {
   // AIFekr Live lives in the chat: ?live=1 (home card, announcement) opens it on arrival.
   const [liveOpen, setLiveOpen] = useState(() => query.get("live") === "1");
   const referenceRef = useRef<HTMLInputElement>(null);
+  const medicalRef = useRef<HTMLInputElement>(null);
+  const [medicalBusy, setMedicalBusy] = useState(false);
+  const [medicalStep, setMedicalStep] = useState("");
+  const [medicalError, setMedicalError] = useState("");
+  const [medicalReports, setMedicalReports] = useState<MedicalReportView[]>([]);
+  const [medicalPatient, setMedicalPatient] = useState<"myself" | "father" | "mother" | "spouse" | "child" | "other">("myself");
   const [prompt, setPrompt] = useState(query.get("prompt") || "");
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
@@ -45,6 +52,44 @@ export function Chat({ persona }: { persona?: string }) {
   // Turn it back on with NEXT_PUBLIC_CHAT_VIDEO=1 at build time.
   const videoOn = process.env.NEXT_PUBLIC_CHAT_VIDEO === "1";
   const chooseMode = (key: string) => { setMode(key); if (live) lc.setMediaType(key === "image" || key === "video" || key === "music" ? key : "chat"); };
+  async function analyzeMedicalUpload(file: File | undefined) {
+    if (!file || medicalBusy) return;
+    setMedicalBusy(true);
+    setMedicalError("");
+    setMedicalStep(fa ? "در حال خواندن و پاک‌سازی اطلاعات فایل پزشکی..." : "Reading document and stripping image metadata...");
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      form.set("language", fa ? "fa" : "en");
+      if (prompt.trim()) form.set("message", prompt.trim());
+      form.set("patientContext", JSON.stringify({ profileLabel: medicalPatient }));
+      setMedicalStep(fa ? "در حال استخراج مقادیر، بررسی محدوده مرجع و کنترل کیفیت..." : "Extracting measurements, checking reference ranges and running QC...");
+      const res = await fetch("/api/medical/analyze", { method: "POST", body: form });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg =
+          data.error === "VISION_PROVIDER_UNAVAILABLE"
+            ? (fa ? "سرویس تحلیل تصویر موقتاً در دسترس نیست. لطفاً چند لحظه بعد تلاش کنید." : "Vision analysis service is temporarily unavailable.")
+            : data.error === "UNSUPPORTED_MEDICAL_FILE_TYPE"
+              ? (fa ? "فرمت فایل پشتیبانی نمی‌شود. از JPG، PNG، WEBP، HEIC یا PDF استفاده کنید." : "Unsupported file format. Use JPG, PNG, WEBP, HEIC or PDF.")
+              : data.error === "MEDICAL_FEATURE_DISABLED"
+                ? (fa ? "تحلیلگر گزارش پزشکی موقتاً غیرفعال است." : "Medical report analysis is temporarily disabled.")
+                : (typeof data.error === "string" ? data.error : (fa ? "خطا در تحلیل فایل پزشکی." : "Medical analysis failed."));
+        setMedicalError(msg);
+        return;
+      }
+      if (data.report) {
+        setMedicalReports((prev) => [data.report as MedicalReportView, ...prev]);
+        toast.success(fa ? "تحلیل گزارش پزشکی آماده شد" : "Medical report analysis ready");
+      }
+    } catch {
+      setMedicalError(fa ? "ارتباط برای تحلیل گزارش پزشکی برقرار نشد." : "Could not reach the medical analysis service.");
+    } finally {
+      setMedicalBusy(false);
+      setMedicalStep("");
+      if (medicalRef.current) medicalRef.current.value = "";
+    }
+  }
   function liveSubmit() {
     // "یه عکس از ... بساز" in plain chat: make the picture right here, like the image mode would.
     if (lc.mediaType === "chat" && !lc.documents.length && isImageRequest(prompt)) {
@@ -235,7 +280,24 @@ export function Chat({ persona }: { persona?: string }) {
         </div>
       ) : live ? (
         <div className="messages">
-          <ChatOrganizer conversationId={lc.conversationId}/>{lc.messages.map((m, i) => <LiveMessageView key={m.id} m={m} i={i} lc={lc} onEdit={setPrompt} onShare={liveShare} />)}
+          <ChatOrganizer conversationId={lc.conversationId}/>
+          {medicalReports.map((rep, idx) => (
+            <div key={idx} style={{ marginBlockEnd: 14 }}>
+              <MedicalReportCard
+                report={rep}
+                lang={fa ? "fa" : "en"}
+                onQuickAction={(q) => {
+                  chooseMode("all");
+                  void lc.send(`${q} — (${rep.document_type}${rep.report_date ? `, ${rep.report_date}` : ""}): ${rep.executive_summary || ""}`.slice(0, 1500));
+                }}
+                onUploadAnother={() => {
+                  chooseMode("medical");
+                  setTimeout(() => medicalRef.current?.click(), 50);
+                }}
+              />
+            </div>
+          ))}
+          {lc.messages.map((m, i) => <LiveMessageView key={m.id} m={m} i={i} lc={lc} onEdit={setPrompt} onShare={liveShare} />)}
           <div ref={bottom} />
         </div>
       ) : (
@@ -359,7 +421,85 @@ export function Chat({ persona }: { persona?: string }) {
               {t(key)}
             </button>
           ))}
+          {live && (
+            <button
+              type="button"
+              className={mode === "medical" ? "selected" : ""}
+              aria-pressed={mode === "medical"}
+              onClick={() => chooseMode("medical")}
+            >
+              {fa ? "🩺 گزارش پزشکی" : "🩺 Medical Report"}
+            </button>
+          )}
         </div>
+        {live && mode === "medical" && (
+          <div
+            dir={fa ? "rtl" : "ltr"}
+            style={{
+              display: "grid",
+              gap: 10,
+              padding: "14px 16px",
+              marginBlockEnd: 10,
+              borderRadius: 16,
+              border: "1px solid rgba(255,138,50,.32)",
+              background: "linear-gradient(135deg, rgba(255,107,0,.1), rgba(18,20,27,.92))",
+            }}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ minInlineSize: 0, flex: "1 1 220px" }}>
+                <strong style={{ display: "block", fontSize: 14 }}>
+                  {fa ? "تحلیلگر گزارش پزشکی AIFekr (آزمایش، سونوگرافی، نسخه، PDF)" : "AIFekr Medical Report Analyst (Lab, Ultrasound, Rx, PDF)"}
+                </strong>
+                <small style={{ opacity: 0.78 }}>
+                  {fa
+                    ? "فراداده حساس تصویر (EXIF/GPS) پیش از ارسال پاک می‌شود. ذخیره دائمی خاموش است و خروجی جایگزین پزشک نیست."
+                    : "Sensitive image EXIF/GPS metadata is stripped before processing. Persistent storage is off; AI output is not a medical diagnosis."}
+                </small>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <select
+                  aria-label={fa ? "این گزارش متعلق به چه کسی است؟" : "Whose report is this?"}
+                  value={medicalPatient}
+                  onChange={(e) => setMedicalPatient(e.target.value as typeof medicalPatient)}
+                  style={{ blockSize: 38, padding: "0 10px", borderRadius: 10 }}
+                >
+                  <option value="myself">{fa ? "خودم" : "Myself"}</option>
+                  <option value="father">{fa ? "پدر" : "Father"}</option>
+                  <option value="mother">{fa ? "مادر" : "Mother"}</option>
+                  <option value="spouse">{fa ? "همسر" : "Spouse"}</option>
+                  <option value="child">{fa ? "فرزند" : "Child"}</option>
+                  <option value="other">{fa ? "فرد دیگر" : "Other person"}</option>
+                </select>
+                <input
+                  ref={medicalRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,.heic,.pdf,image/jpeg,image/png,image/webp,image/heic,application/pdf"
+                  hidden
+                  onChange={(e) => void analyzeMedicalUpload(e.target.files?.[0])}
+                />
+                <button
+                  type="button"
+                  className="btn primary"
+                  disabled={medicalBusy}
+                  style={{ minBlockSize: 38, padding: "0 14px" }}
+                  onClick={() => medicalRef.current?.click()}
+                >
+                  {medicalBusy ? (fa ? "در حال تحلیل…" : "Analyzing…") : fa ? "آپلود آزمایش / سونوگرافی" : "Upload Report"}
+                </button>
+              </div>
+            </div>
+            {medicalBusy && medicalStep && (
+              <p role="status" style={{ margin: 0, fontSize: 12.5, color: "#ffb26b" }}>
+                {medicalStep}
+              </p>
+            )}
+            {medicalError && (
+              <p role="alert" style={{ margin: 0, fontSize: 12.5, color: "#fca5a5" }}>
+                {medicalError}
+              </p>
+            )}
+          </div>
+        )}
         {mode === 'voice' && <div className="chat-voice-entry"><span className="chat-voice-symbol"><Icon name="AudioLines" size={23}/></span><div><strong>{fa?'به نوشته‌هایت صدا بده':'Give your words a voice'}</strong><p>{fa?'انتخاب صدا، تنظیم لحن و ساخت فایل صوتی در استودیوی صدا.':'Choose a voice, adjust the tone and create audio in Voice Studio.'}</p></div><Link href={'/voice-studio?tab=generate'+(prompt.trim()?'&prompt='+encodeURIComponent(prompt):'')} className="chat-voice-link">{fa?'ورود به استودیوی صدا':'Open Voice Studio'}<Icon name="ArrowUpLeft" size={16}/></Link></div>}
         {live && (lc.documents.length > 0 || lc.sourceImages.length > 0) && (
           <div className="chips attachment-chips">

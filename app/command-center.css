@@ -244,7 +244,10 @@
 .ccx-utils{display:flex;align-items:center;gap:10px}
 .ccx-round{border-radius:50%;inline-size:46px;block-size:46px;background:rgba(20,21,26,.55);border:1px solid var(--x-line)}
 .ccx-bell > .bell > button.notification-btn{inline-size:46px;block-size:46px;border-radius:50%;background:rgba(20,21,26,.55);border:1px solid var(--x-line);color:var(--x-text2)}
-.ccx-bell .bell-menu{position:absolute;z-index:120;inline-size:min(380px,calc(100vw - 24px));max-inline-size:calc(100vw - 24px);inset-block-start:calc(100% + 10px);inset-inline-start:0;inset-inline-end:auto;padding:0;overflow:hidden;border-radius:18px;border:1px solid rgba(255,255,255,.12);background:rgba(20,21,28,.96);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 24px 60px -16px rgba(0,0,0,.78);text-align:start}
+.ccx-bell .bell-menu{position:absolute;z-index:120;inline-size:min(380px,calc(100vw - 24px));max-inline-size:calc(100vw - 24px);inset-block-start:calc(100% + 10px);inset-inline-end:0;inset-inline-start:auto;padding:0;overflow:hidden;box-sizing:border-box;border-radius:18px;border:1px solid rgba(255,255,255,.12);background:rgba(20,21,28,.96);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 24px 60px -16px rgba(0,0,0,.78);text-align:start}
+[dir=rtl] .ccx-bell .bell-menu{left:0;right:auto}
+[dir=ltr] .ccx-bell .bell-menu{right:0;left:auto}
+@media (max-width:640px){.ccx-bell .bell-menu{position:fixed!important;inset-block-start:70px!important;left:12px!important;right:12px!important;inline-size:auto!important;max-inline-size:none!important}}
 .ccx-bell .bell-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-block-end:1px solid rgba(255,255,255,.09);font-size:13px;white-space:nowrap}
 .ccx-bell .bell-head strong{font-size:14px;font-weight:700;color:var(--x-text,#fff)}
 .ccx-bell .bell-head-actions{display:flex;align-items:center;gap:10px;margin-inline-start:auto}
