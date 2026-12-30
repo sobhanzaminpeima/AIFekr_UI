@@ -1,13 +1,15 @@
 "use client";
 /**
- * Reusable TinyASR On-Device Studio + Inline Mic Button (`TinyMicButton`).
+ * AIFekr Speech-to-Text & Subtitle Studio + Inline Mic Dictation Hook.
  *
- * - $0 API cost · runs locally in WebAssembly · cached in browser Cache API.
- * - Live streaming mic with Silero VAD, End-of-Turn & TinyLID auto language ID.
- * - Audio/video file transcription with clickable word timestamps & SRT/VTT/TXT/JSON export.
+ * Customer-facing copy is strictly branded as AIFekr's standard paid voice
+ * transcription feature and charges real credits atomically through
+ * POST /api/voice/stt (AIFekr's credit ledger). Underlying engine details and
+ * cost metrics remain exclusively in Admin → LLM Management (/admin/llm).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import Link from "@/components/site-link";
 import { useApp } from "./providers";
 import { Button, Icon } from "./ui";
 import {
@@ -23,24 +25,71 @@ import {
   wordsToPlainText,
   wordsToSrt,
   wordsToVtt,
-  type DownloadProgress,
   type MicHandle,
   type TinyWord,
 } from "@/lib/tinyasr";
 
+type SttPricing = { perMinute: number; mic: number; min: number };
+type ChargeResult = { ok: true; creditsUsed: number; balance: number } | { ok: false; code?: string; error: string; required?: number };
+
+async function fetchSttQuote(): Promise<{ pricing: SttPricing; balance: number } | null> {
+  try {
+    const r = await fetch("/api/voice/stt", { credentials: "include", cache: "no-store" });
+    if (!r.ok) return null;
+    const d = (await r.json()) as { pricing?: SttPricing; balance?: number };
+    if (!d.pricing) return null;
+    return { pricing: d.pricing, balance: Number(d.balance ?? 0) };
+  } catch {
+    return null;
+  }
+}
+
+async function chargeStt(mode: "file" | "mic", durationSec: number): Promise<ChargeResult> {
+  try {
+    const requestId = typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID().replace(/-/g, "")
+      : `${Date.now()}${Math.random().toString(36).slice(2, 12)}`;
+    const r = await fetch("/api/voice/stt", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode, durationSec, requestId }),
+    });
+    const d = (await r.json().catch(() => ({}))) as { error?: string; code?: string; creditsUsed?: number; balance?: number; required?: number };
+    if (!r.ok) {
+      return {
+        ok: false,
+        code: d.code || (r.status === 402 ? "INSUFFICIENT_CREDITS" : undefined),
+        error: d.error || "اعتبار یا دسترسی برای انجام این درخواست کافی نیست.",
+        required: d.required,
+      };
+    }
+    return { ok: true, creditsUsed: Number(d.creditsUsed ?? 0), balance: Number(d.balance ?? 0) };
+  } catch {
+    return { ok: false, error: "ارتباط با سرور بررسی اعتبار برقرار نشد." };
+  }
+}
+
 /**
- * Compact hook for inline mic dictation in chat composers (/home CommandCenter, /chat, Accounting).
- * Streams live ZWNJ-preserving Persian / English / Turkish / German / Arabic directly into `onText`.
+ * Compact hook for inline mic dictation in chat composers (/home, /chat, /accounting).
+ * Charges real credits via /api/voice/stt before starting each dictation session.
  */
 export function useTinyMic(uiLang: string) {
   const [listening, setListening] = useState(false);
   const [loadingText, setLoadingText] = useState("");
+  const [micCost, setMicCost] = useState<number>(2);
   const micRef = useRef<MicHandle | null>(null);
   const committedRef = useRef<TinyWord[]>([]);
   const openRef = useRef<TinyWord[]>([]);
   const tailRef = useRef<TinyWord[]>([]);
   const onTextRef = useRef<((text: string) => void) | null>(null);
   const baseTextRef = useRef("");
+
+  useEffect(() => {
+    void fetchSttQuote().then((q) => {
+      if (q) setMicCost(q.pricing.mic);
+    });
+  }, []);
 
   const emit = useCallback(() => {
     const spoken = wordsToPlainText([...committedRef.current, ...openRef.current, ...tailRef.current]);
@@ -73,13 +122,22 @@ export function useTinyMic(uiLang: string) {
         return true;
       }
       if (!tinyAsrSupported()) return false;
+
+      const fa = uiLang === "fa";
+      setLoadingText(fa ? "بررسی اعتبار…" : "Checking credits…");
+      const charged = await chargeStt("mic", 60);
+      if (!charged.ok) {
+        setLoadingText("");
+        toast.error(fa ? charged.error : (charged.code === "INSUFFICIENT_CREDITS" ? "Not enough credits for voice input." : charged.error));
+        return true;
+      }
+
       onTextRef.current = onText;
       baseTextRef.current = initialText;
       committedRef.current = [];
       openRef.current = [];
       tailRef.current = [];
 
-      const fa = uiLang === "fa";
       const pick = tinyAsr.resolveLang(langOpt || (uiLang === "en" ? "en" : uiLang === "tr" ? "tr" : uiLang === "de" ? "de" : "fa"), uiLang);
       try {
         tinyAsr.setListener({
@@ -110,13 +168,8 @@ export function useTinyMic(uiLang: string) {
             stop();
           },
         });
-        await tinyAsr.ensureModel(pick.file, (p) => {
-          const pct = p.total ? Math.round((p.loaded / p.total) * 100) : 0;
-          setLoadingText(
-            p.phase === "download"
-              ? fa ? `دانلود مدل صدا (${pct}%)…` : `Downloading voice model (${pct}%)…`
-              : fa ? "آماده‌سازی موتور صوتی…" : "Loading voice engine…",
-          );
+        await tinyAsr.ensureModel(pick.file, () => {
+          setLoadingText(fa ? "آماده‌سازی ورودی صوتی…" : "Preparing voice input…");
         });
         setLoadingText("");
         tinyAsr.startStream(pick.file, pick.lang);
@@ -128,19 +181,19 @@ export function useTinyMic(uiLang: string) {
         setLoadingText("");
         stop();
         const msg = err instanceof Error ? err.message : String(err);
-        toast.error(fa ? `خطای میکروفون / موتور صوتی: ${msg}` : `Voice error: ${msg}`);
-        return true; // handled (don't fall back on mic permission denied)
+        toast.error(fa ? `خطای ورودی صوتی: ${msg}` : `Voice input error: ${msg}`);
+        return true;
       }
     },
     [emit, listening, stop, uiLang],
   );
 
-  return { listening, loadingText, toggle, stop };
+  return { listening, loadingText, micCost, toggle, stop };
 }
 
 /**
- * Full-featured TinyASR On-Device Studio:
- * Live Streaming Mic + Audio/Video Upload + TinyLID Auto-Detect + Clickable Timestamps + SRT/VTT/TXT/JSON Export.
+ * Full-featured AIFekr Speech-to-Text & Subtitle Studio.
+ * Matches existing Voice Studio visual language and charges credits atomically via /api/voice/stt.
  */
 export function TinyAsrStudio({
   compact = false,
@@ -151,16 +204,21 @@ export function TinyAsrStudio({
   onUseText?: (text: string, words: TinyWord[]) => void;
   useTextLabel?: string;
 }) {
-  const { fa, locale } = useApp();
+  const { fa, locale, n } = useApp();
   const tl = (f: string, e: string) => (fa ? f : e);
+
+  const [pricing, setPricing] = useState<SttPricing>({ perMinute: 4, mic: 2, min: 2 });
+  const [balance, setBalance] = useState<number | null>(null);
+  const [creditError, setCreditError] = useState<string>("");
 
   const [langOpt, setLangOpt] = useState<string>(locale === "fa" ? "fa" : locale === "en" ? "en" : locale === "tr" ? "tr" : locale === "de" ? "de" : "auto");
   const [status, setStatus] = useState<string>("");
-  const [dl, setDl] = useState<DownloadProgress | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [detected, setDetected] = useState<string>("");
+  const [lastCharge, setLastCharge] = useState<number | null>(null);
 
   const [words, setWords] = useState<TinyWord[]>([]);
   const [openW, setOpenW] = useState<TinyWord[]>([]);
@@ -179,10 +237,18 @@ export function TinyAsrStudio({
   const recFileRef = useRef<string>("fa.tzf");
   const playerRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
   const committedRef = useRef<TinyWord[]>([]);
+
   const fullPlainText = wordsToPlainText([...words, ...openW, ...tailW]);
   const hasOutput = words.length > 0 || openW.length > 0 || tailW.length > 0;
+
+  useEffect(() => {
+    void fetchSttQuote().then((q) => {
+      if (!q) return;
+      setPricing(q.pricing);
+      setBalance(q.balance);
+    });
+  }, []);
 
   const setLocalAudio = (url: string | null, isVideo = false) => {
     setAudioUrl((prev) => {
@@ -233,22 +299,21 @@ export function TinyAsrStudio({
         setProgress(done);
         if (lang) setDetected(TINY_LANG_NAMES[lang] || lang);
       },
-      onFileDone: (rtf, lang) => {
+      onFileDone: (_rtf, lang) => {
         setProgress(null);
         setBusy(false);
-        const speed = rtf > 0 ? (1 / rtf).toFixed(1) : "—";
         const lName = TINY_LANG_NAMES[lang] || lang;
         setDetected(lName);
         setStatus(
           fa
-            ? `انجام شد (${lName}) · ${speed}× سریع‌تر از ریل‌تایم · برای پخش از هر کلمه روی آن کلیک کنید.`
-            : `Done (${lName}) · ${speed}× faster than realtime · Click any word to jump playback.`,
+            ? `پردازش تکمیل شد (${lName}) · برای پخش از هر کلمه روی آن کلیک کنید.`
+            : `Completed (${lName}) · Click any word to jump playback.`,
         );
       },
       onError: (msg) => {
         setBusy(false);
         setProgress(null);
-        setDl(null);
+        setPreparing(false);
         setStatus(fa ? `خطا: ${msg}` : `Error: ${msg}`);
         toast.error(msg);
       },
@@ -280,9 +345,9 @@ export function TinyAsrStudio({
             recConfirmedRef.current = true;
             setDetected(`${TINY_LANG_NAMES[m.detected] || m.detected} (${Math.round(m.p * 100)}%)`);
             if (m.file !== recFileRef.current || m.lang !== recLangRef.current) {
-              setStatus(fa ? `تغییر خودکار زبان به ${TINY_LANG_NAMES[m.detected] || m.detected}…` : `Switching to ${TINY_LANG_NAMES[m.detected] || m.detected}…`);
-              await tinyAsr.ensureModel(m.file, (p) => setDl(p));
-              setDl(null);
+              setPreparing(true);
+              await tinyAsr.ensureModel(m.file);
+              setPreparing(false);
               recFileRef.current = m.file;
               recLangRef.current = m.lang;
               tinyAsr.replayStream(m.file, m.lang, recChunksRef.current, !micRef.current);
@@ -309,10 +374,24 @@ export function TinyAsrStudio({
       return;
     }
     if (!tinyAsrSupported()) {
-      return void toast.error(fa ? "مرورگر شما از WebAssembly / DecompressionStream پشتیبانی نمی‌کند." : "Your browser does not support on-device WebAssembly ASR.");
+      return void toast.error(fa ? "مرورگر شما از پردازش صوتی هوشمند پشتیبانی نمی‌کند." : "Your browser does not support voice processing.");
     }
-    attachListener();
+
+    setCreditError("");
     setBusy(true);
+    setStatus(fa ? "در حال بررسی اعتبار…" : "Checking credits…");
+    const charged = await chargeStt("mic", 60);
+    if (!charged.ok) {
+      setBusy(false);
+      setStatus("");
+      setCreditError(charged.error);
+      toast.error(charged.error);
+      return;
+    }
+    setBalance(charged.balance);
+    setLastCharge(charged.creditsUsed);
+
+    attachListener();
     setDetected("");
     committedRef.current = [];
     setWords([]);
@@ -328,10 +407,11 @@ export function TinyAsrStudio({
     recLangRef.current = pick.lang;
 
     try {
-      setStatus(fa ? "در حال آماده‌سازی مدل روی دستگاه شما…" : "Preparing on-device model…");
-      await tinyAsr.ensureModel(pick.file, (p) => setDl(p));
+      setPreparing(true);
+      setStatus(fa ? "در حال آماده‌سازی سرویس صوتی…" : "Preparing speech service…");
+      await tinyAsr.ensureModel(pick.file);
       if (pick.isAuto) void tinyAsr.ensureLid().catch(() => {});
-      setDl(null);
+      setPreparing(false);
       tinyAsr.startStream(pick.file, pick.lang);
       const handle = await openTinyMic((chunk) => {
         recChunksRef.current.push(chunk);
@@ -343,11 +423,11 @@ export function TinyAsrStudio({
       setBusy(false);
       setStatus(
         fa
-          ? `در حال گوش دادن… (${pick.isAuto ? "تشخیص خودکار زبان" : TINY_LANG_NAMES[pick.lang] || pick.lang}) — پردازش ۱۰۰٪ روی دستگاه شما`
-          : `Listening… (${pick.isAuto ? "auto-detect" : TINY_LANG_NAMES[pick.lang] || pick.lang}) — 100% on-device`,
+          ? `در حال ضبط و تبدیل زنده… (${pick.isAuto ? "تشخیص خودکار زبان" : TINY_LANG_NAMES[pick.lang] || pick.lang})`
+          : `Recording and transcribing… (${pick.isAuto ? "auto-detect" : TINY_LANG_NAMES[pick.lang] || pick.lang})`,
       );
     } catch (e) {
-      setDl(null);
+      setPreparing(false);
       setBusy(false);
       const msg = e instanceof Error ? e.message : String(e);
       setStatus(fa ? `خطا: ${msg}` : `Error: ${msg}`);
@@ -358,8 +438,9 @@ export function TinyAsrStudio({
   async function handleFile(file: File | null) {
     if (!file || recording || busy) return;
     if (!tinyAsrSupported()) {
-      return void toast.error(fa ? "مرورگر شما از WebAssembly ASR پشتیبانی نمی‌کند." : "Your browser does not support on-device WebAssembly ASR.");
+      return void toast.error(fa ? "مرورگر شما از پردازش صوتی هوشمند پشتیبانی نمی‌کند." : "Your browser does not support voice processing.");
     }
+    setCreditError("");
     attachListener();
     setBusy(true);
     setProgress(0);
@@ -374,11 +455,25 @@ export function TinyAsrStudio({
     setLocalAudio(URL.createObjectURL(file), isVideo);
 
     try {
-      setStatus(fa ? "در حال خواندن و تبدیل صدا به ۱۶ کیلوهرتز روی دستگاه…" : "Decoding audio locally to 16 kHz…");
+      setStatus(fa ? "در حال بررسی فایل و محاسبهٔ اعتبار…" : "Inspecting file and calculating credits…");
       const pcm = await decodeAudioFileTo16k(file);
+      const durationSec = Math.max(1, Math.ceil(pcm.length / 16000));
+
+      const charged = await chargeStt("file", durationSec);
+      if (!charged.ok) {
+        setBusy(false);
+        setProgress(null);
+        setStatus("");
+        setCreditError(charged.error);
+        toast.error(charged.error);
+        return;
+      }
+      setBalance(charged.balance);
+      setLastCharge(charged.creditsUsed);
+
       let pick = tinyAsr.resolveLang(langOpt, locale);
       if (pick.isAuto) {
-        setStatus(fa ? "در حال تشخیص خودکار زبان با TinyLID…" : "Detecting spoken language with TinyLID…");
+        setStatus(fa ? "در حال تشخیص زبان گفتار…" : "Detecting spoken language…");
         const lid = await tinyAsr.detectLanguage(pcm, Math.min(2, pcm.length / 16000), 0.55);
         if (lid) {
           const hit = tinyAsr.pickLidModel(lid);
@@ -388,13 +483,14 @@ export function TinyAsrStudio({
           }
         }
       }
-      setStatus(fa ? "در حال آماده‌سازی مدل روی دستگاه شما…" : "Loading on-device model…");
-      await tinyAsr.ensureModel(pick.file, (p) => setDl(p));
-      setDl(null);
-      setStatus(fa ? "در حال تبدیل دقیق صدا به متن (پاس دوم)…" : "Transcribing (full-context second pass)…");
+      setPreparing(true);
+      setStatus(fa ? "در حال آماده‌سازی سرویس صوتی…" : "Preparing speech service…");
+      await tinyAsr.ensureModel(pick.file);
+      setPreparing(false);
+      setStatus(fa ? "در حال تبدیل صدا به متن و ساخت زیرنویس…" : "Transcribing and building subtitles…");
       tinyAsr.transcribePcmFile(pick.file, pick.lang, pcm);
     } catch (e) {
-      setDl(null);
+      setPreparing(false);
       setBusy(false);
       setProgress(null);
       const msg = e instanceof Error ? e.message : String(e);
@@ -414,6 +510,8 @@ export function TinyAsrStudio({
     setProgress(null);
     setDetected("");
     setStatus("");
+    setCreditError("");
+    setLastCharge(null);
     setLocalAudio(null, false);
   }
 
@@ -427,52 +525,65 @@ export function TinyAsrStudio({
     <section className={`panel ${compact ? "tinyasr-compact" : ""}`} style={{ display: "grid", gap: 14 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <div>
-          <h3 style={{ display: "flex", alignItems: "center", gap: 8, margin: 0 }}>
+          <h3 style={{ display: "flex", alignItems: "center", gap: 8, margin: 0, flexWrap: "wrap" }}>
             <Icon name="AudioLines" size={18} />
-            {tl("تبدیل صدا به متن آفلاین و رایگان (TinyASR)", "Free On-Device Speech to Text (TinyASR)")}
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 700,
-                padding: "2px 8px",
-                borderRadius: 999,
-                background: "rgba(34,197,94,0.14)",
-                color: "#22c55e",
-              }}
-            >
-              {tl("۰ کردیت · بدون خروج صدا", "0 credits · Private")}
-            </span>
+            {tl("تبدیل صدا به متن و زیرنویس هوشمند", "AI Speech to Text & Subtitles")}
           </h3>
           <p className="muted" style={{ margin: "6px 0 0", fontSize: 13 }}>
             {tl(
-              "اجرا روی مرورگر با WebAssembly: تایپ زنده + پاس دوم دقیق + تشخیص خودکار زبان + پاراگراف‌بندی خودکار + خروجی زیرنویس SRT/VTT.",
-              "Runs locally in WebAssembly: live streaming + 2nd-pass accuracy + auto language detection + paragraph splitting + SRT/VTT subtitles.",
+              "ضبط زنده یا آپلود فایل صوتی و ویدیو؛ متن دقیق با تشخیص خودکار زبان، پاراگراف‌بندی، زمان دقیق کلمات و خروجی زیرنویس SRT / VTT.",
+              "Record live or upload audio/video for accurate transcripts with auto language detection, paragraphs, word timestamps, and SRT/VTT subtitles.",
             )}
           </p>
         </div>
+        <div style={{ fontSize: 12.5, color: "var(--text-muted, #9ca3af)", whiteSpace: "nowrap", display: "flex", gap: 10, alignItems: "center" }}>
+          <span>{tl(`ضبط: ${n(pricing.mic)} کردیت`, `Mic: ${pricing.mic} credits`)}</span>
+          <span>·</span>
+          <span>{tl(`فایل: ${n(pricing.perMinute)} کردیت/دقیقه`, `File: ${pricing.perMinute} credits/min`)}</span>
+          {balance !== null && (
+            <>
+              <span>·</span>
+              <span>{tl(`موجودی: ${n(balance)}`, `Balance: ${balance}`)}</span>
+            </>
+          )}
+        </div>
       </div>
 
-      {/* Controls */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      {/* Single clean horizontal control row */}
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
         <button
           type="button"
           className={recording ? "btn" : "btn primary"}
           disabled={busy && !recording}
           onClick={() => void toggleMic()}
-          style={recording ? { background: "#dc2626", borderColor: "#dc2626", color: "#fff" } : undefined}
+          style={{
+            height: 42,
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 8,
+            whiteSpace: "nowrap",
+            paddingInline: 16,
+            ...(recording ? { background: "#dc2626", borderColor: "#dc2626", color: "#fff" } : {}),
+          }}
         >
           <Icon name={recording ? "Square" : "Mic"} size={16} />
-          {recording ? tl("توقف ضبط", "Stop recording") : tl("شروع ضبط زنده", "Start live mic")}
+          {recording ? tl("توقف ضبط", "Stop recording") : tl(`شروع ضبط زنده (${n(pricing.mic)} کردیت)`, `Start live mic (${pricing.mic} cr)`)}
         </button>
 
         <label
           className="btn"
           style={{
+            height: 42,
             cursor: busy || recording ? "not-allowed" : "pointer",
             opacity: busy || recording ? 0.55 : 1,
             display: "inline-flex",
             alignItems: "center",
-            gap: 6,
+            gap: 8,
+            whiteSpace: "nowrap",
+            paddingInline: 16,
+            margin: 0,
+            width: "auto",
+            flex: "0 0 auto",
           }}
         >
           <Icon name="Upload" size={16} />
@@ -492,7 +603,7 @@ export function TinyAsrStudio({
           value={langOpt}
           disabled={recording || busy}
           onChange={(e) => setLangOpt(e.target.value)}
-          style={{ minWidth: 190 }}
+          style={{ height: 42, width: "auto", minWidth: 210, maxWidth: 280, flex: "0 1 240px", margin: 0 }}
         >
           {TINY_LANG_OPTIONS.map((o) => (
             <option key={o.id} value={o.id}>
@@ -509,47 +620,27 @@ export function TinyAsrStudio({
         )}
       </div>
 
-      {/* First-run model download bar */}
-      {dl && (
-        <div
-          role="status"
-          style={{
-            padding: "10px 12px",
-            borderRadius: 10,
-            border: "1px solid var(--border, rgba(255,255,255,0.12))",
-            background: "var(--surface-2, rgba(255,107,0,0.08))",
-            fontSize: 13,
-            display: "grid",
-            gap: 6,
-          }}
-        >
-          <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-            <span>
-              {dl.phase === "download"
-                ? tl(`دانلود مدل «${dl.label}» (فقط بار اول روی دستگاه کش می‌شود)…`, `Downloading "${dl.label}" model (cached on device after first use)…`)
-                : dl.phase === "decompress"
-                  ? tl("در حال باز کردن فایل مدل…", "Decompressing model…")
-                  : tl("در حال بارگذاری مدل در حافظه مرورگر…", "Loading model into browser memory…")}
-            </span>
-            {dl.total > 0 && (
-              <span dir="ltr" style={{ fontFamily: "monospace" }}>
-                {(dl.loaded / 1e6).toFixed(1)} / {(dl.total / 1e6).toFixed(1)} MB
-              </span>
-            )}
-          </div>
-          {dl.phase === "download" && (
-            <progress value={dl.loaded} max={dl.total || 1} style={{ width: "100%", height: 8 }} />
-          )}
-        </div>
+      {creditError && (
+        <p className="orange-text" role="alert" style={{ margin: 0, fontSize: 13 }}>
+          {creditError}{" "}
+          <Link href="/credits" style={{ textDecoration: "underline" }}>
+            {tl("خرید کردیت", "Buy credits")}
+          </Link>
+        </p>
       )}
 
-      {/* Status & Progress */}
-      {(status || detected || progress !== null) && (
+      {(status || detected || progress !== null || preparing || lastCharge !== null) && (
         <div role="status" style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13, color: "var(--text-muted, #9ca3af)" }}>
+          {preparing && <Icon name="LoaderCircle" size={14} className="spin" />}
           {status && <span>{status}</span>}
           {detected && (
             <span style={{ padding: "2px 8px", borderRadius: 999, background: "rgba(255,107,0,0.12)", color: "#ff7a1a", fontSize: 12 }}>
               {tl("زبان:", "Language:")} {detected}
+            </span>
+          )}
+          {lastCharge !== null && (
+            <span style={{ fontSize: 12 }}>
+              {tl(`هزینه کسرشده: ${n(lastCharge)} کردیت`, `Charged: ${lastCharge} credits`)}
             </span>
           )}
           {progress !== null && (
@@ -561,7 +652,6 @@ export function TinyAsrStudio({
         </div>
       )}
 
-      {/* Playback player (clickable timestamps seek here) */}
       {audioUrl && (
         <video
           ref={playerRef}
@@ -577,7 +667,6 @@ export function TinyAsrStudio({
         />
       )}
 
-      {/* Transcript Box with Clickable Word Timestamps */}
       <div
         dir="auto"
         style={{
@@ -598,8 +687,8 @@ export function TinyAsrStudio({
         {!hasOutput ? (
           <span className="muted" style={{ fontSize: 14 }}>
             {tl(
-              "دکمهٔ «شروع ضبط زنده» را بزنید یا یک فایل صوتی/ویدیو (مثل ریلز، جلسه یا ویس کلاس) انتخاب کنید. متن به‌صورت آنی و با زمان دقیق هر کلمه اینجا ظاهر می‌شود.",
-              "Click “Start live mic” or upload any audio/video file (lecture, reel, meeting). Transcript with word timestamps appears here.",
+              "دکمهٔ «شروع ضبط زنده» را بزنید یا یک فایل صوتی/ویدیو (مثل ریلز، جلسه یا ویس کلاس) انتخاب کنید. متن به‌صورت دقیق و با زمان هر کلمه اینجا ظاهر می‌شود.",
+              "Click “Start live mic” or upload any audio/video file (reel, lecture, meeting). Your transcript with word timestamps appears here.",
             )}
           </span>
         ) : (
@@ -638,7 +727,6 @@ export function TinyAsrStudio({
         )}
       </div>
 
-      {/* Action / Export Bar */}
       {hasOutput && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           {onUseText && (

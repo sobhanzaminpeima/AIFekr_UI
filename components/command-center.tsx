@@ -253,8 +253,8 @@ export function CommandCenter() {
               className={`cc-tool ${tinyMic.listening ? "is-recording" : ""}`}
               style={tinyMic.listening ? { color: "#fff", background: "#dc2626", borderRadius: 8 } : undefined}
               onClick={() => void tinyMic.toggle((text) => setDraft(text), draft)}
-              aria-label={tinyMic.listening ? tl("توقف ضبط صوتی", "Stop voice input") : tl("ورودی صوتی رایگان روی دستگاه (TinyASR)", "Free on-device voice input (TinyASR)")}
-              title={tinyMic.loadingText || (tinyMic.listening ? tl("توقف ضبط", "Stop recording") : tl("دیکته زنده فارسی/انگلیسی (رایگان · روی دستگاه)", "Live voice dictation (free · on-device)"))}
+              aria-label={tinyMic.listening ? tl("توقف ضبط صوتی", "Stop voice input") : tl("ورودی صوتی", "Voice input")}
+              title={tinyMic.loadingText || (tinyMic.listening ? tl("توقف ضبط", "Stop recording") : tl(`ورودی صوتی (${tinyMic.micCost} کردیت)`, `Voice input (${tinyMic.micCost} credits)`))}
             >
               <Icon name={tinyMic.listening ? "Square" : "Mic"} size={18} />
             </button>

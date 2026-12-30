@@ -737,24 +737,10 @@ export function QuickVoice() {
       </Button>
       <Button variant={mode === "stt" ? "primary" : undefined} onClick={() => setMode("stt")}>
         <Icon name="Mic" size={16} />
-        {tl("صدا به متن و زیرنویس (TinyASR · رایگان)", "Speech to Text & Subtitles (Free)")}
+        {tl("صدا به متن و زیرنویس", "Speech to Text & Subtitles")}
       </Button>
     </div>
   );
-  if (mode === "stt") {
-    return (
-      <div>
-        {tabBar}
-        <TinyAsrStudio
-          useTextLabel={tl("ارسال متن به ساخت صدا (TTS)", "Send to Text-to-Speech")}
-          onUseText={(spoken) => {
-            setText(spoken);
-            setMode("tts");
-          }}
-        />
-      </div>
-    );
-  }
   const data = v.data;
   const language = v.lang === "fa" ? "fa" : v.lang;
   const policy = data?.policy;
@@ -797,6 +783,21 @@ export function QuickVoice() {
       setGen(queued.generation);
       await v.load();
     } catch (e) { toast.error(v.err((e as Error).message)); } finally { setBusy(false); }
+  }
+
+  if (mode === "stt") {
+    return (
+      <div>
+        {tabBar}
+        <TinyAsrStudio
+          useTextLabel={tl("ارسال متن به ساخت صدا (TTS)", "Send to Text-to-Speech")}
+          onUseText={(spoken) => {
+            setText(spoken);
+            setMode("tts");
+          }}
+        />
+      </div>
+    );
   }
 
   if (!data) return v.loadError ? <div className="notice-banner" role="alert"><Icon name="AlertCircle" size={16} /><span>{v.err(v.loadError)}</span></div> : <div className="skeleton" />;

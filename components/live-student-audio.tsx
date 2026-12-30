@@ -81,7 +81,7 @@ export function LectureAudioUpload({ course, folder = "", onDone }: { course: st
     <div style={{ display: "grid", gap: 12 }}>
       <TinyAsrStudio
         compact
-        useTextLabel={tl("ذخیره در منابع همین درس (رایگان)", "Save to this course (free)")}
+        useTextLabel={tl("ذخیره در منابع همین درس", "Save to this course")}
         onUseText={(txt) => void saveTranscriptText(txt)}
       />
       <section className="panel sa">

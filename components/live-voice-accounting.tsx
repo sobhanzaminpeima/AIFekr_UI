@@ -148,8 +148,8 @@ export function VoiceAccounting() {
           {tinyMic.loadingText
             ? tinyMic.loadingText
             : tinyMic.listening
-              ? (fa ? "توقف دیکته رایگان" : "Stop free mic")
-              : (fa ? "ضبط رایگان (روی دستگاه · ۰ کردیت)" : "Free on-device mic (0 credits)")}
+              ? (fa ? "توقف ضبط" : "Stop recording")
+              : (fa ? `ضبط صدا · ${tinyMic.micCost} کردیت` : `Record · ${tinyMic.micCost} credits`)}
         </button>
         {costs.sttOk && (busy === "rec"
           ? <Button onClick={() => rec.current?.stop()}>{fa ? "پایان ضبط ابری" : "Stop cloud recording"}</Button>
