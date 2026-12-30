@@ -110,8 +110,10 @@ function OrDivider({ label }: { label: string }) {
   return <div className="auth-or"><span />{label}<span /></div>;
 }
 
-/** The number tab only logs in accounts that already have a number (sign-up by number is off for now). */
-const TAB_PHONE: Record<string, string> = { fa: "ورود با شماره موبایل", en: "Mobile number", de: "Handynummer", tr: "Cep telefonu" };
+/** Mobile tab supports both login and registration when phoneSignup is enabled. */
+const TAB_PHONE: Record<string, string> = { fa: "شماره موبایل (ورود / ثبت‌نام)", en: "Mobile number", de: "Handynummer", tr: "Cep telefonu" };
+const TAB_EMAIL_REG: Record<string, string> = { fa: "ثبت‌نام با ایمیل", en: "Email sign-up", de: "Mit E-Mail", tr: "E-posta ile kayıt" };
+const TAB_PHONE_REG: Record<string, string> = { fa: "ثبت‌نام با شماره موبایل", en: "Mobile number (OTP)", de: "Handynummer (SMS)", tr: "Cep telefonu (SMS)" };
 function countryName(c: { code: string; name: string }, lang: string) {
   if (lang !== "tr" || !/^[A-Z]{2}$/.test(c.code)) return c.name;
   try { return new Intl.DisplayNames(["tr"], { type: "region" }).of(c.code) ?? c.name; } catch { return c.name; }
@@ -296,6 +298,11 @@ export function LiveRegister() {
     if (code) { setStoredRef(code); setPromoCode((current) => current || code); }
   }, [params]);
   const [form, setForm] = useState({ firstName: "", lastName: "", country: "IR", email: "", phone: "", password: "", confirmPassword: "" });
+  const [regMode, setRegMode] = useState<"email" | "phone">("email");
+  const [otpStep, setOtpStep] = useState<"input" | "otp">("input");
+  const [otpPhone, setOtpPhone] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpDevCode, setOtpDevCode] = useState<string | null>(null);
   const [registerLang, setRegisterLang] = useState<Locale>(lang);
   const [accountType, setAccountType] = useState(accountTypeFor(planCode, packSlug || params.get("entry") === "crm" ? "BUSINESS" : "PERSONAL"));
   const [showPass, setShowPass] = useState(false);
@@ -368,12 +375,84 @@ export function LiveRegister() {
   })}`;
   const set = (key: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [key]: e.target.value });
 
+  async function sendRegOtp() {
+    const clean = otpPhone.replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 1776)).replace(/\D/g, "");
+    const normalized = clean.startsWith("98") && clean.length === 12 ? "0" + clean.slice(2) : clean.startsWith("9") && clean.length === 10 ? "0" + clean : clean;
+    if (!/^09\d{9}$/.test(normalized)) return void toast.error(extra.phoneInvalid || auth.login.errPhoneInvalid);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/send-otp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: normalized }) });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setOtpPhone(normalized);
+      if (data.dev_code) setOtpDevCode(data.dev_code);
+      toast.success(auth.login.otpSent);
+      setOtpStep("otp");
+    } catch (err) {
+      toast.error(message(err, auth.login.errSendFailed));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function verifyRegOtp() {
+    if (otpCode.length !== 4) return void toast.error(auth.login.errOtpLength);
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: otpPhone, code: otpCode, redirect: params.get("redirect") || undefined, ...(entryChat ? { entry: "chat" } : {}) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      toast.success(copy.success);
+      if (typeof data.redirect === "string" && data.redirect.startsWith("/") && !data.redirect.startsWith("//")) return void window.location.assign(data.redirect);
+      window.location.href = params.get("redirect") || "/welcome";
+    } catch (err) {
+      toast.error(message(err, auth.login.errOtpWrong));
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <AuthFrame
       title={entryCrm && site.crmOffer ? CRM_ENTRY[lang][0] : TITLES[lang].register}
       subtitle={entryCrm ? (site.crmOffer ? CRM_ENTRY[lang][1] : CRM_ENTRY[lang][2]) : copy.subtitle}
       eyebrow={packName ? <p className="badge orange auth-pack">{copy.selectedPack} {packName}</p> : null}
     >
+      {!entryCrm && otpStep === "input" && (
+        <div className="chips" role="tablist" style={{ marginBlockEnd: 12 }}>
+          {(["email", "phone"] as const).map((m) => (
+            <button key={m} type="button" role="tab" aria-selected={regMode === m} className={regMode === m ? "selected" : ""} onClick={() => setRegMode(m)}>
+              <Icon name={m === "phone" ? "Smartphone" : "Mail"} size={15} />
+              {m === "phone" ? (TAB_PHONE_REG[lang] ?? TAB_PHONE_REG.en) : (TAB_EMAIL_REG[lang] ?? TAB_EMAIL_REG.en)}
+            </button>
+          ))}
+        </div>
+      )}
+      {!entryCrm && regMode === "phone" ? (
+        otpStep === "input" ? (
+          <form onSubmit={(e) => { e.preventDefault(); void sendRegOtp(); }}>
+            <label>
+              {auth.login.phoneLabel}
+              <input type="tel" value={otpPhone} onChange={(e) => setOtpPhone(e.target.value)} placeholder="09123456789" dir="ltr" maxLength={13} autoComplete="tel" />
+            </label>
+            <Button type="submit" variant="primary full" disabled={loading}>{loading ? auth.login.sending : auth.login.sendCode}</Button>
+          </form>
+        ) : (
+          <form onSubmit={(e) => { e.preventDefault(); void verifyRegOtp(); }}>
+            <label>
+              {auth.login.otpTitle}
+              <input type="text" inputMode="numeric" value={otpCode} onChange={(e) => setOtpCode(e.target.value.replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 1776)).replace(/\D/g, ""))} placeholder="••••" dir="ltr" maxLength={4} autoComplete="one-time-code" />
+            </label>
+            {otpDevCode && <p className="badge orange">{otpDevCode}</p>}
+            <Button type="submit" variant="primary full" disabled={loading}>{loading ? auth.login.verifying : copy.submit}</Button>
+            <Button type="button" variant="full" onClick={() => { setOtpStep("input"); setOtpCode(""); }}>{auth.login.back}</Button>
+          </form>
+        )
+      ) : (
       <form onSubmit={submit} className="auth-register">
         {!entryCrm && <><label>
           {extra.promoLabel}
@@ -457,6 +536,7 @@ export function LiveRegister() {
         </label>
         <Button type="submit" variant="primary full" disabled={loading || !agreed}>{loading ? copy.creatingAccount : copy.submit}</Button>
       </form>
+      )}
       <OrDivider label={auth.login.or} />
       <a className="btn full" href={googleHref} onClick={(e) => { if (!agreed) { e.preventDefault(); toast.error(copy.errMustAgree); } }}>
         <GoogleMark />
