@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { useApp } from "./providers";
 import { Button, Icon } from "./ui";
+import { TinyAsrStudio } from "./tinyasr-studio";
 
 /**
  * Lecture audio → transcript → saved course source. Uses the existing
@@ -55,32 +56,59 @@ export function LectureAudioUpload({ course, folder = "", onDone }: { course: st
     }
   }
 
+  async function saveTranscriptText(text: string) {
+    const clean = text.trim();
+    if (!clean || stage === "saving") return;
+    setError("");
+    try {
+      setStage("saving");
+      const s = await fetch("/api/student/materials", {
+        method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ courseId: course, title: (title || clean.slice(0, 48) || tl("یادداشت صوتی", "Voice note")).slice(0, 200), content: clean, source: "audio_transcript", ...(folder ? { folder } : {}) }),
+      });
+      const sj = (await s.json().catch(() => ({}))) as { error?: string };
+      if (!s.ok) throw Error(sj.error || tl("ذخیرهٔ متن انجام نشد.", "Could not save the transcript."));
+      setStage("done"); setTitle("");
+      onDone();
+    } catch (e) {
+      setStage("idle");
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   const busy = stage === "transcribing" || stage === "saving";
   return (
-    <section className="panel sa">
-      <div className="sa-head">
-        <span className="sd-course-icon" aria-hidden="true"><Icon name="AudioLines" size={22} /></span>
-        <div>
-          <h3>{tl("ویس کلاس را به متن تبدیل کن", "Turn a lecture recording into text")}</h3>
-          <p>{tl("MP3، M4A یا WAV تا ۲۵ مگابایت. متن به منابع همین درس اضافه می‌شود و برای آزمون و فلش‌کارت قابل استفاده است. هر تبدیل ۲ کردیت.", "MP3, M4A or WAV up to 25 MB. The text is added to this subject's sources for quizzes and flashcards. 2 credits per file.")}</p>
+    <div style={{ display: "grid", gap: 12 }}>
+      <TinyAsrStudio
+        compact
+        useTextLabel={tl("ذخیره در منابع همین درس (رایگان)", "Save to this course (free)")}
+        onUseText={(txt) => void saveTranscriptText(txt)}
+      />
+      <section className="panel sa">
+        <div className="sa-head">
+          <span className="sd-course-icon" aria-hidden="true"><Icon name="AudioLines" size={22} /></span>
+          <div>
+            <h3>{tl("تبدیل ابری ویس کلاس (اختیاری)", "Cloud lecture transcription (optional)")}</h3>
+            <p>{tl("MP3، M4A یا WAV تا ۲۵ مگابایت. متن به منابع همین درس اضافه می‌شود و برای آزمون و فلش‌کارت قابل استفاده است. هر تبدیل ۲ کردیت.", "MP3, M4A or WAV up to 25 MB. The text is added to this subject's sources for quizzes and flashcards. 2 credits per file.")}</p>
+          </div>
         </div>
-      </div>
-      <label className="sa-drop">
-        <input ref={input} type="file" accept={ACCEPT} disabled={busy} onChange={(e) => pick(e.target.files?.[0] ?? null)} />
-        <Icon name="Upload" size={20} />
-        <span>{file ? `${file.name} · ${(file.size / 1048576).toFixed(1)} MB` : tl("انتخاب فایل صوتی", "Choose an audio file")}</span>
-      </label>
-      {file && (
-        <label className="sa-title">
-          <span>{tl("عنوان", "Title")}</span>
-          <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} disabled={busy} />
+        <label className="sa-drop">
+          <input ref={input} type="file" accept={ACCEPT} disabled={busy} onChange={(e) => pick(e.target.files?.[0] ?? null)} />
+          <Icon name="Upload" size={20} />
+          <span>{file ? `${file.name} · ${(file.size / 1048576).toFixed(1)} MB` : tl("انتخاب فایل صوتی", "Choose an audio file")}</span>
         </label>
-      )}
-      {error && <p role="alert" className="sa-error">{error}</p>}
-      {stage === "done" && <p role="status" className="sa-ok">{tl("متن ویس به منابع درس اضافه شد.", "The transcript was added to this subject's sources.")}</p>}
-      <Button variant="primary" disabled={!file || busy} onClick={() => void send()}>
-        {stage === "transcribing" ? tl("در حال تبدیل به متن… (تا ۱ دقیقه)", "Transcribing… (up to a minute)") : stage === "saving" ? tl("در حال ذخیره…", "Saving…") : tl("تبدیل و ذخیره", "Transcribe and save")}
-      </Button>
-    </section>
+        {file && (
+          <label className="sa-title">
+            <span>{tl("عنوان", "Title")}</span>
+            <input value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} disabled={busy} />
+          </label>
+        )}
+        {error && <p role="alert" className="sa-error">{error}</p>}
+        {stage === "done" && <p role="status" className="sa-ok">{tl("متن ویس به منابع درس اضافه شد.", "The transcript was added to this subject's sources.")}</p>}
+        <Button variant="primary" disabled={!file || busy} onClick={() => void send()}>
+          {stage === "transcribing" ? tl("در حال تبدیل به متن… (تا ۱ دقیقه)", "Transcribing… (up to a minute)") : stage === "saving" ? tl("در حال ذخیره…", "Saving…") : tl("تبدیل ابری و ذخیره (۲ کردیت)", "Cloud transcribe & save (2 credits)")}
+        </Button>
+      </section>
+    </div>
   );
 }

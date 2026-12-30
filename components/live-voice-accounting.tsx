@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useAcc } from "./live-accounting-context";
 import { Button, Icon } from "./ui";
+import { useTinyMic } from "./tinyasr-studio";
 
 type Fields = Record<string, string | number | null>;
 type Draft = {
@@ -65,6 +66,7 @@ export function VoiceAccounting() {
   const rec = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const lock = useRef(false);
+  const tinyMic = useTinyMic(lang);
 
   useEffect(() => {
     fetch("/api/credits/costs", { credentials: "include" }).then((r) => r.json()).then((d) => setCosts((c) => ({ ...c, parse: d.costs?.tool_accounting_voice ?? d.costs?.tool }))).catch(() => {});
@@ -135,10 +137,24 @@ export function VoiceAccounting() {
         <textarea rows={3} value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} />
       </label>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <button
+          type="button"
+          className="btn"
+          disabled={!!busy && !tinyMic.listening}
+          style={tinyMic.listening ? { background: "#dc2626", borderColor: "#dc2626", color: "#fff" } : undefined}
+          onClick={() => void tinyMic.toggle((spoken) => setText(spoken), text, fa ? "en-fa:fa" : "en")}
+        >
+          <Icon name={tinyMic.listening ? "Square" : "Mic"} size={15} />
+          {tinyMic.loadingText
+            ? tinyMic.loadingText
+            : tinyMic.listening
+              ? (fa ? "توقف دیکته رایگان" : "Stop free mic")
+              : (fa ? "ضبط رایگان (روی دستگاه · ۰ کردیت)" : "Free on-device mic (0 credits)")}
+        </button>
         {costs.sttOk && (busy === "rec"
-          ? <Button onClick={() => rec.current?.stop()}>{fa ? "پایان ضبط" : "Stop recording"}</Button>
-          : <Button disabled={!!busy} onClick={startRec}>{fa ? "ضبط صدا" : "Record"} · {costs.stt ?? "—"} {fa ? "کردیت" : "credits"}</Button>)}
-        <Button variant="primary" disabled={!!busy || text.trim().length < 3 || costs.parse == null} onClick={parse}>
+          ? <Button onClick={() => rec.current?.stop()}>{fa ? "پایان ضبط ابری" : "Stop cloud recording"}</Button>
+          : <Button disabled={!!busy || tinyMic.listening} onClick={startRec}>{fa ? "ضبط ابری" : "Cloud record"} · {costs.stt ?? "—"} {fa ? "کردیت" : "credits"}</Button>)}
+        <Button variant="primary" disabled={!!busy || tinyMic.listening || text.trim().length < 3 || costs.parse == null} onClick={parse}>
           {busy === "parse" ? (fa ? "در حال تحلیل…" : "Reading…") : busy === "stt" ? (fa ? "تبدیل صدا…" : "Transcribing…") : `${fa ? "ساخت پیش‌نویس" : "Make draft"} · ${costs.parse ?? "—"} ${fa ? "کردیت" : "credits"}`}
         </Button>
       </div>

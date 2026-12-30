@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { toast } from "sonner";
+import { useTinyMic } from "./tinyasr-studio";
 import { useShell } from "./live-shell-context";
 import { Icon } from "./ui";
 import { fill } from "@/lib/live-app";
@@ -255,28 +256,37 @@ export function useLiveChat(conversationFromPath: string | null) {
       toast.error((e as Error).message === "NO_SELECTABLE_TEXT" ? s("No selectable text. Use Student OCR for scanned PDFs.") : s("Could not read file. Choose a text PDF, DOCX, TXT, CSV or XLSX up to 5 MB."));
     } finally { setDocumentBusy(false); }
   }
-  // ── Voice ──────────────────────────────────────────────────────────────────
+  // ── Voice (TinyASR WASM on-device first; browser SpeechRecognition fallback) ──
   const locale = ({ fa: "fa-IR", en: "en-US", de: "de-DE", tr: "tr-TR" } as const)[lang];
+  const tinyMic = useTinyMic(lang);
   function toggleVoice(onText: (text: string) => void) {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return void toast.error(s("Your browser doesn't support voice input"));
+    if (tinyMic.listening) {
+      tinyMic.stop();
+      setListening(false);
+      return;
+    }
     if (listening) { recognition.current?.stop(); setListening(false); return; }
-    const r = new SR();
-    r.lang = locale;
-    r.interimResults = true;
-    r.continuous = false;
-    recognition.current = r;
-    let final = "";
-    r.onstart = () => setListening(true);
-    r.onend = () => { setListening(false); recognition.current = null; };
-    r.onerror = () => { setListening(false); recognition.current = null; };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    r.onresult = (e: any) => {
-      let interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) final += t; else interim += t; }
-      onText(final + interim);
-    };
-    r.start();
+    void tinyMic.toggle(onText).then((handled) => {
+      if (handled) return;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return void toast.error(s("Your browser doesn't support voice input"));
+      const r = new SR();
+      r.lang = locale;
+      r.interimResults = true;
+      r.continuous = false;
+      recognition.current = r;
+      let final = "";
+      r.onstart = () => setListening(true);
+      r.onend = () => { setListening(false); recognition.current = null; };
+      r.onerror = () => { setListening(false); recognition.current = null; };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      r.onresult = (e: any) => {
+        let interim = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) final += t; else interim += t; }
+        onText(final + interim);
+      };
+      r.start();
+    });
   }
   function toggleSpeak(id: string, text: string) {
     if (speakingId === id) { window.speechSynthesis.cancel(); setSpeakingId(null); return; }
@@ -297,7 +307,7 @@ export function useLiveChat(conversationFromPath: string | null) {
     mediaType, setMediaType, streaming, generating, activeProvider, send, branchFrom, generate, stop: () => abort.current?.abort(), mediaCost: tools.mediaCost,
     documents, setDocuments, documentBusy, attachDocument, sourceImages, setSourceImages, uploading: tools.uploading, uploadReference: tools.uploadReference, refLimit: tools.refLimit,
     translate: tools.translate, templates: tools.templates, pickTemplate: tools.pickTemplate, settings, setSettings, imageProviders: tools.imageProviders, videoProviders: tools.videoProviders, puterReady: tools.puterReady,
-    listening, toggleVoice, speakingId, toggleSpeak, reload: load,
+    listening: listening || tinyMic.listening, toggleVoice, speakingId, toggleSpeak, reload: load,
   };
 }
 export type LiveChat = ReturnType<typeof useLiveChat>;

@@ -20,6 +20,7 @@ import { useApp } from "./providers";
 import { VoiceStudioV2, type VoiceStudioData } from "./v2-voice-studio";
 import { useShell } from "./live-shell-context";
 import { useLiveCredits } from "./live-shell-widgets";
+import { TinyAsrStudio } from "./tinyasr-studio";
 import { Button, download, Empty, Icon, Modal, SectionTitle } from "./ui";
 
 type Project = { id: string; name: string; text: string; language: string; archivedAt: string | null; updatedAt: string };
@@ -136,9 +137,9 @@ function Notices({ v, offline }: { v: VoiceCtx; offline?: boolean }) {
 export function LiveVoice({ view, v2 }: { view: string; v2?: boolean }) {
   const v = useVoice();
   if (!v.data) return v.loadError ? <div className="notice-banner" role="alert"><Icon name="AlertCircle" size={16} /><span>{v.err(v.loadError)}</span></div> : <div className="skeleton" />;
-  if (v2 && view === "text") return <><Notices v={v} /><VoiceStudioV2 v={{ data: v.data as unknown as VoiceStudioData, lang: v.lang, err: v.err, post: v.post, load: v.load, active: v.active, setActive: v.setActive, choice: v.choice, setChoice: v.setChoice }} /></>;
+  if (v2 && view === "text") return <><Notices v={v} /><VoiceStudioV2 v={{ data: v.data as unknown as VoiceStudioData, lang: v.lang, err: v.err, post: v.post, load: v.load, active: v.active, setActive: v.setActive, choice: v.choice, setChoice: v.setChoice }} /><div style={{ marginTop: 18 }}><TinyAsrStudio compact /></div></>;
   // Free-sample and purchase notices on every view, not only Library and Generate: the studio opens on the script view.
-  if (view === "text") return <><Notices v={v} /><ScriptView v={v} /></>;
+  if (view === "text") return <><Notices v={v} /><ScriptView v={v} /><div style={{ marginTop: 18 }}><TinyAsrStudio compact /></div></>;
   if (view === "voice" || view === "presets") return <LibraryView v={v} />;
   if (view === "generate") return <GenerateView v={v} />;
   if (view === "history") return <><Notices v={v} /><AudioFiles v={v} /></>;
@@ -718,6 +719,8 @@ function projectLabel(p: { id: string; name: string; updatedAt?: string }, all: 
 export function QuickVoice() {
   const v = useVoice();
   const { n } = useApp();
+  const params = useSearchParams();
+  const [mode, setMode] = useState<"tts" | "stt">(params.get("mode") === "stt" ? "stt" : "tts");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [gen, setGen] = useState<Generation | null>(null);
@@ -726,6 +729,32 @@ export function QuickVoice() {
   useEffect(() => { const draft = takeDraft("voice"); if (draft) setText((t) => t || draft); }, []);
   const fa = v.lang === "fa";
   const tl = (f: string, e: string) => (fa ? f : e);
+  const tabBar = (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+      <Button variant={mode === "tts" ? "primary" : undefined} onClick={() => setMode("tts")}>
+        <Icon name="Volume2" size={16} />
+        {tl("متن به صدا (گوینده هوشمند)", "Text to Speech (TTS)")}
+      </Button>
+      <Button variant={mode === "stt" ? "primary" : undefined} onClick={() => setMode("stt")}>
+        <Icon name="Mic" size={16} />
+        {tl("صدا به متن و زیرنویس (TinyASR · رایگان)", "Speech to Text & Subtitles (Free)")}
+      </Button>
+    </div>
+  );
+  if (mode === "stt") {
+    return (
+      <div>
+        {tabBar}
+        <TinyAsrStudio
+          useTextLabel={tl("ارسال متن به ساخت صدا (TTS)", "Send to Text-to-Speech")}
+          onUseText={(spoken) => {
+            setText(spoken);
+            setMode("tts");
+          }}
+        />
+      </div>
+    );
+  }
   const data = v.data;
   const language = v.lang === "fa" ? "fa" : v.lang;
   const policy = data?.policy;
@@ -773,7 +802,9 @@ export function QuickVoice() {
   if (!data) return v.loadError ? <div className="notice-banner" role="alert"><Icon name="AlertCircle" size={16} /><span>{v.err(v.loadError)}</span></div> : <div className="skeleton" />;
   const working = busy || (!!gen && ["QUEUED", "RUNNING"].includes(gen.status));
   return (
-    <section className="panel">
+    <div>
+      {tabBar}
+      <section className="panel">
       <SectionTitle title={tl("متن بده، صدا بگیر", "Text in, voice out")} subtitle={tl("متنت را بنویس، یک گوینده انتخاب کن و «بساز» را بزن.", "Write your text, pick a voice, press Make.")} />
       <textarea className="input" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={tl("مثلاً: سلام! به فروشگاه ما خوش آمدید. این هفته همهٔ محصولات با ۲۰٪ تخفیف…", "e.g. Hello and welcome to our store…")} aria-label={tl("متن صدا", "Voice text")} />
       <div className="chips" role="radiogroup" aria-label={tl("گوینده", "Voice")}>
@@ -798,6 +829,7 @@ export function QuickVoice() {
         </div>
       )}
       {gen && ["FAILED", "CANCELLED", "REVIEW"].includes(gen.status) && <p className="red-text" role="alert">{gen.errorCode ? v.err(gen.errorCode) : tl("ساخت صدا انجام نشد؛ کردیت رزروشده برگشت.", "The voice could not be made; reserved credits were returned.")}</p>}
-    </section>
+      </section>
+    </div>
   );
 }

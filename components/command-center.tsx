@@ -9,6 +9,7 @@ import Link from "@/components/site-link";
 import { useApp } from "./providers";
 import { useShell } from "./live-shell-context";
 import { useLiveCredits } from "./live-shell-widgets";
+import { useTinyMic } from "./tinyasr-studio";
 import { Languages, Code2, Plane, Dumbbell, Scale, Megaphone, Briefcase, Brain, PenLine, Stethoscope, AudioLines, BarChart3, Calculator, ChevronLeft, ChevronRight, Coins, GraduationCap, Grid2x2, Home, LayoutDashboard, LayoutGrid, MessagesSquare, Mic, MoreHorizontal, Paperclip, Play, RefreshCw, Send, SlidersHorizontal, Sparkles, Square, Users, Wallet, X, Share2 } from "lucide-react";
 import { AIText } from "./ai-text";
 import orbArt from "@/assets/command-center/orb.webp";
@@ -74,6 +75,7 @@ export function CommandCenter() {
   const status = useRef<HTMLParagraphElement>(null);
   const [phase, setPhase] = useState<"thinking" | "streaming" | "success" | "error" | null>(null);
   const [online, setOnline] = useState(true);
+  const tinyMic = useTinyMic(locale);
   useEffect(() => { const u = () => setOnline(navigator.onLine); u(); addEventListener("online", u); addEventListener("offline", u); return () => { removeEventListener("online", u); removeEventListener("offline", u); }; }, []);
   useEffect(() => { if (phase !== "success" && phase !== "error") return; const t = setTimeout(() => setPhase(null), phase === "success" ? 1200 : 2500); return () => clearTimeout(t); }, [phase]);
   const core: CoreState = !online ? "offline" : phase ?? (draft.trim() ? "typing" : "idle");
@@ -246,7 +248,17 @@ export function CommandCenter() {
           <div className="cc-composer-bar">
             {/* Files and voice input live in the full chat; these open it rather than pretend. */}
             <Link href="/chat" className="cc-tool" aria-label={tl("پیوست فایل در گفتگوی کامل", "Attach a file in the full chat")} title={tl("پیوست فایل (گفتگوی کامل)", "Attach a file (full chat)")}><Icon name="Paperclip" size={18} /></Link>
-            <Link href="/chat" className="cc-tool" aria-label={tl("ورودی صوتی در گفتگوی کامل", "Voice input in the full chat")} title={tl("ورودی صوتی (گفتگوی کامل)", "Voice input (full chat)")}><Icon name="Mic" size={18} /></Link>
+            <button
+              type="button"
+              className={`cc-tool ${tinyMic.listening ? "is-recording" : ""}`}
+              style={tinyMic.listening ? { color: "#fff", background: "#dc2626", borderRadius: 8 } : undefined}
+              onClick={() => void tinyMic.toggle((text) => setDraft(text), draft)}
+              aria-label={tinyMic.listening ? tl("توقف ضبط صوتی", "Stop voice input") : tl("ورودی صوتی رایگان روی دستگاه (TinyASR)", "Free on-device voice input (TinyASR)")}
+              title={tinyMic.loadingText || (tinyMic.listening ? tl("توقف ضبط", "Stop recording") : tl("دیکته زنده فارسی/انگلیسی (رایگان · روی دستگاه)", "Live voice dictation (free · on-device)"))}
+            >
+              <Icon name={tinyMic.listening ? "Square" : "Mic"} size={18} />
+            </button>
+            {tinyMic.loadingText && <span className="cc-meta">{tinyMic.loadingText}</span>}
             <span className="cc-meta">
               {chatCost !== null && tl(`هر پیام حدود ${fmt(chatCost)} اعتبار`, `About ${fmt(chatCost)} credits per message`)}
               {conversationId && <> · <Link href={`/chat/${conversationId}`}>{tl("ادامه در گفتگوی کامل", "Continue in full chat")}</Link></>}
