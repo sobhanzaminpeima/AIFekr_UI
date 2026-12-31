@@ -1,4 +1,5 @@
 "use client";
+import { DocumentProfile } from "./document-profile";
 // The CRM's commercial tabs in the design (crm-workspace.tsx CrmOperations and
 // business-detail.tsx Invoice) on the real CRM: products, invoices, contracts
 // and projects, as on the classic CRM page.
@@ -137,7 +138,7 @@ function ProductDetail({ product, onClose }: { product: CrmProduct; onClose: () 
 const NEW_LINE: InvoiceItem = { description: "", quantity: 1, unitPrice: 0, taxRate: 0, lineTotal: 0 };
 
 type InvPayment = { id: string; amount: number; paidAt: string; method: string; reference: string | null };
-type Inv = CrmInvoice & { kind?: string; amountPaid?: number; shareToken?: string | null; paymentInstructions?: string | null; payments?: InvPayment[]; contact: CrmInvoice["contact"] & { phone?: string | null; whatsapp?: string | null } };
+type Inv = CrmInvoice & { convertedFromId?: string | null; kind?: string; amountPaid?: number; shareToken?: string | null; paymentInstructions?: string | null; payments?: InvPayment[]; contact: CrmInvoice["contact"] & { phone?: string | null; whatsapp?: string | null } };
 const INV_CURRENCIES = ["IRT", "GBP", "EUR", "USD", "TRY", "AED"];
 const PAY_METHODS: [string, string, string][] = [["bank", "انتقال بانکی", "Bank transfer"], ["cash", "نقد", "Cash"], ["card", "کارت", "Card"], ["online", "پرداخت آنلاین", "Online"], ["other", "سایر", "Other"]];
 const STATUS_TEXT: Record<string, [string, string]> = {
@@ -174,6 +175,16 @@ export function InvoicesView() {
       get<{ products: CrmProduct[] }>("/api/crm/products?activeOnly=1").catch(() => ({ products: [] })),
     ]);
     setInvoices(inv.invoices || []);
+    const url = new URL(window.location.href);
+    const target = url.searchParams.get("document");
+    const selected = inv.invoices.find(row => row.id === target);
+    if (selected) {
+      setTab(selected.kind === "quote" ? "quote" : "invoice");
+      setSearch(selected.invoiceNumber);
+      setPrinting(selected);
+      url.searchParams.delete("document");
+      window.history.replaceState(window.history.state, "", url);
+    }
     setProducts(prod.products || []);
   }, [get]);
   useEffect(() => { void load(); }, [load]);
@@ -204,6 +215,18 @@ export function InvoicesView() {
       else if (done) toast.success(done);
     } catch (e) { toast.error((e as Error).message); }
     await load();
+  }
+  function showDocument(doc: Inv) {
+    setTab(doc.kind === "quote" ? "quote" : "invoice");
+    setStatus("");
+    setSearch(doc.invoiceNumber);
+    setPrinting(doc);
+  }
+  async function convertQuote(quote: Inv) {
+    await run(async () => {
+      const { invoice } = await api<{ invoice: Inv }>(`/api/crm/invoices/${quote.id}/convert`, {});
+      showDocument({ ...invoice, contact: quote.contact });
+    });
   }
   const setInvoiceStatus = (id: string, next: string) => run(() => api(`/api/crm/invoices/${id}`, { status: next }, "PUT"));
   async function shareLink(inv: Inv) {
@@ -243,6 +266,7 @@ export function InvoicesView() {
 
   return (
     <>
+      <DocumentProfile fa={fa} />
       <div className="inv-tabs" role="tablist">
         {(["invoice", "quote"] as const).map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "selected" : ""} onClick={() => { setTab(k); setStatus(""); }}>
@@ -309,6 +333,8 @@ export function InvoicesView() {
           {filtered.map((inv) => {
             const isQuote = inv.kind === "quote";
             const paid = inv.amountPaid ?? 0;
+            const related = invoices.find(row => isQuote ? row.convertedFromId === inv.id : row.id === inv.convertedFromId);
+            const expired = inv.dueDate && inv.dueDate.slice(0, 10) < new Date().toISOString().slice(0, 10);
             const pct = inv.total > 0 ? Math.min(100, Math.round((paid / inv.total) * 100)) : 0;
             const live = !["draft", "cancelled", "converted", "declined"].includes(inv.status);
             return (
@@ -325,14 +351,17 @@ export function InvoicesView() {
                   <span className={"badge crm-status-" + inv.status}>{(STATUS_TEXT[inv.status] ?? STATUS_TEXT.draft)[fa ? 0 : 1]}</span>
                   {inv.status === "draft" && <Button onClick={() => setInvoiceStatus(inv.id, "sent")}>{isQuote ? t("ارسال پیش‌فاکتور", "Mark sent") : c.invoices.send}</Button>}
                   {!isQuote && live && inv.status !== "paid" && <Button variant="primary" onClick={() => setPaying(inv)}><Icon name="Wallet" size={15} />{t("ثبت دریافت", "Record payment")}</Button>}
-                  {isQuote && ["draft", "sent", "accepted"].includes(inv.status) && <Button variant="primary" onClick={() => run(() => api(`/api/crm/invoices/${inv.id}/convert`, {}), t("فاکتور ساخته شد؛ در تب فاکتورها است", "Invoice created; see the Invoices tab"))}><Icon name="Check" size={15} />{t("تبدیل به فاکتور", "Convert to invoice")}</Button>}
+                  {related && <Button onClick={() => showDocument(related)}>{related.invoiceNumber}</Button>}
+                  {isQuote && inv.status === "sent" && !expired && <Button onClick={() => setInvoiceStatus(inv.id, "accepted")}>{t("ثبت پذیرش مشتری", "Record acceptance")}</Button>}
+                  {isQuote && inv.status === "accepted" && !expired && <Button variant="primary" onClick={() => convertQuote(inv)}>{t("تبدیل به فاکتور", "Convert to invoice")}</Button>}
+                  {isQuote && ["draft", "sent", "accepted"].includes(inv.status) && (expired || inv.status !== "accepted") && <small>{expired ? t("اعتبار پیش‌فاکتور تمام شده", "Quote expired") : t("برای تبدیل، پذیرش مشتری را ثبت کنید", "Record acceptance before conversion")}</small>}
                   {isQuote && inv.status === "sent" && <Button onClick={() => setInvoiceStatus(inv.id, "declined")}>{t("رد شد", "Declined")}</Button>}
                   {inv.status !== "draft" && !["cancelled", "converted"].includes(inv.status) && <Button label={t("کپی لینک مشتری", "Copy customer link")} onClick={() => copyLink(inv)}><Icon name="Link2" size={15} /></Button>}
                   {inv.status !== "draft" && !["cancelled", "converted", "paid"].includes(inv.status) && <Button label="WhatsApp" onClick={() => whatsapp(inv, inv.status === "overdue" || inv.status === "partial")}><Icon name="MessageCircle" size={15} />{inv.status === "overdue" ? t("یادآوری", "Remind") : ""}</Button>}
                   <Button label={c.invoices.print.printPdf} onClick={() => setPrinting(inv)}><Icon name="Printer" size={15} /></Button>
                   {(inv.payments?.length ?? 0) > 0 && <Button label={t("سابقهٔ پرداخت", "Payment history")} onClick={() => setOpen(open === inv.id ? null : inv.id)}><Icon name="History" size={15} /></Button>}
                   {!isQuote && live && paid === 0 && <Button label={t("لغو فاکتور", "Cancel invoice")} onClick={() => { if (window.confirm(t("فاکتور لغو شود؟ ثبت درآمد آن در حسابداری برگشت می‌خورد.", "Cancel this invoice? Its revenue entry will be reversed in the books."))) void setInvoiceStatus(inv.id, "cancelled"); }}><Icon name="Ban" size={15} /></Button>}
-                  {(inv.status === "draft" || (isQuote && inv.status !== "converted")) && <Button label={c.common.delete} onClick={() => { if (window.confirm(t("حذف شود؟", "Delete?"))) void run(() => api(`/api/crm/invoices/${inv.id}`, undefined, "DELETE")); }}><Icon name="Trash2" size={15} /></Button>}
+                  {(!inv.convertedFromId && (inv.status === "draft" || (isQuote && inv.status !== "converted"))) && <Button label={c.common.delete} onClick={() => { if (window.confirm(t("حذف شود؟", "Delete?"))) void run(() => api(`/api/crm/invoices/${inv.id}`, undefined, "DELETE")); }}><Icon name="Trash2" size={15} /></Button>}
                 </div>
                 {open === inv.id && (
                   <ul className="inv-payments">
@@ -395,7 +424,13 @@ function PrintActions({ onPdf, pdfLabel, printLabel, busy }: { onPdf: () => void
 
 function InvoicePrint({ invoice, onClose }: { invoice: CrmInvoice; onClose: () => void }) {
   const { c, s, lang } = useCrm();
-  const logo = useCompanyLogo();
+  const currentLogo = useCompanyLogo();
+  const frozen = invoice.documentSnapshot ? JSON.parse(invoice.documentSnapshot) : null;
+  const company = frozen?.company;
+  const logo = frozen ? company?.logoUrl : currentLogo;
+  const customer = frozen?.customer?.name || invoice.contact.name;
+  const heading = [company?.legalName || company?.name, company?.billing, company?.taxId, company?.vat, company?.phone, company?.email].filter(Boolean).join(" · ");
+  const footer = [company?.terms, company?.footer].filter(Boolean).join(" · ");
   const [busy, setBusy] = useState(false);
   const p = c.invoices.print;
   const date = lang === "fa" ? toJalali(invoice.issueDate) : new Date(invoice.issueDate).toLocaleDateString(lang === "de" ? "de-DE" : "en-US");
@@ -404,7 +439,7 @@ function InvoicePrint({ invoice, onClose }: { invoice: CrmInvoice; onClose: () =
     try {
       // The PDF library is only loaded by people who export.
       const { downloadInvoicePdf } = await import("./crm-pdf");
-      await downloadInvoicePdf({ invoiceNumber: invoice.invoiceNumber, issueDate: invoice.issueDate, contactName: invoice.contact.name, items: invoice.items.map((it) => ({ description: it.description, quantity: it.quantity, unitPrice: it.unitPrice })), subtotal: invoice.subtotal, taxTotal: invoice.taxTotal, discount: invoice.discount, total: invoice.total, currency: invoice.currency, logoUrl: logo }, p, lang === "fa", date);
+      await downloadInvoicePdf({ invoiceNumber: invoice.invoiceNumber, issueDate: invoice.issueDate, contactName: customer, heading, footer, items: invoice.items.map((it) => ({ description: it.description, quantity: it.quantity, unitPrice: it.unitPrice })), subtotal: invoice.subtotal, taxTotal: invoice.taxTotal, discount: invoice.discount, total: invoice.total, currency: invoice.currency, logoUrl: logo }, p, lang === "fa", date);
     } catch { toast.error(s("Failed to generate the PDF")); } finally { setBusy(false); }
   }
   return (
@@ -413,7 +448,9 @@ function InvoicePrint({ invoice, onClose }: { invoice: CrmInvoice; onClose: () =
       <div className="crm-print-sheet" dir={lang === "fa" ? "rtl" : "ltr"}>
         {logo && <img src={logo} alt="logo" className="crm-print-logo" />}
         <div className="row-between"><h2>{p.invoiceTitle} {invoice.invoiceNumber}</h2><span>{date}</span></div>
-        <p>{p.billTo} {invoice.contact.name}</p>
+        <p dir="auto">{heading}</p>
+        <p>{p.billTo} {customer}</p>
+        <p dir="auto">{footer}</p>
         <table>
           <thead><tr><th>{p.description}</th><th>{p.qty}</th><th>{p.unit}</th><th>{p.total}</th></tr></thead>
           <tbody>{invoice.items.map((it, i) => <tr key={i}><td>{it.description}</td><td>{it.quantity}</td><td>{fmtMoney(it.unitPrice)}</td><td>{fmtMoney(it.quantity * it.unitPrice)}</td></tr>)}</tbody>

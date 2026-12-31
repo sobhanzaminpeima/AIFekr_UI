@@ -482,7 +482,7 @@ function ContactsView() {
   const [hideTest, setHideTest] = useState(false);
   const statuses = Array.from(new Set(contacts.map((ct) => ct.status)));
   const q = query.trim().toLowerCase();
-  const filtered = contacts.filter((ct) => (!hideTest || !ct.isTest) && (!status || ct.status === status) && (!q || ct.name.toLowerCase().includes(q) || (ct.phone || "").includes(q) || (ct.email || "").toLowerCase().includes(q) || (ct.company || "").toLowerCase().includes(q)));
+  const filtered = contacts.filter((ct) => (!hideTest || !ct.isTest) && (!status || ct.status === status) && (!q || [ct.name, ct.firstName, ct.lastName].some(value => value?.toLowerCase().includes(q)) || (ct.phone || "").includes(q) || (ct.email || "").toLowerCase().includes(q) || (ct.company || "").toLowerCase().includes(q)));
   const [sampling, setSampling] = useState(false);
   async function addSample() {
     setSampling(true);
@@ -561,7 +561,7 @@ function ContactsView() {
 
 function NewContactModal({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const { c, s, api, get, access } = useCrm();
-  const [f, setF] = useState({ name: "", phone: "", email: "", whatsapp: "", telegram: "", company: "", source: "manual" });
+  const [f, setF] = useState({ firstName: "", lastName: "", name: "", phone: "", email: "", whatsapp: "", telegram: "", company: "", source: "manual" });
   const [role, setRole] = useState<"" | "owner" | "interested">("");
   const [properties, setProperties] = useState<{ id: string; title: string }[]>([]);
   const [propertyId, setPropertyId] = useState("");
@@ -571,11 +571,11 @@ function NewContactModal({ onClose, onCreated }: { onClose: () => void; onCreate
     if (access["crm.property"] && role && !properties.length) get<{ properties: { id: string; title: string }[] }>("/api/crm/properties").then((d) => setProperties((d.properties || []).map((p) => ({ id: p.id, title: p.title })))).catch(() => {});
   }, [access, role, properties.length, get]);
   async function submit() {
-    if (!f.name.trim()) { setError(c.newContactModal.errorNameRequired); return; }
+    if (![f.name, f.firstName, f.lastName, f.company].some(value => value.trim())) { setError(c.newContactModal.errorNameRequired); return; }
     if (role && !propertyId) { setError(s("Select a property")); return; }
     setSaving(true); setError("");
     try {
-      const data = await api<{ contact: Contact }>("/api/crm/contacts", { name: f.name.trim(), phone: f.phone || undefined, email: f.email || undefined, whatsapp: f.whatsapp || undefined, telegram: f.telegram || undefined, company: f.company || undefined, source: f.source });
+      const data = await api<{ contact: Contact }>("/api/crm/contacts", { name: f.name.trim(), firstName: f.firstName, lastName: f.lastName, phone: f.phone || undefined, email: f.email || undefined, whatsapp: f.whatsapp || undefined, telegram: f.telegram || undefined, company: f.company || undefined, source: f.source });
       if (role === "owner") await api(`/api/crm/properties/${propertyId}`, { crmContactId: data.contact.id }, "PATCH");
       else if (role === "interested") await api(`/api/crm/properties/${propertyId}/interests`, { contactId: data.contact.id });
       onCreated();
@@ -588,6 +588,8 @@ function NewContactModal({ onClose, onCreated }: { onClose: () => void; onCreate
     <Modal title={c.newContactModal.title} onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <div className="domain-fields">
+          {field("firstName", s("First name"))}
+          {field("lastName", s("Last name"))}
           {field("name", c.newContactModal.namePlaceholder)}
           {field("phone", c.newContactModal.phonePlaceholder, "tel")}
           {field("email", c.newContactModal.emailPlaceholder, "email")}
@@ -626,16 +628,47 @@ function NewContactModal({ onClose, onCreated }: { onClose: () => void; onCreate
 
 type ContactTab = "profile" | "deals" | "tasks" | "activity" | "notesFiles";
 /** The customer's money at a glance: billed, paid, still owed (per currency) — only once they have invoices. */
+interface CustomerDocument {
+  id: string;
+  invoiceNumber: string;
+  kind: string;
+  status: string;
+  currency: string;
+  issueDate: string;
+  total: number;
+  convertedFromId: string | null;
+  items: { id: string; description: string; quantity: number }[];
+  payments: { id: string; paidAt: string; amount: number }[];
+}
+
 function ContactMoney({ id }: { id: string }) {
   const { get, lang } = useCrm();
   const fa = lang === "fa";
-  const [d, setD] = useState<{ balances: { currency: string; invoiced: number; paid: number; outstanding: number; overdue: number; overdueCount: number }[]; lastPayment: { amount: number; paidAt: string; currency: string } | null } | null>(null);
+  const [d, setD] = useState<{ invoices: CustomerDocument[]; balances: { currency: string; invoiced: number; paid: number; outstanding: number; overdue: number; overdueCount: number }[]; lastPayment: { amount: number; paidAt: string; currency: string } | null } | null>(null);
   useEffect(() => { let live = true; get<NonNullable<typeof d>>(`/api/crm/contacts/${id}/finance`).then((x) => live && setD(x)).catch(() => {}); return () => { live = false; }; }, [get, id]);
   if (!d?.balances.length) return null;
   const cur = (c: string) => (c === "IRT" ? (fa ? "تومان" : "Toman") : c);
   const n = (v: number) => v.toLocaleString(fa ? "fa-IR" : "en-US", { maximumFractionDigits: 2 });
   return (
     <div className="contact-money">
+      <details>
+        <summary>{fa ? "اسناد، اقلام و دریافت‌ها" : "Documents, items and payments"}</summary>
+        {d.invoices.filter(doc => !doc.convertedFromId || !d.invoices.some(q => q.id === doc.convertedFromId)).map(doc => (
+          <details key={doc.id} style={{ marginInlineStart: 12 }}>
+            <summary><bdi>{doc.invoiceNumber}</bdi> · {new Date(doc.issueDate).toLocaleDateString(lang)} · {doc.status}</summary>
+            {[doc, ...d.invoices.filter(row => row.convertedFromId === doc.id)].map(row => (
+              <div key={row.id} style={{ paddingInlineStart: 16 }}>
+                <a href={`/crm?tab=invoices&document=${encodeURIComponent(row.id)}`}>{row.invoiceNumber}</a>
+                <span> · {row.status} · <bdi>{n(row.total)} {cur(row.currency)}</bdi></span>
+                <ul>
+                  {row.items.map(item => <li key={item.id}>{item.description} × {n(item.quantity)}</li>)}
+                  {row.payments.map(payment => <li key={payment.id}>{new Date(payment.paidAt).toLocaleDateString(lang)} · {fa ? "دریافت" : "Paid"} <bdi>{n(payment.amount)} {cur(row.currency)}</bdi></li>)}
+                </ul>
+              </div>
+            ))}
+          </details>
+        ))}
+      </details>
       {d.balances.map((b) => (
         <div key={b.currency} className="contact-money-row">
           <span><small>{fa ? "صورت‌حساب‌شده" : "Billed"}</small><b><bdi>{n(b.invoiced)} {cur(b.currency)}</bdi></b></span>
@@ -654,7 +687,7 @@ function ContactDetailModal({ id, onClose }: { id: string; onClose: () => void }
   const [contact, setContact] = useState<ContactDetail | null>(null);
   const [tab, setTab] = useState<ContactTab>("profile");
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", email: "", whatsapp: "", telegram: "", company: "" });
+  const [form, setForm] = useState({ firstName: "", lastName: "", name: "", phone: "", email: "", whatsapp: "", telegram: "", company: "" });
   const [note, setNote] = useState("");
   const [taskTitle, setTaskTitle] = useState("");
   const [whatsapp, setWhatsapp] = useState<string | null>(null);
@@ -663,7 +696,7 @@ function ContactDetailModal({ id, onClose }: { id: string; onClose: () => void }
     const d = await get<{ contact: ContactDetail }>(`/api/crm/contacts/${id}`).catch(() => null);
     if (!d?.contact) return;
     setContact(d.contact);
-    setForm({ name: d.contact.name, phone: d.contact.phone || "", email: d.contact.email || "", whatsapp: d.contact.whatsapp || "", telegram: d.contact.telegram || "", company: d.contact.company || "" });
+    setForm({ firstName: d.contact.firstName || "", lastName: d.contact.lastName || "", name: d.contact.name, phone: d.contact.phone || "", email: d.contact.email || "", whatsapp: d.contact.whatsapp || "", telegram: d.contact.telegram || "", company: d.contact.company || "" });
   }, [id, get]);
   useEffect(() => { void load(); }, [load]);
   const act = async (work: () => Promise<unknown>) => { try { await work(); await load(); } catch (e) { if ((e as Error).message) toast.error((e as Error).message); } };
@@ -687,7 +720,7 @@ function ContactDetailModal({ id, onClose }: { id: string; onClose: () => void }
     try { await api("/api/crm/voice-call", { contactId: contact!.id }); await load(); } catch (e) { toast.error((e as Error).message || s("Failed to start call")); } finally { setCalling(false); }
   }
   const tabs: [ContactTab, string][] = [["profile", c.contactDetail.profile], ["deals", c.contactDetail.deals], ["tasks", c.contactDetail.tasks], ["activity", c.contactDetail.activity], ["notesFiles", c.contactDetail.notesFiles]];
-  const fields: [keyof typeof form, string][] = [["name", s("Name")], ["phone", s("Phone")], ["email", s("Email")], ["whatsapp", "WhatsApp"], ["telegram", "Telegram"], ["company", s("Company")]];
+  const fields: [keyof typeof form, string][] = [["firstName", s("First name")], ["lastName", s("Last name")], ["name", s("Name")], ["phone", s("Phone")], ["email", s("Email")], ["whatsapp", "WhatsApp"], ["telegram", "Telegram"], ["company", s("Company")]];
   return (
     <Modal title={contact.name} onClose={onClose}>
       <div className="crm-contact-meta">
@@ -727,7 +760,7 @@ function ContactDetailModal({ id, onClose }: { id: string; onClose: () => void }
             {editing ? (
               <>
                 <Button variant="primary" onClick={() => act(async () => { await api(`/api/crm/contacts/${contact.id}`, form, "PUT"); setEditing(false); })}>{c.contactDetail.save}</Button>
-                <Button onClick={() => { setEditing(false); setForm({ name: contact.name, phone: contact.phone || "", email: contact.email || "", whatsapp: contact.whatsapp || "", telegram: contact.telegram || "", company: contact.company || "" }); }}>{c.contactDetail.cancel}</Button>
+                <Button onClick={() => { setEditing(false); setForm({ firstName: contact.firstName || "", lastName: contact.lastName || "", name: contact.name, phone: contact.phone || "", email: contact.email || "", whatsapp: contact.whatsapp || "", telegram: contact.telegram || "", company: contact.company || "" }); }}>{c.contactDetail.cancel}</Button>
               </>
             ) : <Button onClick={() => setEditing(true)}>{c.contactDetail.edit}</Button>}
           </div>

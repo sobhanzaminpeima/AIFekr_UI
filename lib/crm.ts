@@ -13,6 +13,8 @@ export interface Deal {
   commissionRate?: number | null; commissionAmount?: number | null; commissionPaymentStatus?: string;
 }
 export interface Contact {
+  firstName?: string | null;
+  lastName?: string | null;
   /** Test or demo record (kept, hidden on request). */
   isTest?: boolean;
   id: string; name: string; phone: string | null; email: string | null;
@@ -30,6 +32,7 @@ export interface CrmNote { id: string; content: string; isPinned: boolean; creat
 export interface CrmProduct { id: string; name: string; sku: string | null; description: string | null; price: number; unit: string | null; taxRate: number; isActive: boolean; imageUrl: string | null }
 export interface InvoiceItem { id?: string; description: string; quantity: number; unitPrice: number; taxRate: number; lineTotal: number; productId?: string | null }
 export interface CrmInvoice {
+  documentSnapshot?: string | null;
   id: string; invoiceNumber: string; status: string; total: number; currency: string;
   issueDate: string; dueDate: string | null; contact: { id: string; name: string };
   subtotal: number; taxTotal: number; discount: number; notes: string | null; items: InvoiceItem[];

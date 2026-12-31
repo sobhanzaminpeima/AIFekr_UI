@@ -1,4 +1,5 @@
 "use client";
+import { DocumentProfile } from "./document-profile";
 // The design's accounting workspace, backed by the existing tenant-scoped APIs.
 import { liveMonthText } from "@/lib/live-format";
 import { toast } from "sonner";
@@ -527,6 +528,7 @@ function HostHome() {
   const noSync = (data?.units ?? []).filter((u) => !u.icalConnected).length;
   return (
     <>
+      <DocumentProfile fa={fa} />
       <div className="domain-toolbar acc-toolbar">
         <span className="acc-toolbar-note"><Icon name="House" size={16} />{fa ? `میزبانی · ${liveMonthText(month, "fa")}` : `Hosting · ${liveMonthText(month, "en")}`}</span>
         <div className="domain-actions">
@@ -841,6 +843,7 @@ function Overview() {
   const str = data?.shortTermRental;
   return (
     <>
+      <DocumentProfile fa={fa} />
       <div className="domain-toolbar acc-toolbar">
         <span className="acc-toolbar-note"><Icon name="Coins" size={16} />{cur === "IRT" ? (fa ? "ارقام دفتر به تومان" : "Ledger figures in Toman") : (fa ? `ارقام دفتر به ${cur}` : `Ledger figures in ${cur}`)}</span>
         <div className="domain-actions">

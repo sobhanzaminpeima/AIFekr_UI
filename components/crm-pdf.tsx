@@ -48,7 +48,7 @@ const styles = StyleSheet.create({
 
 interface InvoiceItemRow { description: string; quantity: number; unitPrice: number; }
 export interface InvoicePdfData {
-  invoiceNumber: string; issueDate: string; contactName: string;
+  invoiceNumber: string; issueDate: string; contactName: string; heading?: string; footer?: string;
   items: InvoiceItemRow[]; subtotal: number; taxTotal: number; discount: number; total: number; currency: string;
   logoUrl?: string | null;
 }
@@ -68,6 +68,8 @@ function InvoicePdfDocument({ data, labels, isRtl, dateStr }: { data: InvoicePdf
           <Text style={styles.title}>{labels.invoiceTitle} {data.invoiceNumber}</Text>
           <Text style={styles.muted}>{dateStr}</Text>
         </View>
+        {data.heading && <Text style={styles.muted}>{data.heading}</Text>}
+        {data.footer && <Text style={styles.muted}>{data.footer}</Text>}
         <Text style={styles.billTo}>{labels.billTo} {data.contactName}</Text>
         <View style={styles.table}>
           <View style={styles.trHead}>
