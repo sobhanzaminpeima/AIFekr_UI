@@ -590,7 +590,7 @@ function NewContactModal({ onClose, onCreated }: { onClose: () => void; onCreate
         <div className="domain-fields">
           {field("firstName", s("First name"))}
           {field("lastName", s("Last name"))}
-          {field("name", c.newContactModal.namePlaceholder)}
+          {field("name", s("Display name (optional)"))}
           {field("phone", c.newContactModal.phonePlaceholder, "tel")}
           {field("email", c.newContactModal.emailPlaceholder, "email")}
           {field("whatsapp", c.newContactModal.whatsappPlaceholder)}
@@ -720,7 +720,7 @@ function ContactDetailModal({ id, onClose }: { id: string; onClose: () => void }
     try { await api("/api/crm/voice-call", { contactId: contact!.id }); await load(); } catch (e) { toast.error((e as Error).message || s("Failed to start call")); } finally { setCalling(false); }
   }
   const tabs: [ContactTab, string][] = [["profile", c.contactDetail.profile], ["deals", c.contactDetail.deals], ["tasks", c.contactDetail.tasks], ["activity", c.contactDetail.activity], ["notesFiles", c.contactDetail.notesFiles]];
-  const fields: [keyof typeof form, string][] = [["firstName", s("First name")], ["lastName", s("Last name")], ["name", s("Name")], ["phone", s("Phone")], ["email", s("Email")], ["whatsapp", "WhatsApp"], ["telegram", "Telegram"], ["company", s("Company")]];
+  const fields: [keyof typeof form, string][] = [["firstName", s("First name")], ["lastName", s("Last name")], ["name", s("Display name")], ["phone", s("Phone")], ["email", s("Email")], ["whatsapp", "WhatsApp"], ["telegram", "Telegram"], ["company", s("Company")]];
   return (
     <Modal title={contact.name} onClose={onClose}>
       <div className="crm-contact-meta">
