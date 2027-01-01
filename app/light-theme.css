@@ -70,3 +70,10 @@
 [data-theme="light"] .crm-status-declined,
 [data-theme="light"] .crm-status-cancelled { background: #f1f5f9; color: #64748b; border-color: #cbd5e1; }
 [data-theme="light"] .inv-progress-bar { background: rgba(15, 23, 42, 0.08); }
+[data-theme="light"] .lead-snippet-card { background: #fff; border-color: #cbd5e1; }
+[data-theme="light"] .lead-snippet-card strong { color: #0f172a; }
+[data-theme="light"] .lead-snippet-card pre { background: #f8fafc; border-color: #e2e8f0; color: #c2410c; }
+[data-theme="light"] .lead-key-box { background: #fff7ed; border-color: #fdba74; }
+[data-theme="light"] .lead-key-box strong { color: #9a3412; }
+[data-theme="light"] .lead-key-box code { background: #0f172a; color: #fff; }
+[data-theme="light"] .lead-key-box small { color: #475569; }

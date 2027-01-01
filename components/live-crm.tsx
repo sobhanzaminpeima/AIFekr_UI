@@ -32,6 +32,7 @@ import { InboxView } from "./live-re-inbox";
 import { CommissionView, ReAutomationView } from "./live-re-ops";
 import { ShowcaseView } from "./live-re-showcase";
 import { contactStatusName } from "@/lib/labels";
+import { LeadFormsPanel } from "./live-leads";
 import { AutomationOverview } from "./automation-overview";
 
 // ── Shared state ───────────────────────────────────────────────────────────
@@ -111,6 +112,7 @@ function CrmView({ view }: { view: string }) {
   const [newContact, setNewContact] = useState(false);
   const content =
     view === "contacts" ? <ContactsView />
+    : view === "lead-forms" ? <LeadFormsPanel />
     : view === "automation" ? <><AutomationOverview /><AutomationView /></>
     : view === "agent" ? <AgentView />
     : view === "calendar" ? <CalendarView />

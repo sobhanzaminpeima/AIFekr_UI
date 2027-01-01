@@ -15,7 +15,7 @@ const crmGroups = [
   [
     "فروش و ارتباطات",
     "Sales & relationships",
-    ["board", "contacts", "calendar", "analytics", "performance"],
+    ["board", "contacts", "lead-forms", "calendar", "analytics", "performance"],
   ],
   [
     "عملیات تجاری",
@@ -50,6 +50,7 @@ const financeGroups = [
 const icons: Record<string, string> = {
   board: "Layers",
   contacts: "Users",
+  "lead-forms": "Magnet",
   calendar: "CalendarDays",
   analytics: "ChartNoAxesCombined",
   performance: "TrendingUp",

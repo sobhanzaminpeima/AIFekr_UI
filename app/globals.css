@@ -7431,6 +7431,21 @@ button.panel.stat.selected{border-color:#f97316}
 .crm-print-totals .tot-row.is-grand { margin-top: 4px; padding-top: 8px; border-top: 1px solid #cbd5e1; font-size: 1.02rem; font-weight: 800; color: #0f172a !important; }
 .crm-print-totals .tot-row.is-grand strong { color: #ea580c !important; }
 .crm-print-footer { margin: 0; padding-top: 12px; border-top: 1px solid #e2e8f0; font-size: 0.78rem; color: #64748b !important; line-height: 1.6; }
+
+/* Lead form embed & server key integration panel (live-leads.tsx) */
+.lead-embed-panel { display: grid; gap: 16px; margin-top: 16px; }
+.lead-embed-wrap { display: grid; gap: 14px; }
+.lead-embed-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.lead-snippet-card { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: var(--bg-card, rgba(255,255,255,0.03)); border: 1px solid var(--border, rgba(255,255,255,0.1)); }
+.lead-snippet-card strong { display: block; font-size: 0.86rem; color: var(--text-primary, #f4f4f5); }
+.lead-snippet-card small { display: block; font-size: 0.75rem; color: var(--text-muted, #a1a1aa); margin-top: 2px; }
+.lead-snippet-card pre { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,0.32); border: 1px solid rgba(255,255,255,0.07); overflow-x: auto; font-size: 0.76rem; line-height: 1.5; color: #fdba74; white-space: pre-wrap; word-break: break-all; }
+.lead-key-box { display: grid; gap: 8px; padding: 14px 16px; border-radius: 14px; background: rgba(234,88,12,0.1); border: 1px solid rgba(234,88,12,0.35); }
+.lead-key-box strong { font-size: 0.86rem; color: #fdba74; }
+.lead-key-box code { display: block; padding: 8px 10px; border-radius: 8px; background: rgba(0,0,0,0.35); color: #fff; font-size: 0.8rem; word-break: break-all; }
+.lead-key-box small { font-size: 0.76rem; color: var(--text-secondary, #d4d4d8); }
+.lead-key-msg { margin: 0; font-size: 0.82rem; color: #4ade80; }
+.lead-key-error { margin: 0; font-size: 0.82rem; color: #f87171; }
 /* Contact money strip (live-crm.tsx ContactMoney) */
 .contact-money { display: grid; gap: 6px; margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--primary, #ea580c) 6%, transparent); }
 .contact-money-row { display: flex; flex-wrap: wrap; gap: 18px; }

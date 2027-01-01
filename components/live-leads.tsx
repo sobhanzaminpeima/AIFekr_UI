@@ -20,8 +20,13 @@ import {
   leadFieldPayload,
   publicLeadPaths,
   leadEmbedCode,
+  leadIframeCode,
+  leadWebhookUrl,
+  leadCurlExample,
 } from "@/lib/lead-form-contract";
+
 const API = "/api/leadgen/";
+
 export function LiveLeads({
   module,
   view,
@@ -41,6 +46,12 @@ export function LiveLeads({
     </LiveModuleFrame>
   );
 }
+
+/** Reusable Lead Forms panel embedded inside CRM (?tab=lead-forms) and /lead-gen. */
+export function LeadFormsPanel({ inbox = false }: { inbox?: boolean }) {
+  return <Forms inbox={inbox} />;
+}
+
 function Report() {
   const locale = useShell()!.lang;
   const fa = locale === "fa",
@@ -64,7 +75,10 @@ function Report() {
             ))}
           </div>
           <LiveTable
-            items={liveRows(r.data.channels).map((row) => ({ ...row, source: channelName(String(row.source ?? ""), locale) }))}
+            items={liveRows(r.data.channels).map((row) => ({
+              ...row,
+              source: channelName(String(row.source ?? ""), locale),
+            }))}
             columns={[
               field("source", "کانال", "Channel"),
               field("total", "تعداد", "Total"),
@@ -81,6 +95,7 @@ function Report() {
     </section>
   );
 }
+
 function Forms({ inbox }: { inbox: boolean }) {
   const fa = useShell()!.lang === "fa",
     r = useLiveData(API + "forms");
@@ -145,7 +160,7 @@ function Forms({ inbox }: { inbox: boolean }) {
               actions={(row) => (
                 <>
                   <Button onClick={() => setSelected(String(row.id))}>
-                    {fa ? "ارسال‌ها و لینک فرم" : "Submissions and form link"}
+                    {fa ? "کد جاسازی، Webhook و ارسال‌ها" : "Embed code, webhook & submissions"}
                   </Button>
                   {!inbox && (
                     <>
@@ -217,6 +232,7 @@ function Forms({ inbox }: { inbox: boolean }) {
     </>
   );
 }
+
 function FieldEditor({ row, onDone }: { row: LiveRow; onDone: () => void }) {
   const fa = useShell()!.lang === "fa",
     labels = {
@@ -269,6 +285,7 @@ function FieldEditor({ row, onDone }: { row: LiveRow; onDone: () => void }) {
     />
   );
 }
+
 function Submissions({
   id,
   form,
@@ -280,44 +297,215 @@ function Submissions({
 }) {
   const fa = useShell()!.lang === "fa",
     r = useLiveData(API + "forms/" + encodeURIComponent(id) + "/submissions");
-  const paths = publicLeadPaths(String(form?.slug ?? ""));
-  const [copied, setCopied] = useState(false),
-    [copyError, setCopyError] = useState(false);
+  const slug = String(form?.slug ?? "");
+  const title = String(form?.title ?? "Contact");
+  const paths = publicLeadPaths(slug);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState(false);
+  const [keyBusy, setKeyBusy] = useState(false);
+  const [serverKey, setServerKey] = useState<string | null>(null);
+  const [keyMessage, setKeyMessage] = useState<string | null>(null);
+  const [keyError, setKeyError] = useState<string | null>(null);
+
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "https://aifekr.com";
+  const snippets = slug
+    ? [
+        {
+          id: "script",
+          label: fa ? "کد اسکریپت (JS)" : "Script embed (JS)",
+          hint: fa
+            ? "قرار دادن مستقیم در HTML سایت مقصد"
+            : "Paste directly into destination HTML",
+          code: leadEmbedCode(origin, slug),
+        },
+        {
+          id: "iframe",
+          label: fa ? "کد iframe" : "iframe embed",
+          hint: fa
+            ? "نمایش ایزوله بدون تداخل با استایل سایت"
+            : "Isolated embed with zero style conflicts",
+          code: leadIframeCode(origin, slug, title),
+        },
+        {
+          id: "webhook",
+          label: fa ? "آدرس Webhook / API" : "Webhook / API URL",
+          hint: fa
+            ? "برای فرم‌های اختصاصی، n8n و ارسال سرور به سرور"
+            : "For custom forms, n8n and server-to-server ingestion",
+          code: leadWebhookUrl(origin, slug),
+        },
+        {
+          id: "curl",
+          label: fa ? "نمونه درخواست cURL" : "Sample cURL request",
+          hint: fa
+            ? "کلید سرور را فقط در متغیر محیطی سرور بگذارید"
+            : "Store server key in server env vars only",
+          code: leadCurlExample(origin, slug),
+        },
+      ]
+    : [];
+
+  async function copySnippet(itemId: string, text: string) {
+    setCopyError(false);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(itemId);
+      setTimeout(
+        () => setCopiedId((prev) => (prev === itemId ? null : prev)),
+        2000,
+      );
+    } catch {
+      setCopyError(true);
+    }
+  }
+
+  async function manageKey(revoke: boolean) {
+    const confirmText = revoke
+      ? fa
+        ? "کلید سرور فعلی باطل می‌شود و ارسال‌های سرور به سرور با آن قطع خواهد شد. ادامه می‌دهید؟"
+        : "Revoke the current server key? Server-to-server submissions using it will stop."
+      : fa
+        ? "کلید جدید ساخته می‌شود و کلید قبلی (در صورت وجود) باطل خواهد شد. ادامه می‌دهید؟"
+        : "Generate a new key? Any previous key will be invalidated.";
+    if (!window.confirm(confirmText)) return;
+    setKeyBusy(true);
+    setKeyMessage(null);
+    setKeyError(null);
+    try {
+      const res = await fetch(
+        API + "forms/" + encodeURIComponent(id) + "/credential",
+        {
+          method: revoke ? "DELETE" : "POST",
+          headers: { "x-lead-action": "manage" },
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setKeyError(
+          data.error ||
+            (fa
+              ? "تغییر کلید ناموفق بود؛ دسترسی یا پلن را بررسی کنید."
+              : "Could not update key."),
+        );
+        return;
+      }
+      if (revoke) {
+        setServerKey(null);
+        setKeyMessage(fa ? "کلید سرور باطل شد." : "Server key revoked.");
+      } else {
+        setServerKey(String(data.key ?? ""));
+        setKeyMessage(
+          fa
+            ? "کلید جدید ساخته شد — همین الان کپی کنید، فقط یک‌بار نمایش داده می‌شود."
+            : "New key generated — copy it now, it is shown only once.",
+        );
+      }
+    } catch {
+      setKeyError(fa ? "خطای اتصال به سرور." : "Connection failed.");
+    } finally {
+      setKeyBusy(false);
+    }
+  }
+
   return (
-    <section className="panel">
+    <section className="panel lead-embed-panel">
       <div className="row-between">
         <h3>{String(form?.title ?? (fa ? "ارسال‌ها" : "Submissions"))}</h3>
         <Button onClick={onClose}>{fa ? "بستن" : "Close"}</Button>
       </div>
-      {!!form?.slug && (
-        <div className="domain-actions">
-          <a target="_blank" rel="noopener noreferrer" href={paths.page}>
-            {fa ? "باز کردن فرم عمومی" : "Open public form"}
-          </a>
-          <Button
-            onClick={async () => {
-              setCopyError(false);
-              try {
-                await navigator.clipboard.writeText(
-                  leadEmbedCode(location.origin, String(form.slug)),
-                );
-                setCopied(true);
-              } catch {
-                setCopyError(true);
-              }
-            }}
-          >
-            {copied
-              ? fa
-                ? "کپی شد"
-                : "Copied"
-              : fa
-                ? "کپی کد جاسازی"
-                : "Copy embed code"}
-          </Button>
+      {!!slug && (
+        <div className="lead-embed-wrap">
+          <div className="domain-actions">
+            <a
+              className="btn primary"
+              target="_blank"
+              rel="noopener noreferrer"
+              href={paths.page}
+            >
+              {fa ? "باز کردن فرم عمومی" : "Open public form"}
+            </a>
+            <Button disabled={keyBusy} onClick={() => void manageKey(false)}>
+              {keyBusy
+                ? fa
+                  ? "در حال پردازش…"
+                  : "Working…"
+                : fa
+                  ? "ساخت یا تعویض کلید سرور"
+                  : "Create / rotate server key"}
+            </Button>
+            <Button disabled={keyBusy} onClick={() => void manageKey(true)}>
+              {fa ? "ابطال کلید سرور" : "Revoke server key"}
+            </Button>
+          </div>
+
           {copyError && (
-            <p role="alert">{fa ? "کپی انجام نشد." : "Copy failed."}</p>
+            <p role="alert" className="lead-key-error">
+              {fa ? "کپی در کلیپ‌بورد انجام نشد." : "Copy failed."}
+            </p>
           )}
+          {keyError && (
+            <p role="alert" className="lead-key-error">
+              {keyError}
+            </p>
+          )}
+          {keyMessage && (
+            <p role="status" className="lead-key-msg">
+              {keyMessage}
+            </p>
+          )}
+
+          {serverKey && (
+            <div className="lead-key-box">
+              <div className="row-between">
+                <strong>
+                  {fa
+                    ? "کلید سرور (فقط یک‌بار نمایش داده می‌شود)"
+                    : "Server key (shown once)"}
+                </strong>
+                <Button onClick={() => void copySnippet("server-key", serverKey)}>
+                  {copiedId === "server-key"
+                    ? fa
+                      ? "کپی شد"
+                      : "Copied"
+                    : fa
+                      ? "کپی کلید"
+                      : "Copy key"}
+                </Button>
+              </div>
+              <code dir="ltr">{serverKey}</code>
+              <small>
+                {fa
+                  ? "این کلید را هرگز داخل کد HTML عمومی مرورگر قرار ندهید؛ فقط در سرور یا n8n استفاده کنید."
+                  : "Never embed this key in public browser HTML; store it only on your server or n8n."}
+              </small>
+            </div>
+          )}
+
+          <div className="lead-embed-grid">
+            {snippets.map((item) => (
+              <div key={item.id} className="lead-snippet-card">
+                <div className="row-between">
+                  <div>
+                    <strong>{item.label}</strong>
+                    <small>{item.hint}</small>
+                  </div>
+                  <Button onClick={() => void copySnippet(item.id, item.code)}>
+                    {copiedId === item.id
+                      ? fa
+                        ? "کپی شد"
+                        : "Copied"
+                      : fa
+                        ? "کپی"
+                        : "Copy"}
+                  </Button>
+                </div>
+                <pre dir="ltr">
+                  <code>{item.code}</code>
+                </pre>
+              </div>
+            ))}
+          </div>
         </div>
       )}
       <LiveLoad {...r} />
@@ -352,6 +540,7 @@ function Submissions({
     </section>
   );
 }
+
 function Connectors() {
   const fa = useShell()!.lang === "fa",
     r = useLiveData(API + "connectors");

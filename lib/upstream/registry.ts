@@ -108,6 +108,9 @@ export const modules: ModuleSpec[] = [
         ],
         models: ["CrmDeal", "CrmTask", "CrmActivity", "CrmNote", "CrmDocument"],
       }),
+      v("lead-forms", "فرم‌های جذب لید", "Lead forms", "records", "LeadForm", {
+        models: ["LeadFormSubmission"],
+      }),
       v(
         "automation",
         "اتوماسیون",
